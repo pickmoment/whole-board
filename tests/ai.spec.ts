@@ -12,7 +12,7 @@ const settings = {
 };
 
 test("item properties stay usable alongside the AI dock", async ({ page }) => {
-  await page.goto("/?ai=true");
+  await page.goto("/#ai=true");
   await page.locator("#node-step1").click();
   await expect(page.locator(".inspector")).toBeVisible();
   await page.getByRole("button", { name: "AI 작성·수정", exact: true }).click();
@@ -51,7 +51,7 @@ test("company proxy settings load models, save, and stay outside board exports",
       json: { data: [{ id: "model-a" }, { id: "model-b" }] },
     });
   });
-  await page.goto("/?ai=true");
+  await page.goto("/#ai=true");
   await page.getByRole("button", { name: "AI 작성·수정", exact: true }).click();
   await page.getByRole("textbox", { name: "AI API 기본 주소" }).fill(baseUrl);
   await page.getByRole("textbox", { name: "AI Bearer 토큰" }).fill(token);
@@ -145,7 +145,7 @@ for (const apiType of ["responses", "chat-completions"] as const) {
               },
       });
     });
-    await page.goto("/?ai=true");
+    await page.goto("/#ai=true");
     const original = await page.locator("#node-label").textContent();
     await page.locator("#node-label").click();
     await page
@@ -186,7 +186,7 @@ test("AI rejects invalid changes and connection errors do not expose credentials
   await page.route(baseUrl + "/**", (route) =>
     route.fulfill({ status: 401, json: { error: { message: token } } }),
   );
-  await page.goto("/?ai=true");
+  await page.goto("/#ai=true");
   await page.getByRole("button", { name: "AI 작성·수정", exact: true }).click();
   await page
     .getByRole("textbox", { name: "AI 요청", exact: true })
@@ -278,7 +278,7 @@ test("AI dock stays open while selecting board context and adds content from att
     });
     await route.fulfill({ json: { output_text: text } });
   });
-  await page.goto("/?ai=true");
+  await page.goto("/#ai=true");
   await page.getByRole("button", { name: "AI 작성·수정", exact: true }).click();
   await expect(page.locator(".modal-backdrop")).toHaveCount(0);
   const panel = (await page.locator(".ai-panel").boundingBox())!,
@@ -329,7 +329,7 @@ test("board shortcuts remain available with the AI dock and selecting preserves 
       localStorage.setItem("whole-board-ai-settings-v1", JSON.stringify(s)),
     settings,
   );
-  await page.goto("/?ai=true");
+  await page.goto("/#ai=true");
   await page.getByRole("button", { name: "AI 작성·수정", exact: true }).click();
   const prompt = page.getByRole("textbox", { name: "AI 요청", exact: true });
   await prompt.fill("선택을 바꿔도 남는 요청");
@@ -347,7 +347,7 @@ test("board shortcuts remain available with the AI dock and selecting preserves 
 
 test("AI dock leaves the board usable on a narrow screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?ai=true");
+  await page.goto("/#ai=true");
   await page.getByRole("button", { name: "AI 작성·수정", exact: true }).click();
   const panel = (await page.locator(".ai-panel").boundingBox())!,
     canvas = (await page.locator(".canvas").boundingBox())!;

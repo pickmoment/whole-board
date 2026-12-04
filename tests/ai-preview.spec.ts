@@ -62,7 +62,7 @@ const result = {
 };
 
 async function generate(page: Page) {
-  await page.goto("/?ai=true");
+  await page.goto("/#ai=true");
   await expect
     .poll(() =>
       page.evaluate(

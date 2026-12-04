@@ -81,13 +81,19 @@ export async function createShareUrl(doc: unknown, base = location.href) {
     new TextEncoder().encode(JSON.stringify(value)),
   );
   const url = new URL(base);
-  url.hash = `board=b1.${base64Url(bytes)}`;
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  fragment.set("board", `b1.${base64Url(bytes)}`);
+  url.hash = fragment.toString();
   if (url.href.length > MAX_URL) throw Error("too-large");
   return url.href;
 }
 export async function readShareHash(hash: string): Promise<unknown> {
   if (hash.length > MAX_URL) throw Error("too-large");
-  const match = /^#board=b1\.([A-Za-z0-9_-]+)$/.exec(hash);
+  const fragment = new URLSearchParams(
+    hash.startsWith("#") ? hash.slice(1) : hash,
+  );
+  if (fragment.getAll("board").length !== 1) throw Error("invalid-link");
+  const match = /^b1\.([A-Za-z0-9_-]+)$/.exec(fragment.get("board") || "");
   if (!match) throw Error("invalid-link");
   const binary = atob(match[1].replace(/-/g, "+").replace(/_/g, "/"));
   const bytes = await codec(

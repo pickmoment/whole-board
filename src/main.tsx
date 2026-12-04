@@ -1004,8 +1004,9 @@ function templateDoc(
 }
 
 function App() {
-  const [aiEnabled] = useState(
-    () => new URLSearchParams(window.location.search).get("ai") === "true",
+  const [aiEnabled, setAiEnabled] = useState(
+    () =>
+      new URLSearchParams(window.location.hash.slice(1)).get("ai") === "true",
   );
   const [initialWorkspace] = useState(readWorkspace);
   const [savedAssets, setSavedAssets] = useState(readSavedAssets);
@@ -1154,6 +1155,19 @@ function App() {
   }, [aiPreview, doc, activeLayer.id]);
   const [boardModal, setBoardModal] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  useEffect(() => {
+    const changed = () => {
+      const enabled =
+        new URLSearchParams(window.location.hash.slice(1)).get("ai") === "true";
+      setAiEnabled(enabled);
+      if (!enabled) {
+        setAiOpen(false);
+        setAiPreview(null);
+      }
+    };
+    window.addEventListener("hashchange", changed);
+    return () => window.removeEventListener("hashchange", changed);
+  }, []);
   const [deleteBoardId, setDeleteBoardId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
   const [historyVersion, setHistoryVersion] = useState(0);
@@ -3171,7 +3185,10 @@ function App() {
     }
   };
   useEffect(() => {
-    if (shareImportStarted.current || !location.hash.startsWith("#board="))
+    if (
+      shareImportStarted.current ||
+      !new URLSearchParams(location.hash.slice(1)).has("board")
+    )
       return;
     shareImportStarted.current = true;
     const hash = location.hash;
@@ -3181,7 +3198,15 @@ function App() {
         if (!validDoc(data)) throw new Error("invalid-board");
         const entry: StoredBoard = { id: uid(), doc: data };
         if (!activateBoard(entry.id, [...boardsRef.current, entry])) return;
-        history.replaceState(null, "", location.pathname + location.search);
+        const remaining = new URLSearchParams(location.hash.slice(1));
+        remaining.delete("board");
+        history.replaceState(
+          null,
+          "",
+          location.pathname +
+            location.search +
+            (remaining.size ? `#${remaining}` : ""),
+        );
         setTimeout(() => fit(data.nodes), 80);
         notify("공유 링크의 보드를 새 보드로 가져왔어요.");
       } catch {

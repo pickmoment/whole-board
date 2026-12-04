@@ -161,7 +161,7 @@ test("AI add can apply after edits made while generation was in flight", async (
       },
     });
   });
-  await page.goto("/?ai=true");
+  await page.goto("/#ai=true");
   await page.getByRole("button", { name: "AI 작성·수정", exact: true }).click();
   await page
     .getByRole("textbox", { name: "AI 요청", exact: true })
@@ -203,7 +203,7 @@ test("AI conflict warns without blocking apply and undo restores the manual vers
       },
     });
   });
-  await page.goto("/?ai=true");
+  await page.goto("/#ai=true");
   await page.locator("#node-ai").click();
   await page.getByRole("button", { name: "AI 작성·수정", exact: true }).click();
   await page

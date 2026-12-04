@@ -86,7 +86,7 @@ async function seed(page: any, doc: Doc = empty, ai = false) {
     if (window !== window.top) return;
     localStorage.setItem("thoughtspace-board", JSON.stringify(doc));
   }, doc);
-  await page.goto(ai ? "/?ai=true" : "/");
+  await page.goto(ai ? "/#ai=true" : "/");
 }
 
 test("mind map item supports live notes, keyboard indentation, large editing, SVG and reload", async ({

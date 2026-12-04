@@ -134,7 +134,7 @@ for (const apiType of ["responses", "chat-completions"] as const) {
               },
       });
     });
-    await page.goto("/?ai=true");
+    await page.goto("/#ai=true");
     await page
       .getByRole("button", { name: "AI 작성·수정", exact: true })
       .click();
@@ -205,7 +205,7 @@ test("invalid drawing responses get only one repair attempt and never become app
       },
     });
   });
-  await page.goto("/?ai=true");
+  await page.goto("/#ai=true");
   await page.getByRole("button", { name: "AI 작성·수정", exact: true }).click();
   await page
     .getByRole("textbox", { name: "AI 요청", exact: true })
