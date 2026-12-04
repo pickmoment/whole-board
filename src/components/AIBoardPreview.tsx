@@ -382,7 +382,9 @@ export function AIBoardPreview({
                   background:
                     node.type === "text"
                       ? textBackgroundColor(node)
-                      : ["pen", "path", "diamond"].includes(node.type)
+                      : ["pen", "path", "diamond", "mindmap"].includes(
+                            node.type,
+                          )
                         ? "transparent"
                         : paintColor(node.color, node.opacity),
                   color:

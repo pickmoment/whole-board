@@ -50,6 +50,7 @@ export function validDoc(d: unknown): d is Doc {
           "image",
           "canvas",
           "embed",
+          "mindmap",
         ].includes(n.type) &&
         ["x", "y", "w", "h"].every((k) => Number.isFinite(n[k as "x"])) &&
         n.w > 0 &&

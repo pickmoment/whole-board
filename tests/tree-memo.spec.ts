@@ -1,0 +1,545 @@
+import { expect, test } from "@playwright/test";
+import {
+  appendMindMapChild,
+  editMindMapLabel,
+  insertMindMapSibling,
+  reparentMindMap,
+  removeMindMapItem,
+  mindMapLineRange,
+  moveMindMap,
+  parseMindMap,
+} from "../src/lib/mindmap";
+import type { Item } from "../src/lib/board-types";
+import type { Page } from "@playwright/test";
+const source = "프로젝트\n  기획\n    조사\n    검토\n  개발\n    구현\n  출시";
+const item: Item = {
+  id: "tree",
+  type: "text",
+  variant: "tree",
+  x: 180,
+  y: 150,
+  w: 360,
+  h: 240,
+  text: source,
+  color: "#ffffff",
+  autoFit: "height",
+};
+
+async function seed(page: Page, node = item) {
+  await page.addInitScript((node) => {
+    if (window !== window.top) return;
+    localStorage.setItem(
+      "thoughtspace-board",
+      JSON.stringify({ title: "트리 보기", nodes: [node], edges: [] }),
+    );
+  }, node);
+  await page.goto("/");
+}
+async function savedText(page: Page) {
+  return page.evaluate(
+    () => JSON.parse(localStorage.getItem("thoughtspace-board")!).nodes[0].text,
+  );
+}
+
+test("Shift ordering moves entire sibling subtrees and carries the caret and selection", () => {
+  const input = "주제\n  A\n    A1\n    A2\n  B\n    B1\n  C\n";
+  const caret = input.indexOf("A");
+  const down = moveMindMap(input, caret, caret, 1);
+  expect(down.text).toBe("주제\n  B\n    B1\n  A\n    A1\n    A2\n  C\n");
+  expect(down.text[down.start]).toBe("A");
+  expect(moveMindMap(down.text, down.start, down.end, -1)).toEqual({
+    text: input,
+    start: caret,
+    end: caret,
+  });
+  expect(moveMindMap(input, caret, caret, -1).text).toBe(input);
+  expect(
+    moveMindMap(input, input.indexOf("C"), input.indexOf("C"), 1).text,
+  ).toBe(input);
+  expect(moveMindMap(input, 0, 0, 1).text).toBe(input);
+  const begin = input.indexOf("  A"),
+    end = input.indexOf("  C");
+  const selected = moveMindMap(input, begin, end, 1);
+  expect(selected.text).toBe("주제\n  C\n  A\n    A1\n    A2\n  B\n    B1\n");
+  expect(selected.text.slice(selected.start, selected.end)).toBe(
+    input.slice(begin, end),
+  );
+  const tabs = "주제\n\tA\n\t\tA1\n\tB";
+  expect(moveMindMap(tabs, tabs.indexOf("B"), tabs.indexOf("B"), -1).text).toBe(
+    "주제\n\tB\n\tA\n\t\tA1",
+  );
+  expect(
+    moveMindMap(input, input.indexOf("A1"), input.indexOf("B1") + 2, 1).text,
+  ).toBe(input);
+});
+
+test("inline source edits preserve indentation and children append to the right parent", () => {
+  expect(editMindMapLabel("주제\n  - 가지\n    상세", 1, "바뀐 가지")).toBe(
+    "주제\n  - 바뀐 가지\n    상세",
+  );
+  const added = appendMindMapChild(source, 1)!;
+  expect(added.id).toBe(4);
+  expect(added.text).toBe(
+    "프로젝트\n  기획\n    조사\n    검토\n    새 항목\n  개발\n    구현\n  출시",
+  );
+  expect(parseMindMap(added.text).children[0].children).toHaveLength(3);
+  expect(mindMapLineRange(added.text, 4)?.line).toBe("    새 항목");
+});
+
+test("outliner structural edits preserve branches and single-root boundaries", () => {
+  const original = "주제\n  A\n    A1\n      상세\n    A2\n  B\n    B1\n  C\n";
+  expect(insertMindMapSibling(original, 1, "새 가지")?.text).toBe(
+    "주제\n  A\n    A1\n      상세\n    A2\n  새 가지\n  B\n    B1\n  C\n",
+  );
+  expect(insertMindMapSibling("주제", 0)?.text).toBe("주제\n  새 항목");
+  expect(insertMindMapSibling("주제\n  A\n", 1, "B")?.text).toBe(
+    "주제\n  A\n  B\n",
+  );
+  const nested = reparentMindMap(original, 5);
+  expect(nested.text).toBe(
+    "주제\n  A\n    A1\n      상세\n    A2\n    B\n      B1\n  C\n",
+  );
+  expect(nested.id).toBe(5);
+  expect(reparentMindMap(nested.text, nested.id, true).text).toBe(original);
+  const lifted = reparentMindMap(original, 2, true);
+  expect(lifted).toEqual({
+    text: "주제\n  A\n    A2\n  A1\n    상세\n  B\n    B1\n  C\n",
+    id: 3,
+  });
+  expect(reparentMindMap(original, 1).text).toBe(original);
+  expect(reparentMindMap(original, 1, true).text).toBe(original);
+  expect(reparentMindMap(original, 0, true).text).toBe(original);
+  expect(removeMindMapItem(original, 1).text).toBe(
+    "주제\n  A1\n    상세\n  A2\n  B\n    B1\n  C\n",
+  );
+  expect(removeMindMapItem(original, 0).text).toBe(original);
+});
+
+test("outliner continuously adds, splits, indents and removes rows while keeping focus", async ({
+  page,
+}) => {
+  await seed(page);
+  const tree = page.locator("#node-tree .tree-memo-content");
+  const editor = tree.getByRole("textbox", {
+    name: "트리 항목 이름",
+    exact: true,
+  });
+  await tree.getByRole("button", { name: "개발 편집", exact: true }).click();
+  await editor.press("End");
+  await editor.press("Enter");
+  await expect(editor).toHaveValue("");
+  await expect(editor).toBeFocused();
+  await editor.fill("테스트출시");
+  await editor.evaluate((el: HTMLTextAreaElement) =>
+    el.setSelectionRange(3, 3),
+  );
+  await editor.press("Enter");
+  await expect(editor).toHaveValue("출시");
+  await expect(editor).toBeFocused();
+  await editor.press("Tab");
+  await expect(editor).toBeFocused();
+  await expect
+    .poll(() => savedText(page))
+    .toContain("  테스트\n    출시\n  출시");
+  await editor.press("Shift+Tab");
+  await expect(editor).toBeFocused();
+  await expect
+    .poll(() => savedText(page))
+    .toContain("  테스트\n  출시\n  출시");
+  await editor.press("Enter");
+  await expect(editor).toHaveValue("");
+  await editor.press("Backspace");
+  await expect(editor).toHaveValue("출시");
+  await expect(editor).toBeFocused();
+  await editor.press("Control+Enter");
+  await expect
+    .poll(() => savedText(page))
+    .toBe(
+      "프로젝트\n  기획\n    조사\n    검토\n  개발\n    구현\n  테스트\n  출시\n  출시",
+    );
+});
+
+test("outliner skips folded descendants and preserves children when removing a row", async ({
+  page,
+}) => {
+  await seed(page);
+  const tree = page.locator("#node-tree .tree-memo-content");
+  const editor = tree.getByRole("textbox", {
+    name: "트리 항목 이름",
+    exact: true,
+  });
+  await tree.getByRole("button", { name: "기획 접기", exact: true }).click();
+  await tree.getByRole("button", { name: "기획 편집", exact: true }).click();
+  await editor.press("ArrowDown");
+  await expect(editor).toHaveValue("개발");
+  await editor.press("ArrowUp");
+  await expect(editor).toHaveValue("기획");
+  await editor.fill("");
+  await editor.press("Backspace");
+  await expect(editor).toHaveValue("프로젝트");
+  await expect
+    .poll(() => savedText(page))
+    .toBe("프로젝트\n  조사\n  검토\n  개발\n    구현\n  출시");
+});
+
+test("long outlines scroll locally and keyboard navigation keeps the edited row in view", async ({
+  page,
+}) => {
+  await seed(page, {
+    ...item,
+    text:
+      "주제\n" +
+      Array.from({ length: 45 }, (_, i) => `  항목 ${i + 1}`).join("\n"),
+  });
+  const tree = page.locator("#node-tree .tree-memo-content");
+  await tree.getByRole("button", { name: "항목 1 편집", exact: true }).click();
+  const editor = tree.getByRole("textbox", {
+    name: "트리 항목 이름",
+    exact: true,
+  });
+  const before = await page.locator("#node-tree").boundingBox();
+  for (let i = 0; i < 35; i++) await editor.press("ArrowDown");
+  await expect(editor).toHaveValue("항목 36");
+  expect(await tree.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const card = (await tree.boundingBox())!,
+    row = (await editor.boundingBox())!;
+  expect(row.y + row.height).toBeLessThanOrEqual(card.y + card.height + 2);
+  const after = (await page.locator("#node-tree").boundingBox())!;
+  expect(after.x).toBeCloseTo(before!.x, 0);
+  expect(after.y).toBeCloseTo(before!.y, 0);
+  await page.screenshot({
+    path: "/tmp/whole-board-outliner-long.png",
+    animations: "disabled",
+  });
+});
+
+test("tree-note editors reorder branches using Shift+arrows in both editing surfaces", async ({
+  page,
+}) => {
+  await seed(page, {
+    ...item,
+    type: "mindmap",
+    variant: undefined,
+    w: 680,
+    h: 400,
+    autoFit: undefined,
+  });
+  await page.locator("#node-tree").click();
+  await page
+    .locator(".inspector")
+    .getByRole("button", { name: "원문 편집", exact: true })
+    .click();
+  const editor = page.getByRole("textbox", {
+    name: "마인드맵 트리 메모",
+    exact: true,
+  });
+  await editor.focus();
+  await editor.evaluate(
+    (el: HTMLTextAreaElement, pos) => el.setSelectionRange(pos, pos),
+    source.indexOf("기획"),
+  );
+  await editor.press("Shift+ArrowDown");
+  const reordered =
+    "프로젝트\n  개발\n    구현\n  기획\n    조사\n    검토\n  출시";
+  await expect(editor).toHaveValue(reordered);
+  await expect
+    .poll(() => editor.evaluate((el: HTMLTextAreaElement) => el.selectionStart))
+    .toBe(reordered.indexOf("기획"));
+  await editor.press("Shift+ArrowUp");
+  await expect(editor).toHaveValue(source);
+  await page
+    .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
+    .click();
+  await page
+    .locator(".edit-code-modal")
+    .getByRole("button", { name: "원문 편집", exact: true })
+    .click();
+  const large = page.getByRole("textbox", {
+    name: "마인드맵 트리 메모 편집",
+    exact: true,
+  });
+  await large.evaluate(
+    (el: HTMLTextAreaElement, pos) => el.setSelectionRange(pos, pos),
+    source.indexOf("기획"),
+  );
+  await large.press("Shift+ArrowDown");
+  await expect(large).toHaveValue(reordered);
+  await page
+    .locator(".edit-code-modal")
+    .getByRole("button", { name: "완료", exact: true })
+    .click();
+  await expect(
+    page.locator('#node-tree [data-mindmap-node="1"] text'),
+  ).toHaveText("개발");
+});
+
+for (const mobile of [false, true]) {
+  test(`large tree memo defaults to a spacious editable outline (${mobile ? "mobile" : "desktop"})`, async ({
+    page,
+  }) => {
+    if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+    await seed(page);
+    await page.locator("#node-tree").click({ position: { x: 2, y: 2 } });
+    await page
+      .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
+      .click();
+    const modal = page.getByRole("dialog", {
+      name: "트리 메모 크게 편집",
+      exact: true,
+    });
+    const box = (await modal.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(box.width).toBeGreaterThan(viewport.width * 0.9);
+    expect(box.height).toBeGreaterThan(viewport.height * 0.9);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+    await expect(modal.locator(".mindmap-editor")).toHaveCount(0);
+    await expect(modal.locator(".edit-preview")).toHaveCount(0);
+    await modal.getByRole("button", { name: "기획 접기", exact: true }).click();
+    await expect(
+      modal.getByRole("button", { name: "조사 편집", exact: true }),
+    ).toHaveCount(0);
+    await modal
+      .getByRole("button", { name: "기획 펼치기", exact: true })
+      .click();
+    await modal.getByRole("button", { name: "개발 편집", exact: true }).click();
+    const editor = modal.getByRole("textbox", {
+      name: "트리 항목 이름",
+      exact: true,
+    });
+    await editor.press("End");
+    await editor.press("Enter");
+    await editor.fill("출시 준비");
+    await editor.press("Tab");
+    await expect(editor).toBeFocused();
+    await editor.press("Control+Enter");
+    await expect
+      .poll(() => savedText(page))
+      .toContain("  개발\n    구현\n    출시 준비\n  출시");
+    await modal.getByRole("button", { name: "원문 편집", exact: true }).click();
+    await expect(
+      modal.getByRole("textbox", {
+        name: "마인드맵 트리 메모 편집",
+        exact: true,
+      }),
+    ).toHaveValue(/출시 준비/);
+    await modal.getByRole("button", { name: "트리 편집", exact: true }).click();
+    await expect(
+      modal.getByRole("button", { name: "출시 준비 편집", exact: true }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: `/tmp/whole-board-large-outliner-${mobile ? "mobile" : "desktop"}.png`,
+      animations: "disabled",
+    });
+    await modal
+      .getByRole("button", { name: "출시 준비 편집", exact: true })
+      .click();
+    await editor.fill("출시 준비 완료");
+    await modal.getByRole("button", { name: "완료", exact: true }).click();
+    await expect(modal).toHaveCount(0);
+    await expect(
+      page
+        .locator("#node-tree")
+        .getByRole("button", { name: "출시 준비 완료 편집", exact: true }),
+    ).toBeVisible();
+  });
+}
+
+test("mind map inspector and large editor share the editable outline with live preview", async ({
+  page,
+}) => {
+  await seed(page, {
+    ...item,
+    type: "mindmap",
+    variant: undefined,
+    w: 680,
+    h: 400,
+    autoFit: undefined,
+  });
+  await page.locator("#node-tree").click();
+  const inspector = page.locator(".inspector");
+  await inspector
+    .getByRole("button", { name: "기획 편집", exact: true })
+    .click();
+  await inspector
+    .getByRole("textbox", { name: "트리 항목 이름", exact: true })
+    .fill("기획 수정");
+  await page
+    .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
+    .click();
+  const modal = page.getByRole("dialog", {
+    name: "트리 메모 크게 편집",
+    exact: true,
+  });
+  await expect(
+    modal.getByRole("button", { name: "기획 수정 편집", exact: true }),
+  ).toBeVisible();
+  await modal
+    .getByRole("button", { name: "기획 수정 편집", exact: true })
+    .click();
+  const editor = modal.getByRole("textbox", {
+    name: "트리 항목 이름",
+    exact: true,
+  });
+  await editor.fill("최종 기획");
+  await editor.press("Control+Enter");
+  await expect(
+    modal.locator('.edit-preview [data-mindmap-node="1"] text'),
+  ).toHaveText("최종 기획");
+  await page.screenshot({
+    path: "/tmp/whole-board-large-outliner-mindmap.png",
+    animations: "disabled",
+  });
+});
+
+test("converting a mind map displays structured tree notes with folding", async ({
+  page,
+}) => {
+  await seed(page, {
+    ...item,
+    type: "mindmap",
+    variant: undefined,
+    w: 680,
+    h: 400,
+    autoFit: undefined,
+  });
+  await page.locator("#node-tree").click();
+  await page
+    .getByRole("button", { name: "트리 메모로 전환", exact: true })
+    .click();
+  const tree = page.locator("#node-tree .tree-memo-content");
+  await expect(tree).toBeVisible();
+  await expect(tree.locator("[data-tree-memo-node]")).toHaveCount(7);
+  await expect(tree.locator("ul ul")).toHaveCount(3);
+  const before = (await page.locator("#node-tree").boundingBox())!.height;
+  await tree.getByRole("button", { name: "기획 접기", exact: true }).click();
+  await expect(
+    tree.getByRole("button", { name: "조사 편집", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    tree.getByRole("button", { name: "기획 펼치기", exact: true }),
+  ).toHaveAttribute("aria-expanded", "false");
+  await expect
+    .poll(async () => (await page.locator("#node-tree").boundingBox())!.height)
+    .toBeLessThan(before);
+  await tree.getByRole("button", { name: "기획 펼치기", exact: true }).click();
+  await expect(
+    tree.getByRole("button", { name: "조사 편집", exact: true }),
+  ).toBeVisible();
+  await tree
+    .getByRole("button", { name: "프로젝트 접기", exact: true })
+    .click();
+  await expect(tree.locator("[data-tree-memo-node]")).toHaveCount(1);
+  await tree
+    .getByRole("button", { name: "프로젝트 펼치기", exact: true })
+    .click();
+  await expect(tree.locator("[data-tree-memo-node]")).toHaveCount(7);
+  await expect.poll(() => savedText(page)).toBe(source);
+  await page
+    .getByRole("button", { name: "마인드맵으로 변환", exact: true })
+    .click();
+  await expect(page.locator("#node-tree .mindmap-content")).toBeVisible();
+});
+
+test("tree view supports inline renaming, child creation, reordering, SVG and persistence", async ({
+  page,
+}) => {
+  await seed(page);
+  const tree = page.locator("#node-tree .tree-memo-content");
+  await tree.getByRole("button", { name: "기획 편집", exact: true }).click();
+  const editor = tree.getByRole("textbox", {
+    name: "트리 항목 이름",
+    exact: true,
+  });
+  await editor.fill("기획 정리");
+  await editor.press("Control+Enter");
+  await expect(
+    tree.getByRole("button", { name: "기획 정리 편집", exact: true }),
+  ).toBeVisible();
+  await tree
+    .getByRole("button", { name: "기획 정리 편집", exact: true })
+    .click();
+  await editor.fill("취소할 이름");
+  await editor.press("Escape");
+  await expect(
+    tree.getByRole("button", { name: "기획 정리 편집", exact: true }),
+  ).toBeVisible();
+  await tree
+    .getByRole("button", { name: "기획 정리 하위 항목 추가", exact: true })
+    .click();
+  await expect(editor).toHaveValue("");
+  await editor.fill("새 아이디어");
+  await editor.press("Control+Enter");
+  await expect(
+    tree.getByRole("button", { name: "새 아이디어 편집", exact: true }),
+  ).toBeVisible();
+  await tree
+    .getByRole("button", { name: "기획 정리 편집", exact: true })
+    .click();
+  await editor.press("Shift+ArrowDown");
+  await expect(editor).toHaveValue("기획 정리");
+  await editor.press("Control+Enter");
+  const expected =
+    "프로젝트\n  개발\n    구현\n  기획 정리\n    조사\n    검토\n    새 아이디어\n  출시";
+  await expect.poll(() => savedText(page)).toBe(expected);
+  await page.screenshot({
+    path: "/tmp/whole-board-tree-memo-view.png",
+    animations: "disabled",
+  });
+  await page.getByRole("button", { name: "내보내기", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: /SVG 이미지/ }).click();
+  const file = await (await download).path();
+  const fs = await import("node:fs/promises");
+  const svg = await fs.readFile(file!, "utf8");
+  expect(svg).toContain("새 아이디어");
+  expect(svg).toContain("tree-memo-content");
+  expect(
+    await page.evaluate(
+      (svg) =>
+        new DOMParser()
+          .parseFromString(svg, "image/svg+xml")
+          .querySelector("parsererror") === null,
+      svg,
+    ),
+  ).toBe(true);
+  await page.reload();
+  await expect(
+    tree.getByRole("button", { name: "새 아이디어 편집", exact: true }),
+  ).toBeVisible();
+});
+
+test("mobile tree view permits direct edits and folding without opening source editing", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page, { ...item, x: 24, y: 90, w: 330 });
+  const tree = page.locator("#node-tree .tree-memo-content");
+  await tree.getByRole("button", { name: "기획 편집", exact: true }).click();
+  const editor = tree.getByRole("textbox", {
+    name: "트리 항목 이름",
+    exact: true,
+  });
+  await editor.fill("모바일 기획");
+  await editor.press("Control+Enter");
+  await tree
+    .getByRole("button", { name: "모바일 기획 접기", exact: true })
+    .click();
+  await expect(
+    tree.getByRole("button", { name: "조사 편집", exact: true }),
+  ).toHaveCount(0);
+  await tree
+    .getByRole("button", { name: "모바일 기획 펼치기", exact: true })
+    .click();
+  await expect(
+    tree.getByRole("button", { name: "조사 편집", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".edit-code-modal")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await page.screenshot({
+    path: "/tmp/whole-board-tree-memo-mobile.png",
+    animations: "disabled",
+  });
+});

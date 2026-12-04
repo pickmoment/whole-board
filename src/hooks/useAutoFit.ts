@@ -54,7 +54,7 @@ export function useAutoFit(
     for (const n of items) {
       const el = document.getElementById("node-" + n.id);
       el?.querySelectorAll(
-        ".markdown-body,.rich-text-content,.frame-title,.sticky-content",
+        ".markdown-body,.rich-text-content,.frame-title,.sticky-content,.tree-memo-content",
       ).forEach((c) => observer.observe(c));
     }
     document.fonts?.addEventListener("loadingdone", schedule);

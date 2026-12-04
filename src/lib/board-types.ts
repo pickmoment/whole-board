@@ -18,7 +18,8 @@ export type Kind =
   | "path"
   | "image"
   | "canvas"
-  | "embed";
+  | "embed"
+  | "mindmap";
 export type Item = {
   id: string;
   type: Kind;
@@ -32,7 +33,7 @@ export type Item = {
   icon?: string;
   emoji?: string;
   points?: number[][];
-  variant?: "column";
+  variant?: "column" | "tree";
   scale?: number;
   rotation?: number;
   groupId?: string;

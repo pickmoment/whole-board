@@ -1,0 +1,249 @@
+import { useLayoutEffect, useMemo, useRef } from "react";
+import type { TextareaHTMLAttributes } from "react";
+import {
+  indentMindMap,
+  newlineMindMap,
+  layoutMindMap,
+  parseMindMap,
+  moveMindMap,
+} from "../lib/mindmap";
+
+const colors = [
+  "#7e9c6b",
+  "#ad91b5",
+  "#799eb4",
+  "#c29a6b",
+  "#b7818f",
+  "#6caaa0",
+];
+
+export function MindMap({
+  text,
+  color = "#e1ebdd",
+  opacity = 1,
+}: {
+  text: string;
+  color?: string;
+  opacity?: number;
+}) {
+  const layout = useMemo(() => {
+    try {
+      return { ...layoutMindMap(parseMindMap(text)), error: "" };
+    } catch (error) {
+      return {
+        boxes: [],
+        viewBox: "",
+        error: error instanceof Error ? error.message : "내용을 확인해 주세요.",
+      };
+    }
+  }, [text]);
+  if (layout.error)
+    return (
+      <div className="mindmap-error" role="status">
+        {layout.error}
+      </div>
+    );
+  const boxes = new Map(layout.boxes.map((box) => [box.id, box]));
+  const depths = new Map<number, number>();
+  for (const box of layout.boxes)
+    depths.set(box.id, box.parent === null ? 0 : depths.get(box.parent)! + 1);
+  const rootColor = color === "#e1ebdd" ? colors[0] : color;
+  return (
+    <svg
+      className="mindmap-content"
+      viewBox={layout.viewBox}
+      role="img"
+      aria-label={`마인드맵: ${layout.boxes[0].text}`}
+      style={{ opacity, color: "var(--board-ink, #354b3b)" }}
+    >
+      <title>{layout.boxes[0].text} 마인드맵</title>
+      {layout.boxes
+        .filter((box) => box.parent !== null)
+        .map((box) => {
+          const parent = boxes.get(box.parent!)!,
+            start = parent.x + (box.side * parent.w) / 2,
+            // Leave room for the first-level circle badge before the box.
+            end =
+              box.x -
+              (box.side * box.w) / 2 -
+              (depths.get(box.id) === 1 ? box.side * 32 : 0),
+            mid = (start + end) / 2;
+          // Filled Bézier ribbon: 8px at the parent, 1.4px at the child.
+          // Interpolate both boundaries so left/right branches taper identically.
+          const parentHalf = 4,
+            childHalf = 0.7,
+            firstHalf = parentHalf + (childHalf - parentHalf) / 3,
+            secondHalf = parentHalf + (2 * (childHalf - parentHalf)) / 3;
+          return (
+            <path
+              key={box.id}
+              data-mindmap-edge={box.id}
+              d={`M${start} ${parent.y - parentHalf} C${mid} ${parent.y - firstHalf} ${mid} ${box.y - secondHalf} ${end} ${box.y - childHalf} L${end} ${box.y + childHalf} C${mid} ${box.y + secondHalf} ${mid} ${parent.y + firstHalf} ${start} ${parent.y + parentHalf} Z`}
+              fill={colors[box.branch % colors.length]}
+              stroke="none"
+            />
+          );
+        })}
+      {layout.boxes.map((box) => (
+        <g key={box.id} data-mindmap-node={box.id}>
+          <rect
+            x={box.x - box.w / 2}
+            y={box.y - box.h / 2}
+            width={box.w}
+            height={box.h}
+            rx={box.parent === null ? 16 : 10}
+            fill={
+              box.parent === null
+                ? rootColor
+                : colors[box.branch % colors.length]
+            }
+            fillOpacity={0.36 / (1 + depths.get(box.id)! * 0.7)}
+            stroke={
+              box.parent === null
+                ? rootColor
+                : colors[box.branch % colors.length]
+            }
+            strokeWidth={box.parent === null ? 2 : 1.5}
+          />
+          <text
+            textAnchor="middle"
+            fill="currentColor"
+            fontSize="16"
+            fontFamily="sans-serif"
+            fontWeight={box.parent === null ? 650 : 400}
+          >
+            {box.lines.map((line, i) => (
+              <tspan
+                key={i}
+                x={box.x}
+                y={box.y - (box.lines.length - 1) * 11 + i * 22}
+                dominantBaseline="central"
+              >
+                {line}
+              </tspan>
+            ))}
+          </text>
+        </g>
+      ))}
+      {layout.boxes
+        .filter((box) => depths.get(box.id) === 1)
+        .map((box) => {
+          const edge = box.x - (box.side * box.w) / 2;
+          const x = edge - box.side * 20,
+            number = box.branch + 1;
+          const branchColor = colors[box.branch % colors.length];
+          return (
+            <g key={box.id} data-mindmap-order={number}>
+              <path
+                d={`M${x + box.side * 12} ${box.y} L${edge} ${box.y}`}
+                fill="none"
+                stroke={branchColor}
+                strokeWidth="1.4"
+              />
+              <circle
+                cx={x}
+                cy={box.y}
+                r="12"
+                fill="#ffffff"
+                stroke={branchColor}
+                strokeWidth="1.5"
+              />
+              <text
+                x={x}
+                y={box.y}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="#354b3b"
+                fontFamily="sans-serif"
+                fontSize={number >= 100 ? 10 : number >= 10 ? 11 : 13}
+                fontWeight="650"
+              >
+                {number}
+              </text>
+            </g>
+          );
+        })}
+    </svg>
+  );
+}
+
+export function MindMapEditor({
+  onTextChange,
+  ...props
+}: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "onChange"> & {
+  onTextChange: (text: string) => void;
+}) {
+  const restoreSelection = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    const restore = restoreSelection.current;
+    restoreSelection.current = null;
+    restore?.();
+  });
+  return (
+    <textarea
+      {...props}
+      spellCheck={false}
+      onChange={(event) => onTextChange(event.target.value)}
+      onKeyDown={(event) => {
+        const move =
+          event.shiftKey &&
+          !event.altKey &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.nativeEvent.isComposing &&
+          (event.key === "ArrowUp" || event.key === "ArrowDown");
+        if (
+          move ||
+          event.key === "Tab" ||
+          (event.key === "Enter" &&
+            !event.metaKey &&
+            !event.ctrlKey &&
+            !event.altKey &&
+            !event.nativeEvent.isComposing)
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          const el = event.currentTarget,
+            next = move
+              ? moveMindMap(
+                  el.value,
+                  el.selectionStart,
+                  el.selectionEnd,
+                  event.key === "ArrowUp" ? -1 : 1,
+                )
+              : event.key === "Enter"
+                ? newlineMindMap(el.value, el.selectionStart, el.selectionEnd)
+                : indentMindMap(
+                    el.value,
+                    el.selectionStart,
+                    el.selectionEnd,
+                    event.shiftKey,
+                  );
+          const restore = () => {
+            if (el.isConnected) {
+              el.setSelectionRange(next.start, next.end);
+              if (move) {
+                const style = getComputedStyle(el),
+                  lineHeight = parseFloat(style.lineHeight) || 20;
+                const top =
+                  (next.text.slice(0, next.start).split("\n").length - 1) *
+                    lineHeight +
+                  parseFloat(style.paddingTop || "0");
+                if (top < el.scrollTop) el.scrollTop = top;
+                else if (top + lineHeight > el.scrollTop + el.clientHeight)
+                  el.scrollTop = top + lineHeight - el.clientHeight;
+              }
+            }
+          };
+          // Restore with the controlled value update, before another keystroke.
+          if (next.text !== el.value) {
+            restoreSelection.current = restore;
+            onTextChange(next.text);
+          } else restore();
+        } else props.onKeyDown?.(event);
+      }}
+    />
+  );
+}
+
+export { TreeMemo } from "./TreeMemo";

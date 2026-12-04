@@ -2,6 +2,7 @@ import type { Item, Kind } from "./board-types";
 import { validAnchor } from "./vector-path";
 import { compileExpression, evaluateExpression } from "./math-evaluation";
 import { vectorAssets, vectorById } from "./vector-assets";
+import { parseMindMap } from "./mindmap";
 
 export class AIToolError extends Error {}
 const point = (x: number, y: number, controls: object = {}) => ({
@@ -74,9 +75,11 @@ export const PATH_FACE_EXAMPLE: Item[] = [
   },
 ];
 const guides: Record<Kind, string> = {
+  mindmap:
+    "text is a plain indented tree, NOT Mermaid or JSON. One root line, then child lines indented with two spaces per level, e.g. Topic\\n  Idea\\n    Detail\\n  Plan. Max 500 lines and 16 levels. Renders an automatically arranged SVG mind map. Prefer w:900,h:500. Use this type when a mind map is requested.",
   embed:
     "External iframe content. text is an http(s) URL or user-supplied iframe snippet (only its src URL is used). YouTube watch/share/shorts links are converted to player URLs. Prefer w:560,h:350. Only use a URL supplied by the user.",
-  text: "text is visible Markdown; supports task lists, tables, links. textAlign:left|center|right, verticalAlign:top|middle|bottom. textBackground:true makes color a visible background; opacity controls that background.",
+  text: "text is visible Markdown; variant:tree renders plain indented tree notes (one root, two spaces per child level) with inline editing and folding; supports task lists, tables, links. textAlign:left|center|right, verticalAlign:top|middle|bottom. textBackground:true makes color a visible background; opacity controls that background.",
   sticky:
     "text is Markdown, color is note background. Use textAlign and verticalAlign for placement.",
   rect: "Native rectangle; text is optional Markdown, color is fill. Default text alignment is center/middle.",
@@ -235,6 +238,20 @@ export function validateAITool(node: Item) {
     } catch (error) {
       if (error instanceof SyntaxError)
         fail("JavaScript Canvas 코드에 문법 오류가 있습니다.");
+    }
+  }
+  if (
+    node.type === "mindmap" ||
+    (node.type === "text" && node.variant === "tree")
+  ) {
+    try {
+      parseMindMap(node.text);
+    } catch (error) {
+      fail(
+        error instanceof Error
+          ? error.message
+          : "마인드맵 들여쓰기를 확인해 주세요.",
+      );
     }
   }
 }

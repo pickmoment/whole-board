@@ -6299,3 +6299,283 @@ textarea::placeholder {
     gap: 8px;
   }
 }
+
+.node-mindmap {
+  padding: 6px;
+  border: 1px solid #dfe5d9;
+  border-radius: 9px;
+}
+.mindmap-content {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+}
+.mindmap-error {
+  padding: 14px;
+  color: #a54f38;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: normal;
+}
+.inspector .mindmap-editor {
+  height: 170px;
+  min-height: 100px;
+  white-space: pre;
+  tab-size: 2;
+  font-family: ui-monospace, monospace;
+  line-height: 1.6;
+}
+.mindmap-help {
+  margin: 0;
+  color: #71845e;
+  font-size: 10px;
+  line-height: 1.6;
+}
+/* Large tree editor uses the available viewport for continuous outlining. */
+.edit-code-modal.tree-editor-modal {
+  width: min(1440px, calc(100vw - 40px));
+  height: calc(100dvh - 48px);
+  max-height: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 16px;
+  overflow: hidden;
+}
+.tree-editor-modal > :is(.panel-header, .panel-hint, .primary-button) {
+  grid-column: 1 / -1;
+}
+.tree-editor-modal > .panel-hint {
+  display: block;
+  margin: 0;
+  padding-top: 10px;
+  font-size: 12px;
+  color: #71845e;
+}
+.edit-code-modal.tree-editor-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+.edit-code-modal.tree-editor-modal > .edit-preview {
+  height: auto;
+  min-height: 0;
+  margin: 0;
+}
+.tree-memo-editor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #e1e7da;
+  border-radius: 8px;
+  background: #fffefa;
+  overflow: hidden;
+}
+.tree-memo-editor-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 8px;
+  border-bottom: 1px solid #e9eddf;
+}
+.tree-memo-editor-toolbar button {
+  padding: 6px 10px;
+  border-radius: 5px;
+  color: #71845e;
+  font-size: 12px;
+}
+.tree-memo-editor-toolbar button[aria-pressed="true"] {
+  color: #344b3c;
+  background: #edf2e5;
+  font-weight: 600;
+}
+.tree-memo-editor > .tree-memo-outliner {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  padding: 20px 16px;
+  font-size: 16px;
+  line-height: 1.8;
+}
+.tree-editor-only .tree-memo-editor > .tree-memo-outliner {
+  padding: 24px clamp(16px, 6vw, 88px);
+}
+.tree-memo-editor > .mindmap-editor {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  resize: none;
+  padding: 16px;
+  font:
+    14px/1.8 ui-monospace,
+    monospace;
+  white-space: pre;
+  tab-size: 2;
+}
+.inspector .tree-memo-editor {
+  height: 260px;
+}
+.inspector .tree-memo-editor > .tree-memo-outliner {
+  padding: 8px 4px;
+  font-size: 13px;
+}
+.inspector .tree-memo-editor-toolbar {
+  padding: 4px;
+}
+.inspector .tree-memo-editor-toolbar button {
+  padding: 4px 6px;
+  font-size: 10px;
+}
+@media (max-width: 700px) {
+  .floating-toolbar {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .floating-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .edit-code-modal.tree-editor-modal {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    height: calc(100dvh - 24px);
+    padding: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 0.65fr) auto auto;
+    gap: 10px;
+  }
+  .edit-code-modal.tree-editor-only {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  .tree-editor-modal .panel-header h2 {
+    font-size: 15px;
+  }
+}
+
+/* Compact outliner: bullets, quiet guides, and continuous inline editing. */
+.tree-memo-content {
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  font-size: var(--item-font-size, 16px);
+}
+.tree-memo-outliner {
+  max-height: min(520px, 65dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #bdc9b5 transparent;
+  padding: 6px 4px;
+}
+.tree-memo-content li {
+  position: relative;
+}
+.tree-memo-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 1.8em;
+  padding: 1px 2px 1px 0;
+  border-radius: 4px;
+}
+.tree-memo-row:hover {
+  background: #879d740b;
+}
+.tree-memo-row[data-editing="true"] {
+  background: #8ba77912;
+}
+.tree-memo-row[data-root="true"] {
+  margin-bottom: 5px;
+}
+.tree-memo-label {
+  flex: 1;
+  min-width: 0;
+  border-radius: 2px;
+}
+.tree-memo-label[role="button"] {
+  cursor: text;
+}
+.tree-memo-label[role="button"]:focus-visible {
+  outline: 1px solid #8ca87666;
+  outline-offset: 1px;
+}
+.tree-memo-content :is(.tree-memo-toggle, .tree-memo-add) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 14px;
+  width: 14px;
+  height: 1.8em;
+  padding: 0;
+  color: #8b9985;
+  border-radius: 3px;
+  font-size: inherit;
+  opacity: 0;
+}
+.tree-memo-toggle-spacer {
+  flex: 0 0 14px;
+}
+.tree-memo-toggle[aria-expanded="false"],
+.tree-memo-row:hover .tree-memo-toggle,
+.tree-memo-row:hover .tree-memo-add,
+.tree-memo-row:focus-within .tree-memo-toggle,
+.tree-memo-row:focus-within .tree-memo-add {
+  opacity: 1;
+}
+.tree-memo-bullet {
+  flex: 0 0 5px;
+  width: 5px;
+  height: 5px;
+  margin-top: 0.75em;
+  border-radius: 50%;
+  background: #7d8978;
+}
+.tree-memo-bullet[data-folded="true"] {
+  box-shadow: 0 0 0 3px #dce3d7;
+}
+.tree-memo-row[data-root="true"] .tree-memo-bullet {
+  background: #54725a;
+}
+.tree-memo-count {
+  color: #9aa491;
+  font-size: 0.72em;
+  padding: 0.25em 3px;
+}
+.tree-memo-inline-editor {
+  display: block;
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  min-height: 1.8em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  box-shadow: none;
+}
+.tree-memo-inline-editor:focus {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+.tree-memo-inline-editor::placeholder {
+  color: #a7b19e;
+}
+@media (max-width: 700px) {
+  .tree-memo-content :is(.tree-memo-toggle, .tree-memo-add) {
+    opacity: 1;
+  }
+}

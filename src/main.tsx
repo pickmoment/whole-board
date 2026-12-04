@@ -1,4 +1,7 @@
 import { SavedAssetIcon } from "./components/SavedAssetIcon";
+import { MindMap, TreeMemo } from "./components/MindMap";
+import { TreeMemoEditor } from "./components/TreeMemoEditor";
+import { MINDMAP_EXAMPLE, parseMindMap } from "./lib/mindmap";
 import { EmbeddedContent, EmbedUrlEditor } from "./components/EmbeddedContent";
 import { embedUrl } from "./lib/embed-url";
 import { SavedAssetLibrary } from "./components/SavedAssetLibrary";
@@ -575,9 +578,13 @@ function TextPlacementIcon({
 function NodeContent({
   node: n,
   onTaskToggle,
+  onTreeChange,
+  onTreeEditStart,
 }: {
   node: Item;
   onTaskToggle: (id: string, offset: number, checked: boolean) => void;
+  onTreeChange?: (id: string, text: string) => void;
+  onTreeEditStart?: () => void;
 }) {
   const renderMarkdown = (text = n.text, sourceOffset = 0) => (
     <MarkdownText
@@ -587,6 +594,20 @@ function NodeContent({
     />
   );
   if (n.type === "canvas") return <JavaScriptCanvas code={n.text} />;
+  if (n.type === "text" && n.variant === "tree")
+    return (
+      <div className="node-text">
+        <TreeMemo
+          text={n.text}
+          onTextChange={
+            onTreeChange ? (text) => onTreeChange(n.id, text) : undefined
+          }
+          onEditStart={onTreeEditStart}
+        />
+      </div>
+    );
+  if (n.type === "mindmap")
+    return <MindMap text={n.text} color={n.color} opacity={n.opacity} />;
   if (n.type === "embed") return <EmbeddedContent url={n.text} />;
   if (n.type === "image")
     return (
@@ -1468,23 +1489,25 @@ function App() {
   ) => {
     const p = position || center();
     const size =
-      type === "embed"
-        ? { w: 560, h: 350 }
-        : type === "graph"
-          ? { w: 320, h: 250 }
-          : type === "mermaid"
-            ? { w: 440, h: 255 }
-            : type === "math"
-              ? { w: 300, h: 160 }
-              : type === "icon"
-                ? { w: 100, h: 100 }
-                : type === "text"
-                  ? { w: 280, h: 70 }
-                  : type === "sticky"
-                    ? { w: 210, h: 180 }
-                    : type === "ellipse"
-                      ? { w: 140, h: 140 }
-                      : { w: 200, h: 110 };
+      type === "mindmap"
+        ? { w: 900, h: 500 }
+        : type === "embed"
+          ? { w: 560, h: 350 }
+          : type === "graph"
+            ? { w: 320, h: 250 }
+            : type === "mermaid"
+              ? { w: 440, h: 255 }
+              : type === "math"
+                ? { w: 300, h: 160 }
+                : type === "icon"
+                  ? { w: 100, h: 100 }
+                  : type === "text"
+                    ? { w: 280, h: 70 }
+                    : type === "sticky"
+                      ? { w: 210, h: 180 }
+                      : type === "ellipse"
+                        ? { w: 140, h: 140 }
+                        : { w: 200, h: 110 };
     const n: Item = {
       id: uid(),
       type,
@@ -1635,6 +1658,46 @@ function App() {
           ? "#f5e7a4"
           : original.color,
     });
+  };
+  const convertMindMap = (node: Item) => {
+    if (node.type === "mindmap") {
+      const next: Item = {
+        ...node,
+        type: "text",
+        variant: "tree",
+        textBackground: true,
+        w: 360,
+        h: 220,
+        autoFit: "height",
+        color: "#ffffff",
+        scale: 1,
+      };
+      updateNode(node.id, next);
+      requestAnimationFrame(() => fit([next]));
+      return;
+    }
+    try {
+      parseMindMap(node.text);
+      const next = {
+        ...node,
+        type: "mindmap",
+        variant: undefined,
+        richText: undefined,
+        autoFit: undefined,
+        scale: 1,
+        w: 900,
+        h: 500,
+        color: "#e1ebdd",
+      } as Item;
+      updateNode(node.id, next);
+      requestAnimationFrame(() => fit([next]));
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "메모의 들여쓰기를 확인해 주세요.",
+      );
+    }
   };
   useEffect(() => {
     if (panel !== "journey" || presentation) {
@@ -2027,7 +2090,7 @@ function App() {
       if (
         e.target instanceof Element &&
         e.target.closest(
-          '.canvas-overlay,input,textarea,select,[contenteditable="true"]',
+          '.canvas-overlay,.tree-memo-outliner,input,textarea,select,[contenteditable="true"]',
         )
       )
         return;
@@ -2877,8 +2940,42 @@ function App() {
           w = n.w / scale,
           h = n.h / scale;
         const transform = `translate(${n.x},${n.y}) rotate(${itemRotation(n)},${n.w / 2},${n.h / 2}) scale(${scale})`;
+        if (n.type === "text" && n.variant === "tree") {
+          const original = document
+            .getElementById("node-" + n.id)
+            ?.querySelector<HTMLElement>(".tree-memo-content");
+          if (original) {
+            const clone = original.cloneNode(true) as HTMLElement;
+            clone
+              .querySelectorAll(
+                "button,.tree-memo-toggle-spacer,.tree-memo-count",
+              )
+              .forEach((el) => el.remove());
+            clone
+              .querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+                "input,textarea",
+              )
+              .forEach((el) =>
+                el.replaceWith(document.createTextNode(el.value)),
+              );
+            Object.assign(clone.style, {
+              fontFamily: fontFamily(n.font || doc.font),
+              fontSize: `${n.fontSize ?? doc.fontSize ?? 16}px`,
+              lineHeight: String(n.lineHeight ?? doc.lineHeight ?? 1.8),
+              color: getComputedStyle(original).color,
+              padding: "8px",
+            });
+            return `<g transform="${transform}"><rect width="${w}" height="${h}" fill="${esc(textBackgroundColor(n))}"/><foreignObject width="${w}" height="${h}">${new XMLSerializer().serializeToString(clone)}</foreignObject></g>`;
+          }
+        }
         if (n.type === "image")
           return `<g transform="${transform}"><image width="${w}" height="${h}" href="${esc(n.imageSrc || "")}" opacity="${n.opacity ?? 1}" preserveAspectRatio="xMidYMid meet"/></g>`;
+        if (n.type === "mindmap") {
+          const svg = document
+            .getElementById("node-" + n.id)
+            ?.querySelector("svg.mindmap-content");
+          return `<g transform="${transform}">${svg ? `<svg width="${w}" height="${h}" viewBox="${esc(svg.getAttribute("viewBox") || "0 0 900 500")}" opacity="${n.opacity ?? 1}" color="${esc(getComputedStyle(svg).color)}">${svg.innerHTML}</svg>` : `<text x="16" y="32">${esc(n.text)}</text>`}</g>`;
+        }
         if (n.type === "embed")
           return `<g transform="${transform}"><rect width="${w}" height="${h}" fill="#f6f8f3" stroke="#dce5d5"/><a href="${esc(embedUrl(n.text) || "")}" target="_blank"><text x="16" y="32" font-family="sans-serif" font-size="14" fill="#344b3c">${esc(n.text || "외부 콘텐츠")}</text></a></g>`;
         if (n.type === "icon" && n.emoji)
@@ -2970,7 +3067,11 @@ function App() {
     selectedItems.length > 1 ? selectionBounds(selectedItems) : null;
   const activeNode =
     selected.length === 1 ? doc.nodes.find((n) => n.id === selected[0]) : null;
+  const activeTreeMemo =
+    activeNode?.type === "text" && activeNode.variant === "tree";
   const editingNode = doc.nodes.find((n) => n.id === editing);
+  const editingTreeMemo =
+    editingNode?.type === "text" && editingNode.variant === "tree";
   useLayoutEffect(() => {
     const el = inspectorRef.current,
       canvas = canvasRef.current;
@@ -3738,6 +3839,21 @@ function App() {
                     <PanelsTopLeft size={18} />
                     <span className="tooltip">유튜브·웹페이지</span>
                   </button>
+                  <button
+                    className="tool-button"
+                    title="마인드맵 추가"
+                    aria-label="마인드맵 추가"
+                    onClick={() => {
+                      const node = addNode("mindmap", {
+                        text: MINDMAP_EXAMPLE,
+                        color: "#e1ebdd",
+                      });
+                      requestAnimationFrame(() => fit([node]));
+                    }}
+                  >
+                    <Network size={19} />
+                    <span className="tooltip">트리 메모 → 마인드맵</span>
+                  </button>
                 </div>
                 {["pen", "path"].includes(tool) && (
                   <DrawingPresets
@@ -3907,11 +4023,13 @@ function App() {
                       background:
                         n.type === "text"
                           ? textBackgroundColor(n)
-                          : n.type === "pen" ||
-                              n.type === "path" ||
-                              n.type === "diamond"
+                          : n.type === "mindmap"
                             ? "transparent"
-                            : paintColor(n.color, n.opacity),
+                            : n.type === "pen" ||
+                                n.type === "path" ||
+                                n.type === "diamond"
+                              ? "transparent"
+                              : paintColor(n.color, n.opacity),
                       "--node-color": paintColor(n.color, n.opacity),
                       "--item-font": fontFamily(n.font || doc.font),
                       "--item-font-size": `${n.fontSize ?? doc.fontSize ?? 16}px`,
@@ -3965,6 +4083,11 @@ function App() {
                 >
                   <NodeContent
                     node={n}
+                    onTreeEditStart={() => {
+                      record();
+                      setTool("select");
+                    }}
+                    onTreeChange={(id, text) => updateNode(id, { text }, false)}
                     onTaskToggle={(id, offset, checked) => {
                       const original = docRef.current.nodes.find(
                         (item) => item.id === id,
@@ -4025,6 +4148,7 @@ function App() {
                       );
                     })}
                   {editing === n.id &&
+                    n.variant !== "tree" &&
                     [
                       "text",
                       "sticky",
@@ -5052,7 +5176,7 @@ function App() {
                       {
                         (
                           {
-                            text: "텍스트",
+                            text: activeTreeMemo ? "트리 메모" : "텍스트",
                             sticky: "스티키 노트",
                             rect: "사각형",
                             ellipse: "원",
@@ -5067,6 +5191,7 @@ function App() {
                             image: "이미지",
                             canvas: "JavaScript Canvas",
                             embed: "외부 콘텐츠",
+                            mindmap: "마인드맵",
                           } as Record<Kind, string>
                         )[activeNode.type]
                       }
@@ -5100,6 +5225,24 @@ function App() {
                       JavaScript 코드 편집
                     </button>
                   )}
+                  {["text", "sticky", "mindmap"].includes(activeNode.type) && (
+                    <button
+                      className="canvas-edit-button"
+                      onClick={() => convertMindMap(activeNode)}
+                    >
+                      {activeNode.type === "mindmap"
+                        ? "트리 메모로 전환"
+                        : "마인드맵으로 변환"}
+                    </button>
+                  )}
+                  {(activeNode.type === "mindmap" || activeTreeMemo) && (
+                    <button
+                      className="canvas-edit-button"
+                      onClick={() => setEditing(activeNode.id)}
+                    >
+                      트리 메모 크게 편집
+                    </button>
+                  )}
                   {activeNode.type === "embed" && (
                     <EmbedUrlEditor
                       key={activeNode.id + activeNode.text}
@@ -5109,40 +5252,56 @@ function App() {
                   )}
                   {["text", "sticky", "rect", "ellipse", "diamond"].includes(
                     activeNode.type,
-                  ) && (
-                    <label className="element-type-select">
-                      유형
-                      <select
-                        aria-label="요소 종류"
-                        value={activeNode.type}
-                        onChange={(e) =>
-                          changeNodeType(activeNode.id, e.target.value as Kind)
-                        }
-                      >
-                        <option value="text">텍스트</option>
-                        <option value="sticky">스티키 노트</option>
-                        <option value="rect">사각형</option>
-                        <option value="ellipse">원·타원</option>
-                        <option value="diamond">마름모</option>
-                      </select>
-                    </label>
-                  )}
+                  ) &&
+                    !activeTreeMemo && (
+                      <label className="element-type-select">
+                        유형
+                        <select
+                          aria-label="요소 종류"
+                          value={activeNode.type}
+                          onChange={(e) =>
+                            changeNodeType(
+                              activeNode.id,
+                              e.target.value as Kind,
+                            )
+                          }
+                        >
+                          <option value="text">텍스트</option>
+                          <option value="sticky">스티키 노트</option>
+                          <option value="rect">사각형</option>
+                          <option value="ellipse">원·타원</option>
+                          <option value="diamond">마름모</option>
+                        </select>
+                      </label>
+                    )}
                   {!["pen", "path", "image", "canvas", "embed"].includes(
                     activeNode.type,
                   ) && (
                     <>
                       <label className="field-label">
-                        {activeNode.type === "graph"
-                          ? "함수 · y ="
-                          : activeNode.type === "math"
-                            ? "수식"
-                            : activeNode.type === "mermaid"
-                              ? "다이어그램 코드"
-                              : activeNode.type === "icon"
-                                ? "캡션 (선택)"
-                                : "내용 · Markdown"}
+                        {activeNode.type === "mindmap" || activeTreeMemo
+                          ? "트리 메모"
+                          : activeNode.type === "graph"
+                            ? "함수 · y ="
+                            : activeNode.type === "math"
+                              ? "수식"
+                              : activeNode.type === "mermaid"
+                                ? "다이어그램 코드"
+                                : activeNode.type === "icon"
+                                  ? "캡션 (선택)"
+                                  : "내용 · Markdown"}
                       </label>
-                      {activeNode.type === "canvas" ? (
+                      {activeNode.type === "mindmap" || activeTreeMemo ? (
+                        <TreeMemoEditor
+                          key={activeNode.id}
+                          sourceLabel="마인드맵 트리 메모"
+                          text={activeNode.text}
+                          onEditStart={record}
+                          onTextChange={(text) =>
+                            updateNode(activeNode.id, { text }, false)
+                          }
+                        />
+                      ) : activeNode.type === "canvas" ? (
                         <button
                           className="fit-content-button"
                           onClick={() => setEditing(activeNode.id)}
@@ -5198,14 +5357,33 @@ function App() {
                         />
                       )}
                       {activeNode.richText === undefined &&
-                        !["math", "graph", "mermaid", "icon"].includes(
-                          activeNode.type,
-                        ) && <MarkdownHelp />}
+                        !activeTreeMemo &&
+                        ![
+                          "math",
+                          "graph",
+                          "mermaid",
+                          "icon",
+                          "mindmap",
+                        ].includes(activeNode.type) && <MarkdownHelp />}
+                      {(activeNode.type === "mindmap" || activeTreeMemo) && (
+                        <p className="mindmap-help">
+                          첫 줄은 중심 주제, 들여쓴 줄은 하위 가지입니다. Tab /
+                          Shift+Tab으로 단계를 바꾸고 Shift+↑/↓로 가지 순서를
+                          바꿉니다. 트리 보기에서는 Enter로 다음 항목을 만들고
+                          ↑/↓로 이동하며 Ctrl/⌘+Enter로 편집을 마칩니다.
+                          화살표로 가지를 접거나 펼칠 수 있습니다.
+                        </p>
+                      )}
                     </>
                   )}
-                  {!["pen", "path", "image", "canvas", "embed"].includes(
-                    activeNode.type,
-                  ) && (
+                  {![
+                    "pen",
+                    "path",
+                    "image",
+                    "canvas",
+                    "embed",
+                    "mindmap",
+                  ].includes(activeNode.type) && (
                     <>
                       {" "}
                       <label className="element-font-select">
@@ -5527,9 +5705,14 @@ function App() {
                       닫힌 패스
                     </label>
                   )}
-                  {!["pen", "path", "image", "canvas", "embed"].includes(
-                    activeNode.type,
-                  ) && (
+                  {![
+                    "pen",
+                    "path",
+                    "image",
+                    "canvas",
+                    "embed",
+                    "mindmap",
+                  ].includes(activeNode.type) && (
                     <div className="item-text-defaults">
                       <label>
                         줄 간격
@@ -6108,19 +6291,31 @@ function App() {
         </div>
       )}
       {editingNode &&
-        ["math", "graph", "mermaid", "canvas"].includes(editingNode.type) && (
+        (["math", "graph", "mermaid", "canvas", "mindmap"].includes(
+          editingNode.type,
+        ) ||
+          editingTreeMemo) && (
           <div className="modal-backdrop" onClick={() => setEditing(null)}>
             <div
-              className="edit-code-modal"
+              className={`edit-code-modal${editingNode.type === "mindmap" || editingTreeMemo ? ` tree-editor-modal${editingTreeMemo ? " tree-editor-only" : ""}` : ""}`}
+              role="dialog"
+              aria-modal="true"
+              aria-label={
+                editingNode.type === "mindmap" || editingTreeMemo
+                  ? "트리 메모 크게 편집"
+                  : "항목 편집"
+              }
               onClick={(e) => e.stopPropagation()}
             >
               <div className="panel-header">
                 <h2>
-                  {editingNode.type === "canvas"
-                    ? "JavaScript Canvas 편집"
-                    : editingNode.type === "mermaid"
-                      ? "다이어그램 편집"
-                      : "수식 편집"}
+                  {editingNode.type === "mindmap" || editingTreeMemo
+                    ? "마인드맵 · 트리 메모 편집"
+                    : editingNode.type === "canvas"
+                      ? "JavaScript Canvas 편집"
+                      : editingNode.type === "mermaid"
+                        ? "다이어그램 편집"
+                        : "수식 편집"}
                 </h2>
                 <button
                   className="icon-button"
@@ -6130,7 +6325,17 @@ function App() {
                   <X size={19} />
                 </button>
               </div>
-              {["mermaid", "canvas"].includes(editingNode.type) ? (
+              {editingNode.type === "mindmap" || editingTreeMemo ? (
+                <TreeMemoEditor
+                  key={editingNode.id}
+                  sourceLabel="마인드맵 트리 메모 편집"
+                  text={editingNode.text}
+                  onEditStart={record}
+                  onTextChange={(text) =>
+                    updateNode(editingNode.id, { text }, false)
+                  }
+                />
+              ) : ["mermaid", "canvas"].includes(editingNode.type) ? (
                 <textarea
                   autoFocus
                   className="code-editor"
@@ -6157,19 +6362,26 @@ function App() {
                   />
                 </div>
               )}
-              <div className="edit-preview">
-                {editingNode.type === "canvas" ? (
-                  <JavaScriptCanvas code={editingNode.text} />
-                ) : editingNode.type === "mermaid" ? (
-                  <MermaidView source={editingNode.text} />
-                ) : editingNode.type === "graph" ? (
-                  <Graph expression={editingNode.text} />
-                ) : (
-                  <div className="live-result">
-                    <MathResult value={editingNode.text} />
-                  </div>
-                )}
-              </div>
+              {!editingTreeMemo && (
+                <div className="edit-preview">
+                  {editingNode.type === "mindmap" ? (
+                    <MindMap
+                      text={editingNode.text}
+                      color={editingNode.color}
+                    />
+                  ) : editingNode.type === "canvas" ? (
+                    <JavaScriptCanvas code={editingNode.text} />
+                  ) : editingNode.type === "mermaid" ? (
+                    <MermaidView source={editingNode.text} />
+                  ) : editingNode.type === "graph" ? (
+                    <Graph expression={editingNode.text} />
+                  ) : (
+                    <div className="live-result">
+                      <MathResult value={editingNode.text} />
+                    </div>
+                  )}
+                </div>
+              )}
               {editingNode.type === "canvas" && (
                 <p className="panel-hint">
                   canvas·ctx·width·height를 사용할 수 있습니다.
@@ -6178,11 +6390,24 @@ function App() {
                   통신과 보드 접근은 차단됩니다.
                 </p>
               )}
-              {!["mermaid", "canvas"].includes(editingNode.type) && (
-                <MathReference
-                  onUse={(value) => updateNode(editingNode.id, { text: value })}
-                />
+              {(editingNode.type === "mindmap" || editingTreeMemo) && (
+                <p className="panel-hint">
+                  항목을 클릭해 바로 입력하세요. Enter: 다음 항목 · Tab /
+                  Shift+Tab: 단계 변경 · Shift+↑/↓: 가지 이동 · ⌘/Ctrl+Enter:
+                  입력 완료. 화살표로 접거나 펼칠 수 있습니다. 들여쓴 메모를 한
+                  번에 붙여 넣으려면 원문 편집을 사용하세요.
+                </p>
               )}
+              {!editingTreeMemo &&
+                !["mermaid", "canvas", "mindmap"].includes(
+                  editingNode.type,
+                ) && (
+                  <MathReference
+                    onUse={(value) =>
+                      updateNode(editingNode.id, { text: value })
+                    }
+                  />
+                )}
               <button
                 className="primary-button full-width"
                 onClick={() => setEditing(null)}

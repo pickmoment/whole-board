@@ -15,6 +15,7 @@ import {
   LayoutGrid,
   Box,
   PanelsTopLeft,
+  Network,
 } from "lucide-react";
 import type { SavedAsset } from "../lib/saved-assets";
 import { iconMap } from "../lib/vector-assets";
@@ -27,6 +28,7 @@ const symbols = {
   image: Image,
   canvas: Code2,
   embed: PanelsTopLeft,
+  mindmap: Network,
   mermaid: GitBranch,
   math: Sigma,
   graph: ChartSpline,

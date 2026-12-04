@@ -143,7 +143,9 @@ export function SceneThumbnail({
                   background:
                     n.type === "text"
                       ? textBackgroundColor(n)
-                      : ["pen", "path", "diamond", "image"].includes(n.type)
+                      : ["pen", "path", "diamond", "image", "mindmap"].includes(
+                            n.type,
+                          )
                         ? "transparent"
                         : paintColor(n.color, n.opacity),
                   "--node-color": paintColor(n.color, n.opacity),

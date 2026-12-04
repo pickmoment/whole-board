@@ -583,7 +583,12 @@ export function AIAssistant({
                             background:
                               n.type === "text"
                                 ? textBackgroundColor(n)
-                                : ["pen", "path", "diamond"].includes(n.type)
+                                : [
+                                      "pen",
+                                      "path",
+                                      "diamond",
+                                      "mindmap",
+                                    ].includes(n.type)
                                   ? "transparent"
                                   : paintColor(n.color, n.opacity),
                             "--node-color": paintColor(n.color, n.opacity),
