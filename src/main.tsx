@@ -1004,6 +1004,9 @@ function templateDoc(
 }
 
 function App() {
+  const [aiEnabled] = useState(
+    () => new URLSearchParams(window.location.search).get("ai") === "true",
+  );
   const [initialWorkspace] = useState(readWorkspace);
   const [savedAssets, setSavedAssets] = useState(readSavedAssets);
   const [assetDropActive, setAssetDropActive] = useState(false);
@@ -3920,18 +3923,20 @@ function App() {
                   </div>
                 )}
               </div>
-              <button
-                className="secondary-button ai-launcher"
-                aria-label="AI 작성·수정"
-                aria-expanded={aiOpen}
-                onClick={() => {
-                  setAiOpen((open) => !open);
-                  setPanel(null);
-                }}
-              >
-                <Sparkles size={15} />
-                <span>AI</span>
-              </button>
+              {aiEnabled && (
+                <button
+                  className="secondary-button ai-launcher"
+                  aria-label="AI 작성·수정"
+                  aria-expanded={aiOpen}
+                  onClick={() => {
+                    setAiOpen((open) => !open);
+                    setPanel(null);
+                  }}
+                >
+                  <Sparkles size={15} />
+                  <span>AI</span>
+                </button>
+              )}
             </div>
           </section>
         )}
@@ -6376,7 +6381,7 @@ function App() {
                 </button>
               </div>
             </div>
-            {aiPreview && aiPreviewResult && (
+            {aiEnabled && aiPreview && aiPreviewResult && (
               <AIBoardPreview
                 before={doc}
                 after={aiPreviewResult.doc}
@@ -6421,7 +6426,7 @@ function App() {
               />
             )}
           </div>
-          {aiOpen && (
+          {aiEnabled && aiOpen && (
             <AIAssistant
               key={activeBoardId}
               doc={doc}

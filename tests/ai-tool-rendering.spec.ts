@@ -123,7 +123,7 @@ test("AI native tools render after preview and apply while existing image conten
     };
     await route.fulfill({ json: { output_text: JSON.stringify(result) } });
   });
-  await page.goto("/");
+  await page.goto("/?ai=true");
   await page.getByRole("button", { name: "AI 작성·수정", exact: true }).click();
   await page
     .getByRole("textbox", { name: "AI 요청", exact: true })
@@ -249,7 +249,7 @@ test("invalid Mermaid syntax is corrected before the preview becomes applicable"
     };
     await route.fulfill({ json: { output_text: JSON.stringify(result) } });
   });
-  await page.goto("/");
+  await page.goto("/?ai=true");
   await page.getByRole("button", { name: "AI 작성·수정", exact: true }).click();
   await page
     .getByRole("textbox", { name: "AI 요청", exact: true })

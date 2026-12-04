@@ -8,6 +8,7 @@ import { Sparkles, X, Settings, Check, Square, Plus } from "lucide-react";
 import type { Doc, Item } from "../lib/board-types";
 import {
   AI_EFFORTS,
+  DEFAULT_AI_SETTINGS,
   AI_SETTINGS_KEY,
   aiContext,
   generateAI,
@@ -237,7 +238,7 @@ export function AIAssistant({
                   setDraft({ ...draft, baseUrl: e.target.value });
                   setModels([]);
                 }}
-                placeholder="https://ecp-cors-proxy.flava-cloud-dev.com/genai"
+                placeholder={DEFAULT_AI_SETTINGS.baseUrl}
               />
             </label>
             <label>

@@ -5,7 +5,7 @@ const mod = process.platform === "darwin" ? "Meta" : "Control";
 test("asset picker has a distinct icon, searchable Unicode categories and bounded initial rendering", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?ai=true");
   const assets = page.getByTitle("벡터 에셋", { exact: true });
   expect(await assets.locator("svg").getAttribute("class")).not.toBe(
     await page

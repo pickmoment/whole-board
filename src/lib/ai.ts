@@ -5,7 +5,7 @@ import { selectionBounds } from "./selection-geometry";
 
 export const AI_SETTINGS_KEY = "whole-board-ai-settings-v1";
 export const DEFAULT_AI_SETTINGS: AISettings = {
-  baseUrl: "https://ecp-cors-proxy.flava-cloud-dev.com/genai",
+  baseUrl: "https://ecp-cors-proxy.flava-cloud-dev.com/genai/v1",
   token: "",
   model: "",
   apiType: "responses",
@@ -73,10 +73,12 @@ export function loadAISettings(): AISettings {
       )
     )
       return {
-        baseUrl:
-          raw.baseUrl === "https://genai-gateway.flava-cloud.com/v1"
-            ? DEFAULT_AI_SETTINGS.baseUrl
-            : raw.baseUrl,
+        baseUrl: [
+          "https://genai-gateway.flava-cloud.com/v1",
+          "https://ecp-cors-proxy.flava-cloud-dev.com/genai",
+        ].includes(raw.baseUrl.trim().replace(/\/+$/, ""))
+          ? DEFAULT_AI_SETTINGS.baseUrl
+          : raw.baseUrl,
         token: raw.token,
         model: raw.model,
         apiType: raw.apiType,

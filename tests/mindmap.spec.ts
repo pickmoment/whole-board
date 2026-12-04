@@ -81,12 +81,12 @@ test("Tab, Shift+Tab and Enter keep tree editing predictable", () => {
   ).toThrow("들여써");
 });
 
-async function seed(page: any, doc: Doc = empty) {
+async function seed(page: any, doc: Doc = empty, ai = false) {
   await page.addInitScript((doc: Doc) => {
     if (window !== window.top) return;
     localStorage.setItem("thoughtspace-board", JSON.stringify(doc));
   }, doc);
-  await page.goto("/");
+  await page.goto(ai ? "/?ai=true" : "/");
 }
 
 test("mind map item supports live notes, keyboard indentation, large editing, SVG and reload", async ({
@@ -286,7 +286,7 @@ test("AI mind maps use tree notes and work in board comparison before applying",
       },
     }),
   );
-  await seed(page);
+  await seed(page, empty, true);
   await page.getByRole("button", { name: "AI 작성·수정", exact: true }).click();
   await page
     .getByRole("textbox", { name: "AI 요청", exact: true })

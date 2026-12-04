@@ -89,7 +89,7 @@ for (const mode of ["add", "selection"]) {
         },
       });
     });
-    await page.goto("/");
+    await page.goto("/?ai=true");
     if (mode === "selection") await page.locator("#node-existing").click();
     await page
       .getByRole("button", { name: "AI 작성·수정", exact: true })
