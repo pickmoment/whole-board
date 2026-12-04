@@ -543,3 +543,152 @@ test("mobile tree view permits direct edits and folding without opening source e
     animations: "disabled",
   });
 });
+
+test("desktop tree editing keeps keyboard shortcuts without the touch toolbar", async ({
+  page,
+}) => {
+  await seed(page);
+  await page
+    .locator("#node-tree")
+    .getByRole("button", { name: "개발 편집", exact: true })
+    .click();
+  await expect(
+    page.getByRole("toolbar", { name: "트리 항목 이동" }),
+  ).toHaveCount(0);
+});
+
+for (const device of [
+  { name: "phone", width: 390 },
+  { name: "tablet", width: 1024 },
+]) {
+  test.describe(`touch tree controls (${device.name})`, () => {
+    test.use({
+      hasTouch: true,
+      viewport: { width: device.width, height: 844 },
+    });
+    test("reparents and reorders complete branches while preserving the draft, caret and focus", async ({
+      page,
+    }) => {
+      await seed(page, { ...item, x: 24, y: 90, w: 330 });
+      const tree = page.locator("#node-tree");
+      const toolbar = page.getByRole("toolbar", { name: "트리 항목 이동" });
+      await expect(toolbar).toHaveCount(0);
+      await tree
+        .getByRole("button", { name: "프로젝트 편집", exact: true })
+        .tap();
+      for (const name of ["내어쓰기", "들여쓰기", "위로 이동", "아래로 이동"])
+        await expect(
+          toolbar.getByRole("button", { name, exact: true }),
+        ).toBeDisabled();
+      const editor = tree.getByRole("textbox", {
+        name: "트리 항목 이름",
+        exact: true,
+      });
+      await editor.press("Control+Enter");
+      await tree.getByRole("button", { name: "개발 편집", exact: true }).tap();
+      await editor.fill("개발 수정");
+      await editor.evaluate((el: HTMLTextAreaElement) =>
+        el.setSelectionRange(2, 2),
+      );
+      await expect(
+        toolbar.getByRole("button", { name: "내어쓰기", exact: true }),
+      ).toBeDisabled();
+      await toolbar
+        .getByRole("button", { name: "들여쓰기", exact: true })
+        .tap();
+      await expect(editor).toBeFocused();
+      await expect(editor).toHaveValue("개발 수정");
+      await expect
+        .poll(() =>
+          editor.evaluate((el: HTMLTextAreaElement) => el.selectionStart),
+        )
+        .toBe(2);
+      await expect
+        .poll(() => savedText(page))
+        .toBe(
+          "프로젝트\n  기획\n    조사\n    검토\n    개발 수정\n      구현\n  출시",
+        );
+      await toolbar
+        .getByRole("button", { name: "내어쓰기", exact: true })
+        .tap();
+      await toolbar
+        .getByRole("button", { name: "위로 이동", exact: true })
+        .tap();
+      await expect(editor).toBeFocused();
+      await expect
+        .poll(() => savedText(page))
+        .toBe(
+          "프로젝트\n  개발 수정\n    구현\n  기획\n    조사\n    검토\n  출시",
+        );
+      await expect(
+        toolbar.getByRole("button", { name: "위로 이동", exact: true }),
+      ).toBeDisabled();
+      await expect(
+        toolbar.getByRole("button", { name: "들여쓰기", exact: true }),
+      ).toBeDisabled();
+      await toolbar
+        .getByRole("button", { name: "아래로 이동", exact: true })
+        .tap();
+      await toolbar
+        .getByRole("button", { name: "아래로 이동", exact: true })
+        .tap();
+      await expect(
+        toolbar.getByRole("button", { name: "아래로 이동", exact: true }),
+      ).toBeDisabled();
+      await expect(editor).toBeFocused();
+      await expect
+        .poll(() => savedText(page))
+        .toBe(
+          "프로젝트\n  기획\n    조사\n    검토\n  출시\n  개발 수정\n    구현",
+        );
+      await page.screenshot({
+        path: `/tmp/whole-board-tree-toolbar-${device.name}.png`,
+      });
+      await editor.press("Control+Enter");
+      await expect(toolbar).toHaveCount(0);
+      await expect(page.locator(".edit-code-modal")).toHaveCount(0);
+    });
+
+    test("large editor keeps its toolbar above the visible keyboard area", async ({
+      page,
+    }) => {
+      await seed(page, { ...item, x: 24, y: 90, w: 330 });
+      await page.locator("#node-tree").click({ position: { x: 2, y: 2 } });
+      await page
+        .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
+        .click();
+      const modal = page.getByRole("dialog", {
+        name: "트리 메모 크게 편집",
+        exact: true,
+      });
+      await modal.getByRole("button", { name: "개발 편집", exact: true }).tap();
+      const toolbar = page.getByRole("toolbar", { name: "트리 항목 이동" });
+      // Headless Chrome has no soft keyboard; emulate its visual viewport resize.
+      await page.evaluate(() => {
+        Object.defineProperty(window.visualViewport!, "height", {
+          configurable: true,
+          get: () => window.innerHeight - 300,
+        });
+        window.visualViewport!.dispatchEvent(new Event("resize"));
+      });
+      await expect
+        .poll(async () => {
+          const box = (await toolbar.boundingBox())!;
+          return box.y + box.height;
+        })
+        .toBeLessThanOrEqual(544);
+      await toolbar
+        .getByRole("button", { name: "들여쓰기", exact: true })
+        .tap();
+      await expect(
+        modal.getByRole("textbox", { name: "트리 항목 이름", exact: true }),
+      ).toBeFocused();
+      await expect(modal).toBeVisible();
+      await expect
+        .poll(() => savedText(page))
+        .toContain("    개발\n      구현");
+      await modal.getByRole("button", { name: "완료", exact: true }).click();
+      await expect(toolbar).toHaveCount(0);
+    });
+  });
+}

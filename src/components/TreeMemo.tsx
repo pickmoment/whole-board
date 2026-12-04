@@ -11,6 +11,7 @@ import {
   reparentMindMap,
 } from "../lib/mindmap";
 import type { MindMapNode } from "../lib/mindmap";
+import { TreeMemoTouchToolbar } from "./TreeMemoTouchToolbar";
 
 type Edit = {
   id: number;
@@ -293,6 +294,16 @@ export function TreeMemo({
       else next.add(key);
       return next;
     });
+  const editedNode = parsed.entries.find(
+    (entry) => entry.node.id === editing?.id,
+  )?.node;
+  const parent =
+    editedNode &&
+    parsed.entries.find((entry) =>
+      entry.node.children.some((child) => child.id === editedNode.id),
+    )?.node;
+  const siblingIndex =
+    parent?.children.findIndex((child) => child.id === editedNode?.id) ?? -1;
   const render = (node: MindMapNode, key: string) => {
     const folded = collapsed.has(key),
       active = editing?.id === node.id;
@@ -475,6 +486,18 @@ export function TreeMemo({
       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {render(parsed.root, "root")}
       </ul>
+      {editing && editedNode && onTextChange && (
+        <TreeMemoTouchToolbar
+          canIndent={siblingIndex > 0}
+          canOutdent={!!parent && parent.id !== parsed.root.id}
+          canMoveUp={siblingIndex > 0}
+          canMoveDown={!!parent && siblingIndex < parent.children.length - 1}
+          onIndent={() => changeLevel(false)}
+          onOutdent={() => changeLevel(true)}
+          onMoveUp={() => move(editedNode, -1)}
+          onMoveDown={() => move(editedNode, 1)}
+        />
+      )}
       {error && (
         <p role="status" className="mindmap-error">
           {error}

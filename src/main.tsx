@@ -1238,7 +1238,7 @@ function App() {
   );
   useOutsideDismiss(
     selected.length === 1 && inspectorVisible,
-    ".inspector,.board-node,.rotation-overlay,.ai-panel,.ai-launcher,.ai-board-review",
+    ".inspector,.board-node,.rotation-overlay,.ai-panel,.ai-launcher,.ai-board-review,.tree-memo-touch-toolbar",
     () => setInspectorVisible(false),
   );
   useEffect(() => setInspectorVisible(true), [selected]);
