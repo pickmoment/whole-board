@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowDown,
@@ -27,47 +27,92 @@ export function TreeMemoTouchToolbar({
   onMoveUp: () => void;
   onMoveDown: () => void;
 }) {
+  const toolbar = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{
     left: number;
-    bottom: number;
+    top: number;
   } | null>(null);
   useLayoutEffect(() => {
-    const touch = matchMedia("(any-pointer: coarse), (max-width: 700px)");
+    const touch = matchMedia("(any-pointer: coarse), (max-width: 900px)");
     const viewport = window.visualViewport;
+    const keyboard = (
+      navigator as Navigator & {
+        virtualKeyboard?: EventTarget & { boundingRect: DOMRectReadOnly };
+      }
+    ).virtualKeyboard;
+    let frame = 0;
+    let settleUntil = 0;
     const update = () => {
-      setPosition(
-        touch.matches
-          ? {
-              left:
-                (viewport?.offsetLeft ?? 0) +
-                (viewport?.width ?? window.innerWidth) / 2,
-              // Leave room for the board controls and modal completion button
-              // when a hardware keyboard is used or the soft keyboard is hidden.
-              bottom: Math.max(
-                64,
-                window.innerHeight -
-                  (viewport?.offsetTop ?? 0) -
-                  (viewport?.height ?? window.innerHeight),
-              ),
-            }
-          : null,
+      if (!touch.matches) {
+        setPosition(null);
+        return;
+      }
+      const left = viewport?.offsetLeft ?? 0;
+      const top = viewport?.offsetTop ?? 0;
+      const width = viewport?.width ?? document.documentElement.clientWidth;
+      const height = viewport?.height ?? document.documentElement.clientHeight;
+      const visibleBottom = top + height;
+      const keyboardRect = keyboard?.boundingRect;
+      const keyboardTop =
+        keyboardRect &&
+        keyboardRect.height > 0 &&
+        keyboardRect.right > left &&
+        keyboardRect.left < left + width
+          ? keyboardRect.top
+          : visibleBottom;
+      const bottom = Math.min(visibleBottom, keyboardTop);
+      const layoutHeight = document.documentElement.clientHeight;
+      const keyboardVisible = bottom < layoutHeight - 100;
+      const toolbarHeight = toolbar.current?.offsetHeight ?? 60;
+      const next = {
+        left: left + width / 2,
+        // Fixed positioning uses layout coordinates. Do not subtract a visual
+        // height from innerHeight: iOS can shrink it and pan the viewport too.
+        top: Math.max(
+          top + toolbarHeight + 8,
+          bottom - (keyboardVisible ? 8 : 72),
+        ),
+      };
+      setPosition((previous) =>
+        previous?.left === next.left && previous.top === next.top
+          ? previous
+          : next,
       );
     };
-    update();
-    touch.addEventListener("change", update);
-    window.addEventListener("resize", update);
-    viewport?.addEventListener("resize", update);
-    viewport?.addEventListener("scroll", update);
+    const settle = (time: number) => {
+      frame = 0;
+      update();
+      if (time < settleUntil) frame = requestAnimationFrame(settle);
+    };
+    const schedule = () => {
+      // Keyboard animations can finish changing offsets after the resize event.
+      settleUntil = performance.now() + 350;
+      update();
+      if (!frame) frame = requestAnimationFrame(settle);
+    };
+    schedule();
+    touch.addEventListener("change", schedule);
+    window.addEventListener("resize", schedule);
+    window.addEventListener("orientationchange", schedule);
+    window.addEventListener("scroll", schedule);
+    viewport?.addEventListener("resize", schedule);
+    viewport?.addEventListener("scroll", schedule);
+    keyboard?.addEventListener("geometrychange", schedule);
     return () => {
-      touch.removeEventListener("change", update);
-      window.removeEventListener("resize", update);
-      viewport?.removeEventListener("resize", update);
-      viewport?.removeEventListener("scroll", update);
+      cancelAnimationFrame(frame);
+      touch.removeEventListener("change", schedule);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("orientationchange", schedule);
+      window.removeEventListener("scroll", schedule);
+      viewport?.removeEventListener("resize", schedule);
+      viewport?.removeEventListener("scroll", schedule);
+      keyboard?.removeEventListener("geometrychange", schedule);
     };
   }, []);
   if (!position) return null;
   return createPortal(
     <div
+      ref={toolbar}
       className="tree-memo-touch-toolbar canvas-overlay"
       role="toolbar"
       aria-label="트리 항목 이동"

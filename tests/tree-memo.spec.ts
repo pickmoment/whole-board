@@ -692,3 +692,122 @@ for (const device of [
     });
   });
 }
+
+test.describe("tall soft keyboards", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("toolbar follows a panned, shrinking visual viewport even when innerHeight also shrinks", async ({
+    page,
+  }) => {
+    await seed(page, { ...item, x: 24, y: 90, w: 330 });
+    await page
+      .locator("#node-tree")
+      .getByRole("button", { name: "개발 편집", exact: true })
+      .tap();
+    const toolbar = page.getByRole("toolbar", { name: "트리 항목 이동" });
+    await expect(toolbar).toBeVisible();
+    await page.evaluate(() => {
+      const state = { height: 320, top: 180 };
+      Object.defineProperty(window, "innerHeight", {
+        configurable: true,
+        get: () => state.height,
+      });
+      Object.defineProperty(window.visualViewport!, "height", {
+        configurable: true,
+        get: () => state.height,
+      });
+      Object.defineProperty(window.visualViewport!, "offsetTop", {
+        configurable: true,
+        get: () => state.top,
+      });
+      window.visualViewport!.dispatchEvent(new Event("resize"));
+      // Emulate a final keyboard animation offset changing without another event.
+      requestAnimationFrame(() => {
+        state.height = 200;
+        state.top = 40;
+      });
+    });
+    await expect
+      .poll(async () => {
+        const box = (await toolbar.boundingBox())!;
+        return box.y + box.height;
+      })
+      .toBe(232);
+    const box = (await toolbar.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(40);
+    await toolbar.getByRole("button", { name: "들여쓰기", exact: true }).tap();
+    await expect(page.locator("#node-tree textarea")).toBeFocused();
+    await expect.poll(() => savedText(page)).toContain("    개발\n      구현");
+    await page.evaluate(() => {
+      Object.defineProperty(window, "innerHeight", {
+        configurable: true,
+        value: 844,
+      });
+      Object.defineProperty(window.visualViewport!, "height", {
+        configurable: true,
+        value: 844,
+      });
+      Object.defineProperty(window.visualViewport!, "offsetTop", {
+        configurable: true,
+        value: 0,
+      });
+      window.visualViewport!.dispatchEvent(new Event("resize"));
+    });
+    await expect
+      .poll(async () => {
+        const rect = (await toolbar.boundingBox())!;
+        return rect.y + rect.height;
+      })
+      .toBe(772);
+  });
+
+  test("overlay keyboard geometry keeps the large-editor toolbar above a tall keyboard", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const keyboard = Object.assign(new EventTarget(), {
+        boundingRect: new DOMRect(0, 844, 390, 0),
+      });
+      Object.defineProperty(navigator, "virtualKeyboard", {
+        configurable: true,
+        value: keyboard,
+      });
+    });
+    await seed(page, { ...item, x: 24, y: 90, w: 330 });
+    await page.locator("#node-tree").click({ position: { x: 2, y: 2 } });
+    await page
+      .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
+      .click();
+    const modal = page.getByRole("dialog", {
+      name: "트리 메모 크게 편집",
+      exact: true,
+    });
+    await modal.getByRole("button", { name: "개발 편집", exact: true }).tap();
+    const toolbar = page.getByRole("toolbar", { name: "트리 항목 이동" });
+    for (const top of [300, 180, 400]) {
+      await page.evaluate((top) => {
+        const keyboard = (
+          navigator as Navigator & {
+            virtualKeyboard: EventTarget & { boundingRect: DOMRect };
+          }
+        ).virtualKeyboard;
+        keyboard.boundingRect = new DOMRect(0, top, 390, 844 - top);
+        keyboard.dispatchEvent(new Event("geometrychange"));
+      }, top);
+      await expect
+        .poll(async () => {
+          const box = (await toolbar.boundingBox())!;
+          return box.y + box.height;
+        })
+        .toBe(top - 8);
+      expect((await toolbar.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+    }
+    await toolbar.getByRole("button", { name: "위로 이동", exact: true }).tap();
+    await expect(
+      modal.getByRole("textbox", { name: "트리 항목 이름", exact: true }),
+    ).toBeFocused();
+    await expect
+      .poll(() => savedText(page))
+      .toContain("프로젝트\n  개발\n    구현\n  기획");
+  });
+});

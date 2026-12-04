@@ -1,3 +1,4 @@
+import { useModifiedTextLinks } from "./hooks/useModifiedTextLinks";
 import { shortcutKey } from "./lib/keyboard-shortcuts";
 import { LayersPanel } from "./components/LayersPanel";
 import {
@@ -1004,6 +1005,8 @@ function templateDoc(
 }
 
 function App() {
+  const { modifier: linkModifier, ...textLinkHandlers } =
+    useModifiedTextLinks();
   const [aiEnabled, setAiEnabled] = useState(
     () =>
       new URLSearchParams(window.location.hash.slice(1)).get("ai") === "true",
@@ -3647,6 +3650,7 @@ function App() {
         (!sidebar ? "sidebar-hidden " : "") +
         (presentation ? "presentation" : "")
       }
+      {...textLinkHandlers}
     >
       <input
         ref={fileRef}
@@ -4499,9 +4503,10 @@ function App() {
                     data-auto-fit={n.autoFit}
                     data-layer-id={itemLayer(doc, n).id}
                     inert={
-                      presentation
+                      !linkModifier &&
+                      (presentation
                         ? !["canvas", "embed"].includes(n.type)
-                        : !isItemEditable(doc, n)
+                        : !isItemEditable(doc, n))
                     }
                     key={n.id}
                     className={`board-node node-${n.type} ${selected.includes(n.id) && !presentation ? "node-selected" : ""} ${connectFrom === n.id ? "connect-source" : ""}`}
@@ -4547,13 +4552,15 @@ function App() {
                               : undefined,
                         zIndex: itemZIndex(doc, n),
                         opacity: layerOpacity(doc, n),
-                        pointerEvents: presentation
-                          ? ["canvas", "embed"].includes(n.type)
-                            ? "auto"
-                            : "none"
-                          : isItemEditable(doc, n)
-                            ? undefined
-                            : "none",
+                        pointerEvents: linkModifier
+                          ? "auto"
+                          : presentation
+                            ? ["canvas", "embed"].includes(n.type)
+                              ? "auto"
+                              : "none"
+                            : isItemEditable(doc, n)
+                              ? undefined
+                              : "none",
                       } as React.CSSProperties
                     }
                     onPointerDown={(e) => pointerDown(e, n.id)}
