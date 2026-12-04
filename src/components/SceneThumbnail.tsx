@@ -1,3 +1,10 @@
+import {
+  itemZIndex,
+  edgeZIndex,
+  isItemVisible,
+  layerOpacity,
+  orderedLayerItems,
+} from "../lib/board-layers";
 import { EdgePath } from "./EdgePath";
 import { useEffect, useLayoutEffect, useRef, useState, useId } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -51,9 +58,10 @@ export function SceneThumbnail({
     return () => observer.disconnect();
   }, []);
   const scale = Math.min(size.w / scene.w, size.h / scene.h),
-    nodes = doc.nodes.filter((n) => {
+    nodes = orderedLayerItems(doc).filter((n) => {
       const b = itemBounds(n);
       return (
+        isItemVisible(doc, n) &&
         b.x < scene.x + scene.w &&
         b.x + b.w > scene.x &&
         b.y < scene.y + scene.h &&
@@ -106,27 +114,36 @@ export function SceneThumbnail({
                 <path d="M0 0L10 5L0 10" fill="none" stroke="#82907f" />
               </marker>
             </defs>
-            {doc.edges.map((e) => {
-              const a = doc.nodes.find((n) => n.id === e.from),
-                b = doc.nodes.find((n) => n.id === e.to);
-              if (!a || !b) return null;
-              const right = b.x + b.w / 2 >= a.x + a.w / 2,
-                start = connectionPoint(a, e.fromPort ?? right),
-                end = connectionPoint(b, e.toPort ?? !right),
-                length = Math.max(
-                  45,
-                  Math.hypot(end.x - start.x, end.y - start.y) / 2,
-                );
-              return (
+          </svg>
+          {doc.edges.map((e) => {
+            const a = doc.nodes.find((n) => n.id === e.from),
+              b = doc.nodes.find((n) => n.id === e.to);
+            if (!a || !b || !isItemVisible(doc, a) || !isItemVisible(doc, b))
+              return null;
+            const right = b.x + b.w / 2 >= a.x + a.w / 2,
+              start = connectionPoint(a, e.fromPort ?? right),
+              end = connectionPoint(b, e.toPort ?? !right),
+              length = Math.max(
+                45,
+                Math.hypot(end.x - start.x, end.y - start.y) / 2,
+              );
+            return (
+              <svg
+                className="edges"
+                width="1"
+                height="1"
+                key={e.id}
+                style={{ zIndex: edgeZIndex(doc, a, b) }}
+              >
                 <EdgePath
-                  key={e.id}
                   edge={e}
+                  opacity={Math.min(layerOpacity(doc, a), layerOpacity(doc, b))}
                   markerId={`${marker}-${e.id}`}
                   d={`M${start.x - scene.x} ${start.y - scene.y} C${start.x + start.dx * length - scene.x} ${start.y + start.dy * length - scene.y},${end.x + end.dx * length - scene.x} ${end.y + end.dy * length - scene.y},${end.x - scene.x} ${end.y - scene.y}`}
                 />
-              );
-            })}
-          </svg>
+              </svg>
+            );
+          })}
           {nodes.map((n) => (
             <div
               key={n.id}
@@ -134,6 +151,7 @@ export function SceneThumbnail({
               data-auto-fit={n.autoFit}
               style={
                 {
+                  opacity: layerOpacity(doc, n),
                   left: n.x - scene.x,
                   top: n.y - scene.y,
                   width: n.w / (n.scale ?? 1),
@@ -168,7 +186,7 @@ export function SceneThumbnail({
                       : n.color === "#243e35" && (n.opacity ?? 1) > 0.6
                         ? "#fff"
                         : undefined,
-                  zIndex: n.type === "frame" ? 0 : undefined,
+                  zIndex: itemZIndex(doc, n),
                 } as CSSProperties
               }
             >

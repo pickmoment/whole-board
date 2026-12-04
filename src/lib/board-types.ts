@@ -37,6 +37,7 @@ export type Item = {
   scale?: number;
   rotation?: number;
   groupId?: string;
+  layerId?: string;
   font?: FontId;
   lineHeight?: number;
   opacity?: number;
@@ -71,7 +72,16 @@ export type BoardScene = {
   w: number;
   h: number;
 };
+export type BoardLayer = {
+  id: string;
+  name: string;
+  visibility: "visible" | "hidden" | "dimmed";
+  opacity?: number;
+  locked: boolean;
+  dimmedOpacity?: number;
+};
 export type Doc = {
+  layers?: BoardLayer[];
   background?: BoardBackground;
   scenes?: BoardScene[];
   nodes: Item[];

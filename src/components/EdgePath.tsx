@@ -9,6 +9,7 @@ export function EdgePath({
   markerId,
   selected,
   preview,
+  opacity,
   onPointerDown,
 }: {
   edge: Edge;
@@ -16,6 +17,7 @@ export function EdgePath({
   markerId: string;
   selected?: boolean;
   preview?: boolean;
+  opacity?: number;
   onPointerDown?: PointerEventHandler<SVGPathElement>;
 }) {
   const width = edge.strokeWidth ?? 1.5;
@@ -23,7 +25,7 @@ export function EdgePath({
     end = edge.endArrow ?? "open";
   const mask = shaftMask(d, start, end, width);
   return (
-    <g>
+    <g opacity={opacity}>
       <defs>
         <ArrowMarker
           id={markerId + "-start"}

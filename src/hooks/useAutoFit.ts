@@ -1,3 +1,4 @@
+import { isItemEditable } from "../lib/board-layers";
 import { useLayoutEffect } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { Doc } from "../lib/board-types";
@@ -10,7 +11,9 @@ export function useAutoFit(
 ) {
   useLayoutEffect(() => {
     if (!enabled) return;
-    const items = doc.nodes.filter((n) => n.autoFit && supportsTextFit(n));
+    const items = doc.nodes.filter(
+      (n) => n.autoFit && supportsTextFit(n) && isItemEditable(doc, n),
+    );
     if (!items.length) return;
     let pending = 0,
       live = true;

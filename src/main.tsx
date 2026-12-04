@@ -1,3 +1,17 @@
+import { shortcutKey } from "./lib/keyboard-shortcuts";
+import { LayersPanel } from "./components/LayersPanel";
+import {
+  applyLayerEdit,
+  itemZIndex,
+  edgeZIndex,
+  boardLayers,
+  itemLayer,
+  isItemEditable,
+  isItemVisible,
+  layerOpacity,
+  layerDisplayOpacity,
+  orderedLayerItems,
+} from "./lib/board-layers";
 import { SavedAssetIcon } from "./components/SavedAssetIcon";
 import { MindMap, TreeMemo } from "./components/MindMap";
 import { TreeMemoEditor } from "./components/TreeMemoEditor";
@@ -102,7 +116,6 @@ import {
   Diamond,
   Sigma,
   ChartSpline,
-  CheckCheck,
   Leaf,
   Target,
   Flag,
@@ -117,6 +130,7 @@ import {
   Music,
   HeartHandshake,
   LockKeyhole,
+  Layers,
   Presentation,
   Keyboard,
 } from "lucide-react";
@@ -204,6 +218,7 @@ import type {
   Doc,
   StoredBoard,
   Workspace,
+  BoardLayer,
 } from "./lib/board-types";
 type Tool = "select" | "hand" | "text" | "sticky" | "connect" | "pen" | "path";
 type Panel =
@@ -1029,7 +1044,28 @@ function App() {
     left: number;
     top: number;
   } | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [rawSelected, setSelected] = useState<string[]>([]);
+  const selected = useMemo(
+    () =>
+      rawSelected.filter((id) =>
+        doc.nodes.some((node) => node.id === id && isItemEditable(doc, node)),
+      ),
+    [rawSelected, doc],
+  );
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [chosenLayerId, setChosenLayerId] = useState("default");
+  const layers = boardLayers(doc);
+  const activeLayer =
+    layers.find((layer) => layer.id === chosenLayerId) ?? layers[0];
+  const insertionLayer =
+    !activeLayer.locked && layerDisplayOpacity(activeLayer) > 0
+      ? activeLayer
+      : undefined;
+  const expandEditableSelection = (nodes: Item[], ids: string[]) =>
+    expandGroupSelection(
+      nodes.filter((node) => isItemEditable(docRef.current, node)),
+      ids,
+    );
   const [inspectorVisible, setInspectorVisible] = useState(true);
   const [toast, setToast] = useState("");
   const [fullscreen, setFullscreen] = useState(
@@ -1040,7 +1076,6 @@ function App() {
     document.addEventListener("fullscreenchange", changed);
     return () => document.removeEventListener("fullscreenchange", changed);
   }, []);
-  const [saved, setSaved] = useState(true);
   const [search, setSearch] = useState("");
   const [templateFilter, setTemplateFilter] = useState("전체");
   const [color, setColor] = useState("#e1ebdd");
@@ -1109,20 +1144,20 @@ function App() {
     original: Doc;
     onApplied: () => void;
   } | null>(null);
-  const aiPreviewResult = useMemo(
-    () =>
-      aiPreview
-        ? mergeAIProposal(aiPreview.proposal, aiPreview.original, doc)
-        : null,
-    [aiPreview, doc],
-  );
-  useAutoFit(doc, setDoc, editing, !aiPreview);
+  const aiPreviewResult = useMemo(() => {
+    if (!aiPreview) return null;
+    const result = mergeAIProposal(aiPreview.proposal, aiPreview.original, doc);
+    return { ...result, doc: applyLayerEdit(doc, result.doc, activeLayer.id) };
+  }, [aiPreview, doc, activeLayer.id]);
   const [boardModal, setBoardModal] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [deleteBoardId, setDeleteBoardId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
   const [historyVersion, setHistoryVersion] = useState(0);
   const [presentation, setPresentation] = useState(false);
+  const [presentationJourney, setPresentationJourney] = useState(false);
+  const [sceneTransition, setSceneTransition] = useState(false);
+  useAutoFit(doc, setDoc, editing, !aiPreview && !presentation);
   const [sceneIndex, setSceneIndex] = useState(0);
   const [sceneRegionMode, setSceneRegionMode] = useState(false);
   const [sceneRegion, setSceneRegion] = useState<Bounds | null>(null);
@@ -1204,9 +1239,173 @@ function App() {
     redoStack.current = [];
     setHistoryVersion((v) => v + 1);
   };
-  const commit = (fn: (d: Doc) => Doc) => {
+  const commit = (
+    fn: (d: Doc) => Doc,
+    mode: "edit" | "layers" | "replace" = "edit",
+  ) => {
+    const before = docRef.current;
+    const after = fn(before);
+    if (
+      mode === "edit" &&
+      !insertionLayer &&
+      after.nodes.some(
+        (node) => !before.nodes.some((old) => old.id === node.id),
+      )
+    ) {
+      notify("요소를 추가하려면 레이어의 잠금을 해제하고 표시해 주세요.");
+      return false;
+    }
     record();
-    setDoc((d) => fn(d));
+    setDoc(
+      mode === "edit"
+        ? applyLayerEdit(before, after, insertionLayer?.id ?? activeLayer.id)
+        : after,
+    );
+    return true;
+  };
+  const changeLayer = (
+    id: string,
+    patch: Partial<BoardLayer>,
+    history = true,
+  ) => {
+    const update = (d: Doc) => ({
+      ...d,
+      layers: boardLayers(d).map((layer) =>
+        layer.id === id ? { ...layer, ...patch } : layer,
+      ),
+    });
+    if (history) commit(update, "layers");
+    else setDoc(update);
+    setSelected([]);
+    setEditing(null);
+    setEdgeSelection(null);
+    setConnectFrom(null);
+    drag.current = null;
+  };
+  const showOnlyLayer = (id: string) => {
+    const currentLayers = boardLayers(docRef.current);
+    if (!currentLayers.some((layer) => layer.id === id)) return;
+    const nextLayers = currentLayers.map((layer) => ({
+      ...layer,
+      visibility: layer.id === id ? ("visible" as const) : ("hidden" as const),
+      opacity: layerDisplayOpacity(layer) || layer.opacity || 1,
+    }));
+    if (
+      nextLayers.some(
+        (layer, index) =>
+          layer.visibility !== currentLayers[index].visibility ||
+          layer.opacity !== currentLayers[index].opacity,
+      )
+    )
+      commit((d) => ({ ...d, layers: nextLayers }), "layers");
+    setChosenLayerId(id);
+    setSelected([]);
+    setEditing(null);
+    setEdgeSelection(null);
+    setConnectFrom(null);
+    drag.current = null;
+  };
+  const unlockOnlyLayer = (id: string) => {
+    const currentLayers = boardLayers(docRef.current);
+    if (!currentLayers.some((layer) => layer.id === id)) return;
+    const nextLayers = currentLayers.map((layer) => ({
+      ...layer,
+      locked: layer.id !== id,
+    }));
+    if (
+      nextLayers.some(
+        (layer, index) => layer.locked !== currentLayers[index].locked,
+      )
+    )
+      commit((d) => ({ ...d, layers: nextLayers }), "layers");
+    setChosenLayerId(id);
+    setSelected([]);
+    setEditing(null);
+    setEdgeSelection(null);
+    setConnectFrom(null);
+    drag.current = null;
+  };
+  const addLayer = () => {
+    if (layers.length >= 100) return;
+    const layer = {
+      id: uid(),
+      name: `레이어 ${layers.length + 1}`,
+      visibility: "visible" as const,
+      locked: false,
+    };
+    commit((d) => ({ ...d, layers: [...boardLayers(d), layer] }), "layers");
+    setChosenLayerId(layer.id);
+  };
+  const reorderLayer = (id: string, targetId: string) => {
+    const next = [...boardLayers(docRef.current)];
+    const index = next.findIndex((layer) => layer.id === id);
+    const target = next.findIndex((layer) => layer.id === targetId);
+    if (index < 0 || target < 0 || index === target) return;
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    commit((d) => ({ ...d, layers: next }), "layers");
+  };
+  const deleteLayer = (id: string) => {
+    const current = docRef.current;
+    const entries = boardLayers(current);
+    const layer = entries.find((entry) => entry.id === id);
+    if (entries.length < 2 || !layer || layer.locked) return;
+    const removedIds = new Set(
+      current.nodes
+        .filter((node) => itemLayer(current, node).id === id)
+        .map((node) => node.id),
+    );
+    commit(
+      (d) => ({
+        ...d,
+        layers: boardLayers(d).filter((entry) => entry.id !== id),
+        nodes: d.nodes.filter((node) => !removedIds.has(node.id)),
+        edges: d.edges.filter(
+          (edge) => !removedIds.has(edge.from) && !removedIds.has(edge.to),
+        ),
+      }),
+      "layers",
+    );
+    setSelected([]);
+    setEditing(null);
+    setEdgeSelection(null);
+    setConnectFrom(null);
+    drag.current = null;
+  };
+  const mergeLayerDown = (id: string) => {
+    const current = docRef.current;
+    const entries = boardLayers(current);
+    const index = entries.findIndex((layer) => layer.id === id);
+    if (index < 1 || entries[index].locked || entries[index - 1].locked) return;
+    const target = entries[index - 1];
+    commit(
+      (d) => ({
+        ...d,
+        layers: boardLayers(d).filter((layer) => layer.id !== id),
+        nodes: orderedLayerItems(d).map((node) =>
+          itemLayer(d, node).id === id ? { ...node, layerId: target.id } : node,
+        ),
+      }),
+      "layers",
+    );
+    setChosenLayerId(target.id);
+    setSelected([]);
+    setEditing(null);
+    setEdgeSelection(null);
+    setConnectFrom(null);
+    drag.current = null;
+  };
+  const moveSelectionToLayer = (id: string) => {
+    const layer = layers.find((entry) => entry.id === id);
+    if (!layer || layer.locked || layerDisplayOpacity(layer) === 0) return;
+    const ids = expandEditableSelection(doc.nodes, selected);
+    commit((d) => ({
+      ...d,
+      nodes: d.nodes.map((node) =>
+        ids.includes(node.id) ? { ...node, layerId: id } : node,
+      ),
+    }));
+    setChosenLayerId(id);
   };
   const undo = () => {
     const previous = undoStack.current.pop();
@@ -1240,16 +1439,13 @@ function App() {
         );
       } catch {}
 
-      setSaved(true);
       return true;
     } catch {
-      setSaved(false);
       notify("저장 공간이 부족합니다. JSON 파일로 백업해 주세요.");
       return false;
     }
   };
   useEffect(() => {
-    setSaved(false);
     const timer = setTimeout(() => {
       const entries = boardsRef.current.map((b) =>
         b.id === activeBoardId ? { ...b, doc, view } : b,
@@ -1274,6 +1470,7 @@ function App() {
     setActiveBoardId(id);
     setAiPreview(null);
     setEdgeSelection(null);
+    setChosenLayerId("default");
     setDoc(next.doc);
     setView(next.view || { x: 0, y: 0, zoom: 1 });
     setSelected([]);
@@ -1363,7 +1560,7 @@ function App() {
     return () => clearTimeout(t);
   }, [toast]);
   const groupSelected = () => {
-    const ids = expandGroupSelection(docRef.current.nodes, selected);
+    const ids = expandEditableSelection(docRef.current.nodes, selected);
     if (ids.length < 2) return;
     const members = docRef.current.nodes.filter((n) => ids.includes(n.id));
     if (
@@ -1392,7 +1589,9 @@ function App() {
       return;
     }
     if (!selected.length) return;
-    const ids = new Set(expandGroupSelection(docRef.current.nodes, selected));
+    const ids = new Set(
+      expandEditableSelection(docRef.current.nodes, selected),
+    );
     commit((d) => ({
       ...d,
       nodes: d.nodes.filter((n) => !ids.has(n.id)),
@@ -1401,7 +1600,7 @@ function App() {
     setSelected([]);
   };
   const duplicate = () => {
-    const ids = expandGroupSelection(docRef.current.nodes, selected);
+    const ids = expandEditableSelection(docRef.current.nodes, selected);
     if (!ids.length) return;
     const nodeIds = new Map(ids.map((id) => [id, uid()]));
     const groupIds = new Map<string, string>();
@@ -1433,7 +1632,11 @@ function App() {
     }));
     setSelected(copies.map((n) => n.id));
   };
-  const fit = (nodes = docRef.current.nodes) => {
+  const fit = (
+    nodes = docRef.current.nodes.filter((node) =>
+      isItemVisible(docRef.current, node),
+    ),
+  ) => {
     if (!nodes.length) {
       setView({ x: 0, y: 0, zoom: 1 });
       return;
@@ -1459,11 +1662,29 @@ function App() {
       y: (el.clientHeight - (maxY - minY) * z) / 2 - minY * z,
     });
   };
+  const clampZoom = (zoom: number) => {
+    const scene =
+      presentation && presentationJourney
+        ? docRef.current.scenes?.[sceneIndex]
+        : null;
+    const canvas = canvasRef.current;
+    if (!scene || !canvas) return Math.max(0.15, Math.min(3, zoom));
+    const base =
+      scene && canvas
+        ? sceneView(scene, { w: canvas.clientWidth, h: canvas.clientHeight })
+            .zoom
+        : 1;
+    return Math.max(
+      Math.min(0.15, base / 10),
+      Math.min(Math.max(3, base * 10), zoom),
+    );
+  };
   const zoomTo = (zoom: number) => {
+    setSceneTransition(false);
     const el = canvasRef.current;
     if (!el) return;
     setView((v) => {
-      const z = Math.max(0.15, Math.min(3, zoom));
+      const z = clampZoom(zoom);
       return {
         zoom: z,
         x: el.clientWidth / 2 - ((el.clientWidth / 2 - v.x) * z) / v.zoom,
@@ -1611,6 +1832,8 @@ function App() {
     if (tool !== "path" && pathDraftRef.current.length) completePath(false);
   }, [tool]);
   const updateNode = (id: string, patch: Partial<Item>, history = true) => {
+    const node = docRef.current.nodes.find((entry) => entry.id === id);
+    if (!node || !isItemEditable(docRef.current, node)) return;
     if (("w" in patch || "h" in patch) && !("autoFit" in patch))
       patch = { ...patch, autoFit: undefined };
     if (history)
@@ -1730,17 +1953,21 @@ function App() {
     });
   };
   const showScene = (index: number) => {
+    if (presentation && !presentationJourney) return;
     const scenes = docRef.current.scenes || [];
     const next = Math.max(0, Math.min(scenes.length - 1, index)),
       scene = scenes[next],
       canvas = canvasRef.current;
     if (!scene || !canvas) return;
+    drag.current = null;
+    setSceneTransition(true);
     setSceneIndex(next);
     setView(
       sceneView(scene, { w: canvas.clientWidth, h: canvas.clientHeight }),
     );
   };
-  const startPresentation = () => {
+  const startPresentation = (withJourney = false) => {
+    setPresentationJourney(withJourney);
     beforePresentationView.current = { ...viewRef.current };
     setSceneIndex(0);
     setSelected([]);
@@ -1761,7 +1988,10 @@ function App() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const layout = () => {
-      const scene = docRef.current.scenes?.[sceneIndex];
+      const scene = presentationJourney
+        ? docRef.current.scenes?.[sceneIndex]
+        : null;
+      setSceneTransition(!!scene);
       if (scene)
         setView(
           sceneView(scene, { w: canvas.clientWidth, h: canvas.clientHeight }),
@@ -1772,7 +2002,7 @@ function App() {
     const observer = new ResizeObserver(layout);
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [presentation, sceneIndex]);
+  }, [presentation, presentationJourney, sceneIndex]);
   useEffect(() => {
     setSceneIndex((i) =>
       Math.min(i, Math.max(0, (doc.scenes?.length || 0) - 1)),
@@ -1780,20 +2010,44 @@ function App() {
   }, [doc.scenes?.length, activeBoardId]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      const editingTarget =
+        e.target instanceof Element &&
+        !!e.target.closest(
+          'input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]',
+        );
+      if ((e.isComposing || e.keyCode === 229) && editingTarget) return;
+      const pressedKey = shortcutKey(e);
       if (aiPreview) {
-        if (e.key === "Escape") {
+        if (pressedKey === "Escape") {
           e.preventDefault();
           setAiPreview(null);
         }
         return;
       }
-      if (e.key === "Escape" && presentation) {
+      if (pressedKey === "Escape" && presentation) {
         e.preventDefault();
         exitPresentation();
         return;
       }
       if (presentation) {
+        if (
+          [" ", "Enter"].includes(pressedKey) &&
+          e.target instanceof Element &&
+          e.target.closest(
+            ".canvas-runtime-controls button,.embed-heading button,.embed-heading a",
+          )
+        )
+          return;
+        if (["+", "=", "-", "0"].includes(pressedKey)) {
+          e.preventDefault();
+          if (pressedKey === "0")
+            presentationJourney && doc.scenes?.length
+              ? showScene(sceneIndex)
+              : fit();
+          else
+            zoomTo(viewRef.current.zoom * (pressedKey === "-" ? 1 / 1.2 : 1.2));
+          return;
+        }
         if (
           [
             "ArrowRight",
@@ -1805,30 +2059,31 @@ function App() {
             "PageUp",
             "Home",
             "End",
-          ].includes(e.key)
+          ].includes(pressedKey)
         ) {
           e.preventDefault();
-          if (e.key === "Home") showScene(0);
-          else if (e.key === "End") showScene((doc.scenes?.length || 1) - 1);
+          if (pressedKey === "Home") showScene(0);
+          else if (pressedKey === "End")
+            showScene((doc.scenes?.length || 1) - 1);
           else
             showScene(
               sceneIndex +
-                (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key) ||
-                (e.key === " " && e.shiftKey)
+                (["ArrowLeft", "ArrowUp", "PageUp"].includes(pressedKey) ||
+                (pressedKey === " " && e.shiftKey)
                   ? -1
                   : 1),
             );
         }
         return;
       }
-      if (e.key === "Escape" && sceneRegionMode) {
+      if (pressedKey === "Escape" && sceneRegionMode) {
         e.preventDefault();
         drag.current = null;
         setSceneRegionMode(false);
         setSceneRegion(null);
         return;
       }
-      if (e.key === "Escape") {
+      if (pressedKey === "Escape") {
         drag.current = null;
         setPathDraft([]);
         setMarquee(null);
@@ -1840,6 +2095,7 @@ function App() {
         setPresentation(false);
         setTool("select");
         setHelp(false);
+        setLayersOpen(false);
         setExportOpen(false);
         setShareOpen(false);
         setTypographyOpen(false);
@@ -1853,14 +2109,9 @@ function App() {
         (e.target instanceof Element && e.target.closest(".ai-panel"))
       )
         return;
-      if (
-        (e.target as HTMLElement)?.matches(
-          'input,textarea,select,[contenteditable="true"]',
-        )
-      )
-        return;
+      if (editingTarget) return;
       if (sceneRegionMode) return;
-      if (tool === "path" && e.key === "Enter") {
+      if (tool === "path" && pressedKey === "Enter") {
         e.preventDefault();
         completePath(false);
         setTool("select");
@@ -1869,8 +2120,8 @@ function App() {
       if (
         tool === "path" &&
         pathDraft.length &&
-        (["Backspace", "Delete"].includes(e.key) ||
-          ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z"))
+        (["Backspace", "Delete"].includes(pressedKey) ||
+          ((e.metaKey || e.ctrlKey) && pressedKey.toLowerCase() === "z"))
       ) {
         e.preventDefault();
         setPathDraft((p) => p.slice(0, -1));
@@ -1880,27 +2131,31 @@ function App() {
         e.preventDefault();
         spaceRef.current = true;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+      if ((e.metaKey || e.ctrlKey) && pressedKey.toLowerCase() === "z") {
         e.preventDefault();
         e.shiftKey ? redo() : undo();
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
+      if ((e.metaKey || e.ctrlKey) && pressedKey.toLowerCase() === "a") {
         e.preventDefault();
-        setSelected(docRef.current.nodes.map((n) => n.id));
+        setSelected(
+          docRef.current.nodes
+            .filter((n) => isItemEditable(docRef.current, n))
+            .map((n) => n.id),
+        );
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "g") {
+      if ((e.metaKey || e.ctrlKey) && pressedKey.toLowerCase() === "g") {
         e.preventDefault();
         e.shiftKey ? ungroupSelected() : groupSelected();
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d") {
+      if ((e.metaKey || e.ctrlKey) && pressedKey.toLowerCase() === "d") {
         e.preventDefault();
         duplicate();
         return;
       }
-      if (e.key === "Delete" || e.key === "Backspace") {
+      if (pressedKey === "Delete" || pressedKey === "Backspace") {
         e.preventDefault();
         removeSelected();
       }
@@ -1915,8 +2170,9 @@ function App() {
         p: "pen",
         b: "path",
       };
-      const nextTool = keys[e.key.toLowerCase()];
+      const nextTool = keys[pressedKey.toLowerCase()];
       if (nextTool) {
+        e.preventDefault();
         setConnectFrom(null);
         if (nextTool === "shape") {
           setTool("select");
@@ -1926,10 +2182,10 @@ function App() {
           setPanel(null);
         }
       }
-      if (e.key === "0") fit();
-      if (e.key === "+") zoomTo(viewRef.current.zoom * 1.15);
-      if (e.key === "-") zoomTo(viewRef.current.zoom / 1.15);
-      if (e.key === "?") setHelp(true);
+      if (pressedKey === "0") fit();
+      if (pressedKey === "+") zoomTo(viewRef.current.zoom * 1.15);
+      if (pressedKey === "-") zoomTo(viewRef.current.zoom / 1.15);
+      if (pressedKey === "?") setHelp(true);
     };
     const up = (e: KeyboardEvent) => {
       if (e.code === "Space") spaceRef.current = false;
@@ -2095,16 +2351,14 @@ function App() {
       )
         return;
       e.preventDefault();
-      if (drag.current || presentation) return;
+      if (drag.current) return;
+      setSceneTransition(false);
       if (e.ctrlKey || e.metaKey) {
         const r = el.getBoundingClientRect(),
           mx = e.clientX - r.left,
           my = e.clientY - r.top;
         setView((v) => {
-          const z = Math.max(
-            0.15,
-            Math.min(3, v.zoom * Math.exp(-e.deltaY * 0.008)),
-          );
+          const z = clampZoom(v.zoom * Math.exp(-e.deltaY * 0.008));
           return {
             zoom: z,
             x: mx - ((mx - v.x) * z) / v.zoom,
@@ -2115,7 +2369,7 @@ function App() {
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
-  }, [presentation]);
+  }, [presentation, presentationJourney, sceneIndex]);
   useEffect(() => {
     const t = setTimeout(() => {
       const el = canvasRef.current;
@@ -2139,7 +2393,7 @@ function App() {
     let best: { id: string; port: Port } | null = null;
     let distance = Infinity;
     for (const node of docRef.current.nodes) {
-      if (node.id === source) continue;
+      if (node.id === source || !isItemEditable(docRef.current, node)) continue;
       for (const port of ["top", "right", "bottom", "left"] as Port[]) {
         const p = connectionPoint(node, port);
         const d = Math.hypot(point.x - p.x, point.y - p.y);
@@ -2208,11 +2462,28 @@ function App() {
     setConnectFrom(id);
     setConnectFromPort(port);
     setTool("connect");
-    setSelected(expandGroupSelection(docRef.current.nodes, [id]));
+    setSelected(expandEditableSelection(docRef.current.nodes, [id]));
   };
   const pointerDown = (e: React.PointerEvent, id?: string) => {
+    // Interactive frames own their pointer input; capturing it here prevents iframe interaction.
+    if (e.target instanceof HTMLIFrameElement) {
+      e.stopPropagation();
+      return;
+    }
     if (e.button !== 0 && e.button !== 1) return;
-    if (presentation) return;
+    if (presentation) {
+      e.preventDefault();
+      setSceneTransition(false);
+      drag.current = {
+        type: "pan",
+        startX: e.clientX,
+        startY: e.clientY,
+        view: { ...viewRef.current },
+        nodes: [],
+      };
+      canvasRef.current?.setPointerCapture(e.pointerId);
+      return;
+    }
     setEdgeSelection(null);
     if (
       document.activeElement instanceof HTMLElement &&
@@ -2251,6 +2522,17 @@ function App() {
       canvasRef.current?.setPointerCapture(e.pointerId);
       return;
     }
+    if (["path", "pen", "text", "sticky"].includes(tool) && !insertionLayer) {
+      notify("요소를 추가하려면 레이어의 잠금을 해제하고 표시해 주세요.");
+      return;
+    }
+    if (
+      id &&
+      !docRef.current.nodes.some(
+        (node) => node.id === id && isItemEditable(docRef.current, node),
+      )
+    )
+      return;
     if (tool === "path") {
       e.preventDefault();
       window.getSelection()?.removeAllRanges();
@@ -2290,6 +2572,7 @@ function App() {
           {
             id,
             type: "pen",
+            layerId: insertionLayer!.id,
             ...p,
             w: 1,
             h: 1,
@@ -2319,17 +2602,17 @@ function App() {
         chooseConnectionPoint(id, target?.id === id ? target.port : undefined);
         return;
       }
-      const members = expandGroupSelection(docRef.current.nodes, [id]);
+      const members = expandEditableSelection(docRef.current.nodes, [id]);
       const memberIds = new Set(members);
       const ids = e.shiftKey
         ? selected.includes(id)
           ? selected.filter((item) => !memberIds.has(item))
-          : expandGroupSelection(docRef.current.nodes, [
+          : expandEditableSelection(docRef.current.nodes, [
               ...selected,
               ...members,
             ])
         : selected.includes(id)
-          ? expandGroupSelection(docRef.current.nodes, selected)
+          ? expandEditableSelection(docRef.current.nodes, selected)
           : members;
       setSelected(ids);
       drag.current = {
@@ -2468,6 +2751,7 @@ function App() {
         .filter((n) => {
           const b = itemBounds(n);
           return (
+            isItemEditable(docRef.current, n) &&
             b.x < box.x + box.w &&
             b.x + b.w > box.x &&
             b.y < box.y + box.h &&
@@ -2475,7 +2759,9 @@ function App() {
           );
         })
         .map((n) => n.id);
-      setSelected(expandGroupSelection(d.nodes, [...(d.ids || []), ...hits]));
+      setSelected(
+        expandEditableSelection(d.nodes, [...(d.ids || []), ...hits]),
+      );
       return;
     }
     if (d.type === "pan") {
@@ -2912,7 +3198,9 @@ function App() {
     notify("보드를 JSON 파일로 내보냈어요.");
   };
   const exportSvg = () => {
-    const nodes = docRef.current.nodes;
+    const nodes = orderedLayerItems(docRef.current).filter((node) =>
+      isItemVisible(docRef.current, node),
+    );
     if (!nodes.length) {
       notify("먼저 보드에 요소를 추가해 주세요.");
       return;
@@ -2934,7 +3222,7 @@ function App() {
             "'": "&apos;",
           })[c]!,
       );
-    const body = nodes
+    const nodeBodies = nodes
       .map((n) => {
         const scale = n.scale ?? 1,
           w = n.w / scale,
@@ -3011,26 +3299,37 @@ function App() {
           )
           .join("")}</g>`;
       })
-      .join("");
-    const edgeBody = doc.edges
-      .map((e) => {
-        const a = nodes.find((n) => n.id === e.from),
-          b = nodes.find((n) => n.id === e.to);
-        if (!a || !b) return "";
-        const right = b.x + b.w / 2 >= a.x + a.w / 2,
-          start = connectionPoint(a, e.fromPort ?? right),
-          end = connectionPoint(b, e.toPort ?? !right);
-        const length = Math.max(
-          45,
-          Math.hypot(end.x - start.x, end.y - start.y) / 2,
-        );
-        const path = `M${start.x} ${start.y} C${start.x + start.dx * length} ${start.y + start.dy * length},${end.x + end.dx * length} ${end.y + end.dy * length},${end.x} ${end.y}`;
-        return `<defs>${arrowMarkerSvg("export-start-" + e.id, e.startArrow ?? "none", e.color, e.strokeWidth ?? 1.5)}${arrowMarkerSvg("export-end-" + e.id, e.endArrow ?? "open", e.color, e.strokeWidth ?? 1.5)}${shaftMaskSvg("export-mask-" + e.id, path, e.startArrow ?? "none", e.endArrow ?? "open", e.strokeWidth ?? 1.5)}</defs><path d="M${start.x} ${start.y} C${start.x + start.dx * length} ${start.y + start.dy * length},${end.x + end.dx * length} ${end.y + end.dy * length},${end.x} ${end.y}" fill="none" stroke="${esc(e.color)}" stroke-width="${e.strokeWidth ?? 1.5}" stroke-dasharray="${edgeDash(e) ?? "none"}" stroke-linecap="round" mask="${shaftMaskSvg("export-mask-" + e.id, path, e.startArrow ?? "none", e.endArrow ?? "open", e.strokeWidth ?? 1.5) ? `url(#export-mask-${esc(e.id)})` : "none"}"/><path d="${path}" fill="none" stroke="none" marker-start="${(e.startArrow ?? "none") === "none" ? "none" : `url(#export-start-${esc(e.id)})`}" marker-end="${(e.endArrow ?? "open") === "none" ? "none" : `url(#export-end-${esc(e.id)})`}"/>`;
-      })
+      .map((body, index) => ({
+        z: itemZIndex(docRef.current, nodes[index]),
+        body: `<g opacity="${layerOpacity(docRef.current, nodes[index])}">${body}</g>`,
+      }));
+    const edgeBodies = doc.edges.map((e) => {
+      const a = nodes.find((n) => n.id === e.from),
+        b = nodes.find((n) => n.id === e.to);
+      if (!a || !b) return null;
+      const right = b.x + b.w / 2 >= a.x + a.w / 2,
+        start = connectionPoint(a, e.fromPort ?? right),
+        end = connectionPoint(b, e.toPort ?? !right);
+      const length = Math.max(
+        45,
+        Math.hypot(end.x - start.x, end.y - start.y) / 2,
+      );
+      const path = `M${start.x} ${start.y} C${start.x + start.dx * length} ${start.y + start.dy * length},${end.x + end.dx * length} ${end.y + end.dy * length},${end.x} ${end.y}`;
+      return {
+        z: edgeZIndex(doc, a, b),
+        body: `<g opacity="${Math.min(layerOpacity(doc, a), layerOpacity(doc, b))}"><defs>${arrowMarkerSvg("export-start-" + e.id, e.startArrow ?? "none", e.color, e.strokeWidth ?? 1.5)}${arrowMarkerSvg("export-end-" + e.id, e.endArrow ?? "open", e.color, e.strokeWidth ?? 1.5)}${shaftMaskSvg("export-mask-" + e.id, path, e.startArrow ?? "none", e.endArrow ?? "open", e.strokeWidth ?? 1.5)}</defs><path d="M${start.x} ${start.y} C${start.x + start.dx * length} ${start.y + start.dy * length},${end.x + end.dx * length} ${end.y + end.dy * length},${end.x} ${end.y}" fill="none" stroke="${esc(e.color)}" stroke-width="${e.strokeWidth ?? 1.5}" stroke-dasharray="${edgeDash(e) ?? "none"}" stroke-linecap="round" mask="${shaftMaskSvg("export-mask-" + e.id, path, e.startArrow ?? "none", e.endArrow ?? "open", e.strokeWidth ?? 1.5) ? `url(#export-mask-${esc(e.id)})` : "none"}"/><path d="${path}" fill="none" stroke="none" marker-start="${(e.startArrow ?? "none") === "none" ? "none" : `url(#export-start-${esc(e.id)})`}" marker-end="${(e.endArrow ?? "open") === "none" ? "none" : `url(#export-end-${esc(e.id)})`}"/></g>`,
+      };
+    });
+    const body = [
+      ...nodeBodies,
+      ...edgeBodies.filter((entry) => entry !== null),
+    ]
+      .sort((a, b) => a.z - b.z)
+      .map((entry) => entry.body)
       .join("");
     download(
       doc.title + ".svg",
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${maxX - minX} ${maxY - minY}"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10" fill="none" stroke="#82907f"/></marker></defs>${backgroundSvg(doc.background, { x: minX, y: minY, w: maxX - minX, h: maxY - minY })}${edgeBody}${body}</svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${maxX - minX} ${maxY - minY}"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10" fill="none" stroke="#82907f"/></marker></defs>${backgroundSvg(doc.background, { x: minX, y: minY, w: maxX - minX, h: maxY - minY })}${body}</svg>`,
       "image/svg+xml",
     );
     setExportOpen(false);
@@ -3042,7 +3341,10 @@ function App() {
       if (file.size > 10_000_000) throw Error();
       const data = JSON.parse(await file.text());
       if (!validDoc(data)) throw Error();
-      commit(() => data);
+      commit(() => data, "replace");
+      setChosenLayerId("default");
+      setEditing(null);
+      setEdgeSelection(null);
       setSelected([]);
       setTimeout(() => fit(data.nodes), 50);
       notify("보드를 불러왔어요.");
@@ -3207,7 +3509,7 @@ function App() {
       />
       {!presentation && (
         <>
-          <header className="topbar" inert={!!aiPreview}>
+          <aside className="sidebar" inert={!!aiPreview}>
             <a
               title="Whole Board — 모든 생각을 펼치는 하나의 보드"
               className="brand"
@@ -3227,47 +3529,6 @@ function App() {
                 Whole Board<span className="brand-dot">.</span>
               </span>
             </a>
-            <div className="breadcrumb">
-              <span>내 워크스페이스</span>
-              <ChevronRight size={14} />
-              <span className="breadcrumb-current">화이트보드</span>
-              <span className="beta">BETA</span>
-            </div>
-            <div className="topbar-right">
-              <button
-                className="icon-button board-chooser-button"
-                title="보드 목록"
-                data-panel-trigger
-                onClick={() => openPanel("boards")}
-              >
-                <LayoutGrid size={17} />
-              </button>
-              <span className="save-status">
-                {saved ? <CheckCheck size={14} /> : <Cloud size={14} />}
-                <span>{saved ? "모든 변경사항 저장됨" : "저장 중…"}</span>
-              </span>
-              <button
-                className="icon-button"
-                title="도움말"
-                onClick={() => setHelp(true)}
-              >
-                <CircleHelp size={19} />
-              </button>
-              <span className="header-divider" />
-              <button
-                className="avatar"
-                title="개인 로컬 워크스페이스"
-                onClick={() =>
-                  notify(
-                    "나만의 로컬 워크스페이스 · 이 브라우저에 안전하게 저장됩니다.",
-                  )
-                }
-              >
-                나
-              </button>
-            </div>
-          </header>
-          <aside className="sidebar" inert={!!aiPreview}>
             <div className="workspace-switch">
               <span className="workspace-symbol">S</span>
               <div>
@@ -3465,7 +3726,11 @@ function App() {
                 <span>이 기기에 안전하게 저장</span>
                 <CircleHelp size={13} />
               </button>
-              <button className="sidebar-footer" onClick={() => setHelp(true)}>
+              <button
+                className="sidebar-footer"
+                title="도움말"
+                onClick={() => setHelp(true)}
+              >
                 <span>Whole Board</span>
                 <span>
                   Made for your mind <ArrowUpRight size={11} />
@@ -3495,11 +3760,7 @@ function App() {
                     setDoc((d) => ({ ...d, title: e.target.value }))
                   }
                 />
-                <span className="private-badge">
-                  <LockKeyhole size={10} /> 비공개
-                </span>
               </div>
-              <p>모든 생각을 펼치는 하나의 보드</p>
             </div>
             <div className="board-actions">
               <BackgroundSettings
@@ -3594,7 +3855,7 @@ function App() {
               <div className="presentation-control">
                 <button
                   className="secondary-button presentation-button"
-                  onClick={startPresentation}
+                  onClick={() => startPresentation(false)}
                 >
                   <Presentation size={15} />
                   발표 모드
@@ -3706,6 +3967,24 @@ function App() {
               setEditing(n.id);
             }}
           >
+            {!presentation && layersOpen && (
+              <LayersPanel
+                doc={doc}
+                activeId={activeLayer.id}
+                selectedCount={selected.length}
+                onActivate={setChosenLayerId}
+                onAdd={addLayer}
+                onChange={changeLayer}
+                onChangeStart={record}
+                onSolo={showOnlyLayer}
+                onUnlockOnly={unlockOnlyLayer}
+                onReorder={reorderLayer}
+                onDelete={deleteLayer}
+                onMergeDown={mergeLayerDown}
+                onMoveSelection={moveSelectionToLayer}
+                onClose={() => setLayersOpen(false)}
+              />
+            )}
             {!presentation && (
               <>
                 <div
@@ -3722,6 +4001,23 @@ function App() {
                   onPointerDown={(e) => e.stopPropagation()}
                 >
                   <span>{doc.nodes.length}개의 요소</span>
+                  <button
+                    className="layer-panel-trigger"
+                    title="레이어"
+                    aria-label="레이어"
+                    aria-describedby="active-layer-name"
+                    aria-expanded={layersOpen}
+                    onClick={() => setLayersOpen(!layersOpen)}
+                  >
+                    <Layers size={15} />
+                    <span
+                      id="active-layer-name"
+                      className="current-layer-name"
+                      title={activeLayer.name}
+                    >
+                      {activeLayer.name}
+                    </span>
+                  </button>
                   <button
                     title={fullscreen ? "전체 화면 나가기" : "전체 화면 보기"}
                     aria-label={
@@ -3885,13 +4181,17 @@ function App() {
               </>
             )}
             <div
-              className="world"
-              inert={presentation}
+              className={"world" + (sceneTransition ? " scene-transition" : "")}
               style={{
                 transform: `translate(${view.x}px,${view.y}px) scale(${view.zoom})`,
               }}
             >
-              <svg className="edges" width="1" height="1">
+              <svg
+                className="edges"
+                width="1"
+                height="1"
+                style={{ zIndex: 500 }}
+              >
                 <defs>
                   <marker
                     id="arrowhead"
@@ -3959,246 +4259,293 @@ function App() {
                       />
                     );
                   })()}
-                {doc.edges.map((e) => {
-                  const a = doc.nodes.find((n) => n.id === e.from),
-                    b = doc.nodes.find((n) => n.id === e.to);
-                  if (!a || !b) return null;
-                  const right = b.x + b.w / 2 >= a.x + a.w / 2;
-                  const start = connectionPoint(a, e.fromPort ?? right),
-                    end = connectionPoint(b, e.toPort ?? !right);
-                  const length = Math.max(
-                    45,
-                    Math.hypot(end.x - start.x, end.y - start.y) / 2,
-                  );
-                  return (
+              </svg>
+              {doc.edges.map((e) => {
+                const a = doc.nodes.find((n) => n.id === e.from),
+                  b = doc.nodes.find((n) => n.id === e.to);
+                if (
+                  !a ||
+                  !b ||
+                  !isItemVisible(doc, a) ||
+                  !isItemVisible(doc, b)
+                )
+                  return null;
+                const editable =
+                  isItemEditable(doc, a) && isItemEditable(doc, b);
+                const right = b.x + b.w / 2 >= a.x + a.w / 2;
+                const start = connectionPoint(a, e.fromPort ?? right),
+                  end = connectionPoint(b, e.toPort ?? !right);
+                const length = Math.max(
+                  45,
+                  Math.hypot(end.x - start.x, end.y - start.y) / 2,
+                );
+                return (
+                  <svg
+                    className="edges"
+                    width="1"
+                    height="1"
+                    key={e.id}
+                    style={{ zIndex: edgeZIndex(doc, a, b) }}
+                  >
                     <EdgePath
-                      key={e.id}
                       edge={e}
                       markerId={`edge-arrow-${e.id}`}
+                      opacity={Math.min(
+                        layerOpacity(doc, a),
+                        layerOpacity(doc, b),
+                      )}
                       selected={activeEdge?.id === e.id}
                       d={`M${start.x} ${start.y} C${start.x + start.dx * length} ${start.y + start.dy * length},${end.x + end.dx * length} ${end.y + end.dy * length},${end.x} ${end.y}`}
-                      onPointerDown={(ev) => {
-                        ev.stopPropagation();
-                        if (presentation || ev.button !== 0) return;
-                        const box = canvasRef.current!.getBoundingClientRect();
-                        setEdgeSelection({
-                          id: e.id,
-                          x: Math.max(
-                            8,
-                            Math.min(
-                              box.width - 276,
-                              ev.clientX - box.left + 12,
-                            ),
-                          ),
-                          y: Math.max(
-                            8,
-                            Math.min(
-                              box.height - 150,
-                              ev.clientY - box.top + 12,
-                            ),
-                          ),
-                        });
-                        setSelected([]);
-                        setEditing(null);
+                      onPointerDown={
+                        presentation
+                          ? undefined
+                          : (ev) => {
+                              ev.stopPropagation();
+                              if (presentation || !editable || ev.button !== 0)
+                                return;
+                              const box =
+                                canvasRef.current!.getBoundingClientRect();
+                              setEdgeSelection({
+                                id: e.id,
+                                x: Math.max(
+                                  8,
+                                  Math.min(
+                                    box.width - 276,
+                                    ev.clientX - box.left + 12,
+                                  ),
+                                ),
+                                y: Math.max(
+                                  8,
+                                  Math.min(
+                                    box.height - 150,
+                                    ev.clientY - box.top + 12,
+                                  ),
+                                ),
+                              });
+                              setSelected([]);
+                              setEditing(null);
+                              setTool("select");
+                            }
+                      }
+                    />
+                  </svg>
+                );
+              })}
+              {orderedLayerItems(doc)
+                .filter((n) => isItemVisible(doc, n))
+                .map((n) => (
+                  <div
+                    id={"node-" + n.id}
+                    data-auto-fit={n.autoFit}
+                    data-layer-id={itemLayer(doc, n).id}
+                    inert={
+                      presentation
+                        ? !["canvas", "embed"].includes(n.type)
+                        : !isItemEditable(doc, n)
+                    }
+                    key={n.id}
+                    className={`board-node node-${n.type} ${selected.includes(n.id) && !presentation ? "node-selected" : ""} ${connectFrom === n.id ? "connect-source" : ""}`}
+                    style={
+                      {
+                        left: n.x,
+                        top: n.y,
+                        width: n.w / (n.scale ?? 1),
+                        height: n.h / (n.scale ?? 1),
+                        transform: `translate(${n.w / 2}px, ${n.h / 2}px) rotate(${itemRotation(n)}deg) translate(${-n.w / 2}px, ${-n.h / 2}px) scale(${n.scale ?? 1})`,
+                        transformOrigin: "0 0",
+                        background:
+                          n.type === "text"
+                            ? textBackgroundColor(n)
+                            : n.type === "mindmap"
+                              ? "transparent"
+                              : n.type === "pen" ||
+                                  n.type === "path" ||
+                                  n.type === "diamond"
+                                ? "transparent"
+                                : paintColor(n.color, n.opacity),
+                        "--node-color": paintColor(n.color, n.opacity),
+                        "--item-font": fontFamily(n.font || doc.font),
+                        "--item-font-size": `${n.fontSize ?? doc.fontSize ?? 16}px`,
+                        "--item-line-height":
+                          n.lineHeight ?? doc.lineHeight ?? 1.8,
+                        "--item-text-align": n.textAlign,
+                        "--item-vertical-align":
+                          n.verticalAlign === "top"
+                            ? "flex-start"
+                            : n.verticalAlign === "bottom"
+                              ? "flex-end"
+                              : n.verticalAlign === "middle"
+                                ? "center"
+                                : undefined,
+                        textAlign: n.textAlign,
+                        fontFamily: fontFamily(n.font || doc.font),
+                        color:
+                          n.type === "text"
+                            ? textBackgroundInk(n, doc.background?.color)
+                            : n.color === "#243e35" && (n.opacity ?? 1) > 0.6
+                              ? "#fff"
+                              : undefined,
+                        zIndex: itemZIndex(doc, n),
+                        opacity: layerOpacity(doc, n),
+                        pointerEvents: presentation
+                          ? ["canvas", "embed"].includes(n.type)
+                            ? "auto"
+                            : "none"
+                          : isItemEditable(doc, n)
+                            ? undefined
+                            : "none",
+                      } as React.CSSProperties
+                    }
+                    onPointerDown={(e) => pointerDown(e, n.id)}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      if (
+                        presentation ||
+                        !isItemEditable(doc, n) ||
+                        suppressDoubleClick.current ||
+                        spaceRef.current ||
+                        ["hand", "connect", "pen", "path"].includes(tool) ||
+                        (e.target as Element).closest(
+                          "textarea,button,.resize-handle",
+                        )
+                      )
+                        return;
+                      if (
+                        !["icon", "pen", "path", "image", "embed"].includes(
+                          n.type,
+                        )
+                      ) {
+                        setTool("select");
+                        setEditing(n.id);
+                        setSelected(
+                          expandEditableSelection(docRef.current.nodes, [n.id]),
+                        );
+                      }
+                    }}
+                  >
+                    <NodeContent
+                      node={n}
+                      onTreeEditStart={() => {
+                        record();
                         setTool("select");
                       }}
+                      onTreeChange={(id, text) =>
+                        updateNode(id, { text }, false)
+                      }
+                      onTaskToggle={(id, offset, checked) => {
+                        const original = docRef.current.nodes.find(
+                          (item) => item.id === id,
+                        );
+                        if (!original) return;
+                        const text = toggleMarkdownTask(
+                          original.text,
+                          offset,
+                          checked,
+                        );
+                        if (text !== original.text) updateNode(id, { text });
+                      }}
                     />
-                  );
-                })}
-              </svg>
-              {doc.nodes.map((n) => (
-                <div
-                  id={"node-" + n.id}
-                  data-auto-fit={n.autoFit}
-                  key={n.id}
-                  className={`board-node node-${n.type} ${selected.includes(n.id) && !presentation ? "node-selected" : ""} ${connectFrom === n.id ? "connect-source" : ""}`}
-                  style={
-                    {
-                      left: n.x,
-                      top: n.y,
-                      width: n.w / (n.scale ?? 1),
-                      height: n.h / (n.scale ?? 1),
-                      transform: `translate(${n.w / 2}px, ${n.h / 2}px) rotate(${itemRotation(n)}deg) translate(${-n.w / 2}px, ${-n.h / 2}px) scale(${n.scale ?? 1})`,
-                      transformOrigin: "0 0",
-                      background:
-                        n.type === "text"
-                          ? textBackgroundColor(n)
-                          : n.type === "mindmap"
-                            ? "transparent"
-                            : n.type === "pen" ||
-                                n.type === "path" ||
-                                n.type === "diamond"
-                              ? "transparent"
-                              : paintColor(n.color, n.opacity),
-                      "--node-color": paintColor(n.color, n.opacity),
-                      "--item-font": fontFamily(n.font || doc.font),
-                      "--item-font-size": `${n.fontSize ?? doc.fontSize ?? 16}px`,
-                      "--item-line-height":
-                        n.lineHeight ?? doc.lineHeight ?? 1.8,
-                      "--item-text-align": n.textAlign,
-                      "--item-vertical-align":
-                        n.verticalAlign === "top"
-                          ? "flex-start"
-                          : n.verticalAlign === "bottom"
-                            ? "flex-end"
-                            : n.verticalAlign === "middle"
-                              ? "center"
-                              : undefined,
-                      textAlign: n.textAlign,
-                      fontFamily: fontFamily(n.font || doc.font),
-                      color:
-                        n.type === "text"
-                          ? textBackgroundInk(n, doc.background?.color)
-                          : n.color === "#243e35" && (n.opacity ?? 1) > 0.6
-                            ? "#fff"
-                            : undefined,
-                      zIndex: n.type === "frame" ? 0 : undefined,
-                    } as React.CSSProperties
-                  }
-                  onPointerDown={(e) => pointerDown(e, n.id)}
-                  onDoubleClick={(e) => {
-                    e.stopPropagation();
-                    if (
-                      presentation ||
-                      suppressDoubleClick.current ||
-                      spaceRef.current ||
-                      ["hand", "connect", "pen", "path"].includes(tool) ||
-                      (e.target as Element).closest(
-                        "textarea,button,.resize-handle",
-                      )
-                    )
-                      return;
-                    if (
-                      !["icon", "pen", "path", "image", "embed"].includes(
-                        n.type,
-                      )
-                    ) {
-                      setTool("select");
-                      setEditing(n.id);
-                      setSelected(
-                        expandGroupSelection(docRef.current.nodes, [n.id]),
-                      );
-                    }
-                  }}
-                >
-                  <NodeContent
-                    node={n}
-                    onTreeEditStart={() => {
-                      record();
-                      setTool("select");
-                    }}
-                    onTreeChange={(id, text) => updateNode(id, { text }, false)}
-                    onTaskToggle={(id, offset, checked) => {
-                      const original = docRef.current.nodes.find(
-                        (item) => item.id === id,
-                      );
-                      if (!original) return;
-                      const text = toggleMarkdownTask(
-                        original.text,
-                        offset,
-                        checked,
-                      );
-                      if (text !== original.text) updateNode(id, { text });
-                    }}
-                  />
-                  {selected.includes(n.id) &&
-                    selected.length === 1 &&
-                    !presentation &&
-                    resizeCorners.map((corner) => {
-                      const unit = 1 / (view.zoom * (n.scale ?? 1));
-                      return (
-                        <button
-                          key={corner.id}
-                          className={`selection-corner corner-resize-handle ${corner.id}${corner.id === "br" ? " resize-handle" : ""}`}
-                          data-resize-corner={corner.id}
-                          aria-label={
-                            corner.id === "br"
-                              ? "크기 조절"
-                              : `${corner.label} 크기 조절`
-                          }
-                          title={`${corner.label} 크기 조절 · Shift: 비율 고정 · Cmd/Ctrl: 한 축 조절 · Alt/Option: 중심 기준`}
-                          style={{
-                            width: 10 * unit,
-                            height: 10 * unit,
-                            borderWidth: unit,
-                            [corner.sx < 0 ? "left" : "right"]:
-                              (n.type === "path" ? -11 : -5) * unit,
-                            [corner.sy < 0 ? "top" : "bottom"]:
-                              (n.type === "path" ? -11 : -5) * unit,
-                            cursor: resizeCornerCursor(corner, itemRotation(n)),
-                          }}
-                          onContextMenu={(e) => e.preventDefault()}
-                          onDoubleClick={(e) => e.stopPropagation()}
-                          onPointerDown={(e) => {
-                            if (e.button !== 0) return;
-                            e.preventDefault();
-                            e.stopPropagation();
-                            drag.current = {
-                              type: "resize",
-                              corner: corner.id,
-                              startX: e.clientX,
-                              startY: e.clientY,
-                              view: { ...view },
-                              nodes: structuredClone(docRef.current.nodes),
-                              id: n.id,
-                            };
-                            e.currentTarget.setPointerCapture(e.pointerId);
+                    {selected.includes(n.id) &&
+                      selected.length === 1 &&
+                      !presentation &&
+                      resizeCorners.map((corner) => {
+                        const unit = 1 / (view.zoom * (n.scale ?? 1));
+                        return (
+                          <button
+                            key={corner.id}
+                            className={`selection-corner corner-resize-handle ${corner.id}${corner.id === "br" ? " resize-handle" : ""}`}
+                            data-resize-corner={corner.id}
+                            aria-label={
+                              corner.id === "br"
+                                ? "크기 조절"
+                                : `${corner.label} 크기 조절`
+                            }
+                            title={`${corner.label} 크기 조절 · Shift: 비율 고정 · Cmd/Ctrl: 한 축 조절 · Alt/Option: 중심 기준`}
+                            style={{
+                              width: 10 * unit,
+                              height: 10 * unit,
+                              borderWidth: unit,
+                              [corner.sx < 0 ? "left" : "right"]:
+                                (n.type === "path" ? -11 : -5) * unit,
+                              [corner.sy < 0 ? "top" : "bottom"]:
+                                (n.type === "path" ? -11 : -5) * unit,
+                              cursor: resizeCornerCursor(
+                                corner,
+                                itemRotation(n),
+                              ),
+                            }}
+                            onContextMenu={(e) => e.preventDefault()}
+                            onDoubleClick={(e) => e.stopPropagation()}
+                            onPointerDown={(e) => {
+                              if (e.button !== 0) return;
+                              e.preventDefault();
+                              e.stopPropagation();
+                              drag.current = {
+                                type: "resize",
+                                corner: corner.id,
+                                startX: e.clientX,
+                                startY: e.clientY,
+                                view: { ...view },
+                                nodes: structuredClone(docRef.current.nodes),
+                                id: n.id,
+                              };
+                              e.currentTarget.setPointerCapture(e.pointerId);
+                            }}
+                          />
+                        );
+                      })}
+                    {editing === n.id &&
+                      n.variant !== "tree" &&
+                      [
+                        "text",
+                        "sticky",
+                        "rect",
+                        "ellipse",
+                        "diamond",
+                        "frame",
+                      ].includes(n.type) &&
+                      (n.richText !== undefined ? (
+                        <RichTextEditor
+                          html={n.richText}
+                          onStart={record}
+                          onCommit={(richText, text) => {
+                            updateNode(n.id, { richText, text }, false);
+                            setEditing(null);
                           }}
                         />
-                      );
-                    })}
-                  {editing === n.id &&
-                    n.variant !== "tree" &&
-                    [
-                      "text",
-                      "sticky",
-                      "rect",
-                      "ellipse",
-                      "diamond",
-                      "frame",
-                    ].includes(n.type) &&
-                    (n.richText !== undefined ? (
-                      <RichTextEditor
-                        html={n.richText}
-                        onStart={record}
-                        onCommit={(richText, text) => {
-                          updateNode(n.id, { richText, text }, false);
-                          setEditing(null);
-                        }}
-                      />
-                    ) : (
-                      <textarea
-                        className="inline-editor"
-                        aria-label="Markdown 텍스트 편집"
-                        title="Markdown 원문 편집 · ⌘/Ctrl + Enter로 완료"
-                        spellCheck={false}
-                        autoFocus
-                        value={n.text}
-                        style={{
-                          fontSize: n.fontSize ?? doc.fontSize ?? 16,
-                          lineHeight: n.lineHeight ?? doc.lineHeight ?? 1.8,
-                        }}
-                        onFocus={(e) => {
-                          record();
-                          e.target.select();
-                        }}
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onChange={(e) =>
-                          updateNode(n.id, { text: e.target.value }, false)
-                        }
-                        onBlur={() => setEditing(null)}
-                        onKeyDown={(e) => {
-                          e.stopPropagation();
-                          if (
-                            e.key === "Escape" ||
-                            (e.key === "Enter" && (e.metaKey || e.ctrlKey))
-                          )
-                            setEditing(null);
-                        }}
-                      />
-                    ))}
-                </div>
-              ))}
+                      ) : (
+                        <textarea
+                          className="inline-editor"
+                          aria-label="Markdown 텍스트 편집"
+                          title="Markdown 원문 편집 · ⌘/Ctrl + Enter로 완료"
+                          spellCheck={false}
+                          autoFocus
+                          value={n.text}
+                          style={{
+                            fontSize: n.fontSize ?? doc.fontSize ?? 16,
+                            lineHeight: n.lineHeight ?? doc.lineHeight ?? 1.8,
+                          }}
+                          onFocus={(e) => {
+                            record();
+                            e.target.select();
+                          }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onChange={(e) =>
+                            updateNode(n.id, { text: e.target.value }, false)
+                          }
+                          onBlur={() => setEditing(null)}
+                          onKeyDown={(e) => {
+                            e.stopPropagation();
+                            if (
+                              e.key === "Escape" ||
+                              (e.key === "Enter" && (e.metaKey || e.ctrlKey))
+                            )
+                              setEditing(null);
+                          }}
+                        />
+                      ))}
+                  </div>
+                ))}
               {!presentation &&
                 !editing &&
                 doc.nodes
@@ -4689,7 +5036,7 @@ function App() {
                         scenes: d.scenes?.filter((s) => s.id !== id),
                       }))
                     }
-                    onStart={startPresentation}
+                    onStart={() => startPresentation(true)}
                   />
                 )}
                 {panel === "boards" && (
@@ -5919,6 +6266,14 @@ function App() {
                   className="bottom-left canvas-overlay"
                   onPointerDown={(e) => e.stopPropagation()}
                 >
+                  <button
+                    className="mobile-boards-button icon-button"
+                    title="보드 목록"
+                    data-panel-trigger
+                    onClick={() => openPanel("boards")}
+                  >
+                    <LayoutGrid size={17} />
+                  </button>
                   <div className="history-controls">
                     <button
                       disabled={!undoStack.current.length}
@@ -5956,7 +6311,7 @@ function App() {
                 </div>
               </>
             )}
-            {presentation && !!doc.scenes?.length && (
+            {presentation && presentationJourney && !!doc.scenes?.length && (
               <div
                 className="presentation-navigation canvas-overlay"
                 onPointerDown={(e) => e.stopPropagation()}
@@ -5989,37 +6344,37 @@ function App() {
               className="bottom-right canvas-overlay"
               onPointerDown={(e) => e.stopPropagation()}
             >
-              {(!presentation || !doc.scenes?.length) && (
-                <div className="zoom-controls">
-                  <button title="축소" onClick={() => zoomTo(view.zoom / 1.2)}>
-                    <Minus size={16} />
-                  </button>
-                  <button
-                    className="zoom-value"
-                    title="100%로 보기"
-                    onClick={() => zoomTo(1)}
-                  >
-                    {Math.round(view.zoom * 100)}
-                    <span>%</span>
-                  </button>
-                  <button title="확대" onClick={() => zoomTo(view.zoom * 1.2)}>
-                    <Plus size={16} />
-                  </button>
-                  <span />
-                  <button title="화면에 맞추기 (0)" onClick={() => fit()}>
-                    <Maximize size={16} />
-                  </button>
-                </div>
-              )}
-              {!presentation && (
-                <button
-                  className="help-button"
-                  title="단축키 안내"
-                  onClick={() => setHelp(true)}
-                >
-                  <CircleHelp size={18} />
+              <div className="zoom-controls">
+                <button title="축소" onClick={() => zoomTo(view.zoom / 1.2)}>
+                  <Minus size={16} />
                 </button>
-              )}
+                <button
+                  className="zoom-value"
+                  title="100%로 보기"
+                  onClick={() => zoomTo(1)}
+                >
+                  {Math.round(view.zoom * 100)}
+                  <span>%</span>
+                </button>
+                <button title="확대" onClick={() => zoomTo(view.zoom * 1.2)}>
+                  <Plus size={16} />
+                </button>
+                <span />
+                <button
+                  title={
+                    presentation && presentationJourney && doc.scenes?.length
+                      ? "현재 장면에 맞추기 (0)"
+                      : "화면에 맞추기 (0)"
+                  }
+                  onClick={() =>
+                    presentation && presentationJourney && doc.scenes?.length
+                      ? showScene(sceneIndex)
+                      : fit()
+                  }
+                >
+                  <Maximize size={16} />
+                </button>
+              </div>
             </div>
             {aiPreview && aiPreviewResult && (
               <AIBoardPreview
@@ -6032,18 +6387,22 @@ function App() {
                 )}
                 onCancel={() => setAiPreview(null)}
                 onApply={() => {
-                  const merged = mergeAIProposal(
-                    aiPreview.proposal,
-                    aiPreview.original,
+                  const merged = applyLayerEdit(
                     docRef.current,
-                  ).doc;
+                    mergeAIProposal(
+                      aiPreview.proposal,
+                      aiPreview.original,
+                      docRef.current,
+                    ).doc,
+                    activeLayer.id,
+                  );
                   if (!validDoc(merged)) {
                     notify(
                       "AI 결과를 적용할 수 없습니다. 보드의 항목 수와 내용을 확인해 주세요.",
                     );
                     return;
                   }
-                  commit(() => merged);
+                  if (!commit(() => merged)) return;
                   setSelected(aiPreview.proposal.ids);
                   setTool("select");
                   aiPreview.onApplied();

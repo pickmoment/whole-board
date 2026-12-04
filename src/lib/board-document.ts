@@ -9,6 +9,30 @@ export function validDoc(d: unknown): d is Doc {
   const a = d as Doc;
   return (
     typeof a.title === "string" &&
+    (a.layers === undefined ||
+      (Array.isArray(a.layers) &&
+        a.layers.length > 0 &&
+        a.layers.length <= 100 &&
+        new Set(a.layers.map((layer) => layer?.id)).size === a.layers.length &&
+        a.layers.every(
+          (layer) =>
+            layer &&
+            typeof layer.id === "string" &&
+            layer.id.length > 0 &&
+            typeof layer.name === "string" &&
+            layer.name.trim().length > 0 &&
+            layer.name.length <= 100 &&
+            ["visible", "hidden", "dimmed"].includes(layer.visibility) &&
+            (layer.opacity === undefined ||
+              (Number.isFinite(layer.opacity) &&
+                layer.opacity >= 0 &&
+                layer.opacity <= 1)) &&
+            (layer.dimmedOpacity === undefined ||
+              (Number.isFinite(layer.dimmedOpacity) &&
+                layer.dimmedOpacity > 0 &&
+                layer.dimmedOpacity < 1)) &&
+            typeof layer.locked === "boolean",
+        ))) &&
     (a.background === undefined || validBackground(a.background)) &&
     (a.scenes === undefined ||
       (Array.isArray(a.scenes) &&
@@ -34,6 +58,10 @@ export function validDoc(d: unknown): d is Doc {
       (n) =>
         n != null &&
         typeof n.id === "string" &&
+        (n.layerId === undefined ||
+          (typeof n.layerId === "string" && n.layerId.length > 0)) &&
+        (a.layers === undefined ||
+          a.layers.some((layer) => layer.id === (n.layerId ?? "default"))) &&
         [
           "text",
           "sticky",

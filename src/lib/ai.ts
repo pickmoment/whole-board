@@ -297,6 +297,9 @@ export function prepareAIProposal(
         return previous
           ? {
               ...n,
+              ...(original.layers
+                ? { layerId: previous.layerId ?? "default" }
+                : {}),
               ...(n.type === "image" && previous.type === "image" && !n.imageSrc
                 ? { imageSrc: previous.imageSrc }
                 : {}),
@@ -306,7 +309,9 @@ export function prepareAIProposal(
                 ? { richText: previous.richText }
                 : {}),
             }
-          : n;
+          : original.layers && n && typeof n === "object"
+            ? { ...n, layerId: original.layers[0].id }
+            : n;
       })
     : r.nodes;
   if (Array.isArray(nodes))

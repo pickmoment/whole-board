@@ -137,7 +137,12 @@ test("presentation follows ordered viewports by keys and buttons, stays read-onl
   }, scenes);
   await page.goto("/");
   const original = await camera(page);
-  await page.getByRole("button", { name: "발표 모드", exact: true }).click();
+  await page
+    .getByRole("button", { name: "발표 여정 설계", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "3개 장면으로 발표 시작", exact: true })
+    .click();
   await expect(page.locator(".scene-counter")).toHaveText("1 / 3");
   await expect(
     page.getByRole("button", { name: "편집으로 돌아가기", exact: true }),
@@ -173,7 +178,34 @@ test("presentation follows ordered viewports by keys and buttons, stays read-onl
   const fixed = await camera(page);
   await page.mouse.move(800, 600);
   await page.mouse.wheel(200, 200);
-  expect(await camera(page)).toEqual(fixed);
+  await expect.poll(() => camera(page)).not.toEqual(fixed);
+  await page.getByTitle("확대", { exact: true }).click();
+  const enlarged = await camera(page);
+  expect(enlarged.zoom).toBeGreaterThan(fixed.zoom);
+  await page.mouse.move(800, 400);
+  await page.mouse.down();
+  await page.mouse.move(900, 460, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => camera(page)).not.toEqual(enlarged);
+  await expect(page.locator(".scene-counter")).toHaveText("2 / 3");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".scene-counter")).toHaveText("3 / 3");
+  await page.keyboard.press("ArrowLeft");
+  const restoredScene = sceneView(scenes[1], {
+    w: canvas.width,
+    h: canvas.height,
+  });
+  await expect
+    .poll(() => camera(page))
+    .toEqual({
+      x: expect.closeTo(restoredScene.x, 1),
+      y: expect.closeTo(restoredScene.y, 1),
+      zoom: expect.closeTo(restoredScene.zoom, 2),
+    });
+  await expect(page.locator(".board-node")).toHaveCount(1);
+  await expect(
+    page.locator(".node-selected,textarea.inline-editor"),
+  ).toHaveCount(0);
   await page.setViewportSize({ width: 900, height: 700 });
   canvas = (await page.locator(".canvas").boundingBox())!;
   await expect
@@ -350,4 +382,95 @@ test("scene previews render the board itself, drag order persists and presentati
   await expect(page.locator(".panel-journey")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.locator(".panel-journey")).toBeVisible();
+});
+
+test("presentation without a journey supports drag, trackpad zoom and view shortcuts without editing", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const nodes = await page.locator(".board-node").count();
+  const original = await camera(page);
+  await page.getByRole("button", { name: "발표 모드", exact: true }).click();
+  await expect(page.locator(".app")).toHaveClass(/presentation/);
+  await expect(page.locator(".zoom-controls")).toBeVisible();
+  await page.getByTitle("100%로 보기", { exact: true }).click();
+  await expect.poll(() => camera(page)).toMatchObject({ zoom: 1 });
+  const before = await camera(page);
+  await page.mouse.move(900, 450);
+  await page.mouse.down();
+  await page.mouse.move(980, 510, { steps: 4 });
+  await page.mouse.up();
+  const moved = await camera(page);
+  expect(moved.x).toBeCloseTo(before.x + 80, 1);
+  expect(moved.y).toBeCloseTo(before.y + 60, 1);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -30);
+  await page.keyboard.up("Control");
+  await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(1);
+  await page.keyboard.press("-");
+  await page.keyboard.press("0");
+  await page.locator(".canvas").dblclick({ position: { x: 900, y: 500 } });
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Control+z");
+  await expect(page.locator(".board-node")).toHaveCount(nodes);
+  await expect(
+    page.locator(".node-selected,textarea.inline-editor"),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => camera(page)).toEqual(original);
+});
+
+test("the main presentation button ignores saved scenes while journey playback follows them", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    localStorage.setItem(
+      "thoughtspace-board",
+      JSON.stringify({
+        title: "발표 진입 분리",
+        edges: [],
+        nodes: [
+          {
+            id: "content",
+            type: "text",
+            x: 100,
+            y: 100,
+            w: 300,
+            h: 100,
+            text: "전체 보드",
+            color: "#ffffff",
+          },
+        ],
+        scenes: [
+          { id: "a", title: "첫 장면", x: 1000, y: 1000, w: 500, h: 400 },
+          { id: "b", title: "둘째 장면", x: 2000, y: 1000, w: 500, h: 400 },
+        ],
+      }),
+    );
+  });
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "발표 여정 설계", exact: true })
+    .click();
+  await page.getByRole("button", { name: "발표 모드", exact: true }).click();
+  await expect(page.locator(".app")).toHaveClass(/presentation/);
+  await expect(page.locator(".presentation-navigation")).toHaveCount(0);
+  await page.getByTitle("화면에 맞추기 (0)", { exact: true }).click();
+  const free = await camera(page);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await expect.poll(() => camera(page)).toEqual(free);
+  await expect(page.locator(".presentation-navigation")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".panel-journey")).toBeVisible();
+  await page
+    .getByRole("button", { name: "2개 장면으로 발표 시작", exact: true })
+    .click();
+  await expect(page.locator(".scene-counter")).toHaveText("1 / 2");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".scene-counter")).toHaveText("2 / 2");
+  await expect(page.locator(".presentation-navigation strong")).toHaveText(
+    "둘째 장면",
+  );
 });

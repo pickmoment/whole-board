@@ -24,7 +24,8 @@ test("standard copy/paste preserves groups, internal edges and text editing", as
   await editor.fill("복사할 텍스트");
   await editor.press(`${mod}+a`);
   await editor.press(`${mod}+c`);
-  await editor.press("End");
+  // Collapse the selection at its end on both macOS and other platforms.
+  await editor.press("ArrowRight");
   await editor.press(`${mod}+v`);
   await expect(editor).toHaveValue("복사할 텍스트복사할 텍스트");
   await expect(page.locator(".board-node")).toHaveCount(12);
