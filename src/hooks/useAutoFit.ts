@@ -1,0 +1,68 @@
+import { useLayoutEffect } from "react";
+import type { Dispatch, SetStateAction } from "react";
+import type { Doc } from "../lib/board-types";
+import { measureTextFit, supportsTextFit } from "../lib/text-fit";
+export function useAutoFit(
+  doc: Doc,
+  setDoc: Dispatch<SetStateAction<Doc>>,
+  editing: string | null,
+  enabled = true,
+) {
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const items = doc.nodes.filter((n) => n.autoFit && supportsTextFit(n));
+    if (!items.length) return;
+    let pending = 0,
+      live = true;
+    const measure = () => {
+      if (!live) return;
+      const patches = new Map<
+        string,
+        { w: number; h: number; x: number; y: number }
+      >();
+      for (const n of items) {
+        if (n.id === editing && n.richText !== undefined) continue;
+        const size = measureTextFit(n, n.autoFit);
+        if (!size) continue;
+        if (Math.abs(size.w - n.w) < 0.75 && Math.abs(size.h - n.h) < 0.75)
+          continue;
+        patches.set(n.id, {
+          ...size,
+          x: n.autoFit !== "both" ? n.x : n.x + (n.w - size.w) / 2,
+          y: n.autoFit !== "both" ? n.y : n.y + (n.h - size.h) / 2,
+        });
+      }
+      if (patches.size)
+        setDoc((current) =>
+          current === doc
+            ? {
+                ...current,
+                nodes: current.nodes.map((n) => ({
+                  ...n,
+                  ...patches.get(n.id),
+                })),
+              }
+            : current,
+        );
+    };
+    const schedule = () => {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(measure);
+    };
+    measure();
+    const observer = new ResizeObserver(schedule);
+    for (const n of items) {
+      const el = document.getElementById("node-" + n.id);
+      el?.querySelectorAll(
+        ".markdown-body,.rich-text-content,.frame-title,.sticky-content",
+      ).forEach((c) => observer.observe(c));
+    }
+    document.fonts?.addEventListener("loadingdone", schedule);
+    return () => {
+      live = false;
+      cancelAnimationFrame(pending);
+      observer.disconnect();
+      document.fonts?.removeEventListener("loadingdone", schedule);
+    };
+  }, [doc, setDoc, editing, enabled]);
+}

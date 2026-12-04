@@ -1,0 +1,123 @@
+import { arrowHeads } from "./arrowheads";
+import { validBackground } from "./board-background";
+import { isEmbeddedImage } from "./rich-text";
+import type { Doc } from "./board-types";
+import { isFontId } from "./fonts";
+import { validAnchor } from "./vector-path";
+export function validDoc(d: unknown): d is Doc {
+  if (!d || typeof d !== "object") return false;
+  const a = d as Doc;
+  return (
+    typeof a.title === "string" &&
+    (a.background === undefined || validBackground(a.background)) &&
+    (a.scenes === undefined ||
+      (Array.isArray(a.scenes) &&
+        a.scenes.length <= 100 &&
+        new Set(a.scenes.map((s) => s?.id)).size === a.scenes.length &&
+        a.scenes.every(
+          (s) =>
+            s &&
+            typeof s.id === "string" &&
+            typeof s.title === "string" &&
+            [s.x, s.y, s.w, s.h].every(Number.isFinite) &&
+            s.w > 0 &&
+            s.h > 0,
+        ))) &&
+    (a.font === undefined || isFontId(a.font)) &&
+    (a.fontSize === undefined ||
+      (Number.isFinite(a.fontSize) && a.fontSize > 0)) &&
+    (a.lineHeight === undefined ||
+      (Number.isFinite(a.lineHeight) && a.lineHeight > 0)) &&
+    Array.isArray(a.nodes) &&
+    a.nodes.length <= 2000 &&
+    a.nodes.every(
+      (n) =>
+        n != null &&
+        typeof n.id === "string" &&
+        [
+          "text",
+          "sticky",
+          "rect",
+          "ellipse",
+          "diamond",
+          "icon",
+          "mermaid",
+          "math",
+          "graph",
+          "frame",
+          "pen",
+          "path",
+          "image",
+          "canvas",
+          "embed",
+        ].includes(n.type) &&
+        ["x", "y", "w", "h"].every((k) => Number.isFinite(n[k as "x"])) &&
+        n.w > 0 &&
+        n.h > 0 &&
+        typeof n.text === "string" &&
+        typeof n.color === "string" &&
+        (n.emoji === undefined ||
+          (typeof n.emoji === "string" &&
+            n.emoji.length > 0 &&
+            n.emoji.length <= 64)) &&
+        (n.font === undefined || isFontId(n.font)) &&
+        (n.richText === undefined ||
+          (typeof n.richText === "string" && n.richText.length <= 2_000_000)) &&
+        (n.type !== "image" || isEmbeddedImage(n.imageSrc)) &&
+        (n.imageSrc === undefined || isEmbeddedImage(n.imageSrc)) &&
+        (n.textBackground === undefined ||
+          typeof n.textBackground === "boolean") &&
+        (n.autoFit === undefined ||
+          ["both", "height", "width"].includes(n.autoFit)) &&
+        (n.verticalAlign === undefined ||
+          ["top", "middle", "bottom"].includes(n.verticalAlign)) &&
+        (n.textAlign === undefined ||
+          ["left", "center", "right"].includes(n.textAlign)) &&
+        (n.strokeWidth === undefined ||
+          (Number.isFinite(n.strokeWidth) &&
+            n.strokeWidth > 0 &&
+            n.strokeWidth <= 10000)) &&
+        (n.opacity === undefined ||
+          (Number.isFinite(n.opacity) && n.opacity >= 0 && n.opacity <= 1)) &&
+        (n.fontSize === undefined || Number.isFinite(n.fontSize)) &&
+        (n.lineHeight === undefined ||
+          (Number.isFinite(n.lineHeight) && n.lineHeight > 0)) &&
+        (n.scale === undefined || (Number.isFinite(n.scale) && n.scale > 0)) &&
+        (n.rotation === undefined || Number.isFinite(n.rotation)) &&
+        (n.groupId === undefined ||
+          (typeof n.groupId === "string" && n.groupId.length > 0)) &&
+        (n.path === undefined ||
+          (Array.isArray(n.path) && n.path.every(validAnchor))) &&
+        (n.closed === undefined || typeof n.closed === "boolean") &&
+        (n.points === undefined ||
+          (Array.isArray(n.points) &&
+            n.points.every(
+              (p) =>
+                Array.isArray(p) && p.length === 2 && p.every(Number.isFinite),
+            ))),
+    ) &&
+    Array.isArray(a.edges) &&
+    a.edges.every(
+      (e) =>
+        e != null &&
+        typeof e.id === "string" &&
+        typeof e.from === "string" &&
+        typeof e.to === "string" &&
+        typeof e.color === "string" &&
+        (e.strokeWidth === undefined ||
+          (Number.isFinite(e.strokeWidth) &&
+            e.strokeWidth > 0 &&
+            e.strokeWidth <= 32)) &&
+        (e.strokeStyle === undefined ||
+          ["solid", "dashed", "dotted"].includes(e.strokeStyle)) &&
+        (e.startArrow === undefined ||
+          arrowHeads.some(([type]) => type === e.startArrow)) &&
+        (e.endArrow === undefined ||
+          arrowHeads.some(([type]) => type === e.endArrow)) &&
+        (e.fromPort === undefined ||
+          ["top", "right", "bottom", "left"].includes(e.fromPort)) &&
+        (e.toPort === undefined ||
+          ["top", "right", "bottom", "left"].includes(e.toPort)),
+    )
+  );
+}

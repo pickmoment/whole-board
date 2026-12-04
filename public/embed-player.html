@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>유튜브 플레이어</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+      }
+      iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        display: block;
+      }
+      p {
+        color: #fff;
+        font: 14px/1.6 sans-serif;
+        padding: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      // Only host a validated YouTube player. Never interpret the fragment as HTML.
+      try {
+        const src = new URL(decodeURIComponent(location.hash.slice(1)));
+        const hosts = [
+          "youtube.com",
+          "www.youtube.com",
+          "m.youtube.com",
+          "youtube-nocookie.com",
+          "www.youtube-nocookie.com",
+        ];
+        if (
+          src.protocol !== "https:" ||
+          !hosts.includes(src.hostname) ||
+          !/^\/embed\/[\w-]{11}\/?$/.test(src.pathname) ||
+          src.username ||
+          src.password
+        ) {
+          throw new Error("Invalid player URL");
+        }
+        const player = document.createElement("iframe");
+        player.title = "YouTube 동영상 플레이어";
+        player.referrerPolicy = "strict-origin-when-cross-origin";
+        player.sandbox = "allow-scripts allow-same-origin allow-presentation";
+        player.allow =
+          "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen; web-share";
+        player.allowFullscreen = true;
+        player.src = src.href;
+        document.body.appendChild(player);
+      } catch {
+        const message = document.createElement("p");
+        message.textContent = "유효한 유튜브 재생 주소가 아닙니다.";
+        document.body.appendChild(message);
+      }
+    </script>
+  </body>
+</html>

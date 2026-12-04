@@ -1,0 +1,84 @@
+import type { ArrowHead } from "./arrowheads";
+import type { BoardBackground } from "./board-background";
+import type { FontId } from "./fonts";
+import type { Port } from "./selection-geometry";
+import type { PathAnchor } from "./vector-path";
+export type Kind =
+  | "text"
+  | "sticky"
+  | "rect"
+  | "ellipse"
+  | "diamond"
+  | "icon"
+  | "mermaid"
+  | "math"
+  | "graph"
+  | "frame"
+  | "pen"
+  | "path"
+  | "image"
+  | "canvas"
+  | "embed";
+export type Item = {
+  id: string;
+  type: Kind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text: string;
+  color: string;
+  fontSize?: number;
+  icon?: string;
+  emoji?: string;
+  points?: number[][];
+  variant?: "column";
+  scale?: number;
+  rotation?: number;
+  groupId?: string;
+  font?: FontId;
+  lineHeight?: number;
+  opacity?: number;
+  strokeWidth?: number;
+  textBackground?: boolean;
+  textAlign?: "left" | "center" | "right";
+  verticalAlign?: "top" | "middle" | "bottom";
+  autoFit?: "both" | "height" | "width";
+  richText?: string;
+  imageSrc?: string;
+  path?: PathAnchor[];
+  closed?: boolean;
+};
+export type Edge = {
+  id: string;
+  from: string;
+  to: string;
+  color: string;
+  strokeWidth?: number;
+  strokeStyle?: "solid" | "dashed" | "dotted";
+  startArrow?: ArrowHead;
+  endArrow?: ArrowHead;
+  fromPort?: Port;
+  toPort?: Port;
+};
+export type View = { x: number; y: number; zoom: number };
+export type BoardScene = {
+  id: string;
+  title: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+};
+export type Doc = {
+  background?: BoardBackground;
+  scenes?: BoardScene[];
+  nodes: Item[];
+  edges: Edge[];
+  title: string;
+  font?: FontId;
+  fontSize?: number;
+  lineHeight?: number;
+};
+export type StoredBoard = { id: string; doc: Doc; view?: View };
+export type Workspace = { activeId: string; boards: StoredBoard[] };

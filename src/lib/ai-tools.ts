@@ -1,0 +1,263 @@
+import type { Item, Kind } from "./board-types";
+import { validAnchor } from "./vector-path";
+import { compileExpression, evaluateExpression } from "./math-evaluation";
+import { vectorAssets, vectorById } from "./vector-assets";
+
+export class AIToolError extends Error {}
+const point = (x: number, y: number, controls: object = {}) => ({
+  x,
+  y,
+  ...controls,
+});
+/** Native anchors are local to each item; these four paths form one editable face. */
+export const PATH_FACE_EXAMPLE: Item[] = [
+  {
+    id: "face-outline",
+    type: "path",
+    x: 40,
+    y: 40,
+    w: 200,
+    h: 200,
+    text: "",
+    color: "#355344",
+    strokeWidth: 3,
+    closed: true,
+    groupId: "face",
+    path: [
+      point(100, 0, { in: point(44.772, 0), out: point(155.228, 0) }),
+      point(200, 100, { in: point(200, 44.772), out: point(200, 155.228) }),
+      point(100, 200, { in: point(155.228, 200), out: point(44.772, 200) }),
+      point(0, 100, { in: point(0, 155.228), out: point(0, 44.772) }),
+    ],
+  },
+  {
+    id: "face-eye-left",
+    type: "path",
+    x: 95,
+    y: 110,
+    w: 20,
+    h: 3,
+    text: "",
+    color: "#355344",
+    strokeWidth: 4,
+    groupId: "face",
+    path: [point(0, 0), point(20, 0)],
+  },
+  {
+    id: "face-eye-right",
+    type: "path",
+    x: 165,
+    y: 110,
+    w: 20,
+    h: 3,
+    text: "",
+    color: "#355344",
+    strokeWidth: 4,
+    groupId: "face",
+    path: [point(0, 0), point(20, 0)],
+  },
+  {
+    id: "face-smile",
+    type: "path",
+    x: 90,
+    y: 160,
+    w: 100,
+    h: 50,
+    text: "",
+    color: "#355344",
+    strokeWidth: 3,
+    groupId: "face",
+    path: [
+      point(0, 0, { out: point(25, 50) }),
+      point(100, 0, { in: point(75, 50) }),
+    ],
+  },
+];
+const guides: Record<Kind, string> = {
+  embed:
+    "External iframe content. text is an http(s) URL or user-supplied iframe snippet (only its src URL is used). YouTube watch/share/shorts links are converted to player URLs. Prefer w:560,h:350. Only use a URL supplied by the user.",
+  text: "text is visible Markdown; supports task lists, tables, links. textAlign:left|center|right, verticalAlign:top|middle|bottom. textBackground:true makes color a visible background; opacity controls that background.",
+  sticky:
+    "text is Markdown, color is note background. Use textAlign and verticalAlign for placement.",
+  rect: "Native rectangle; text is optional Markdown, color is fill. Default text alignment is center/middle.",
+  ellipse:
+    "Native ellipse; text is optional Markdown, color is fill. Set w=h for a circle.",
+  diamond:
+    "Native diamond; text is optional Markdown, color is fill. Leave ample room for text.",
+  frame:
+    "Frame with Markdown title in text. variant:column creates a column heading instead of a decorative frame.",
+  icon: "Choose icon from the supplied vector catalog OR emoji containing one Unicode emoji grapheme; emoji takes precedence. Set text to an empty string unless a caption was requested. Technical vectors use color for strokes and strokeWidth:0.5..4.",
+  pen: "REQUIRED points:[[x,y],[x,y],...] with at least two distinct finite points, LOCAL to the node origin (NOT board coordinates). w/h must enclose the points at intrinsic scale. color and strokeWidth set line paint; text is not a drawing. No SVG strings.",
+  path: "REQUIRED path:[{x,y,in?:{x,y},out?:{x,y}},...] with at least two anchors. All coordinates, including Bezier control handles, are LOCAL intrinsic pixels, not board/world coordinates. Adjacent anchors use a.out and b.in for cubic Bezier curves, or a straight line if no handles. closed:true joins the last anchor back to the first. w/h enclose the anchors and handles. color and strokeWidth set the stroke; fill is always none. path is an ARRAY, never an SVG d string; putting geometry in text, d or pathData renders nothing. Use multiple path items (one per disconnected stroke) and a shared groupId for compound illustrations.",
+  math: "text is a valid mathjs expression such as sqrt(144), 2 inch to cm, det([[1,2],[3,4]]). It must evaluate successfully; do not put Markdown, LaTeX or explanatory prose in text.",
+  graph:
+    "text is a numeric mathjs function of x, e.g. sin(x), x^2, cos(x)*2. The current plot uses x:-6..6 and approximately y:-4..4. Use an expression visible in that viewport; no plot() command, code or LaTeX.",
+  mermaid:
+    "text is valid Mermaid source (e.g. flowchart LR\\n A[Start] --> B[End]), without Markdown code fences. Use this when Mermaid is requested; prefer native nodes/edges for directly editable flowcharts.",
+  canvas:
+    "text is executable JavaScript, ONLY when the user requests JS Canvas, animation or interactive widgets. Runtime variables: canvas,ctx,width,height; draw((ctx,w,h)=>{...}) redraws on resize; animate((ctx,w,h,t)=>{...}) runs per frame. Use callback w/h for responsive layout. Register canvas pointer handlers or window keydown handlers for interaction. Runs isolated: no network, parent DOM, board storage, external libraries or external images. Do not use this instead of an explicitly requested path/pen/native tool.",
+  image:
+    "Existing embedded images can be moved/resized/rotated or have opacity edited. Retain their ID; imageSrc will be preserved. New external image generation is not available: do not invent URLs or base64 image data. Use native vectors/emoji/path for drawings.",
+};
+export const AI_TOOL_GUIDE = `Native tool contracts (all node types):\n${Object.entries(
+  guides,
+)
+  .map(([type, guide]) => `${type}: ${guide}`)
+  .join(
+    "\n",
+  )}\nShared fields: id,type,x,y,w,h,text,color are required; w,h>0. Optional rotation (degrees), scale (positive; world w/h divided by scale is intrinsic size), groupId (same value groups related items), fontSize, lineHeight, autoFit:width|height|both, textAlign, verticalAlign, opacity. Never invent unsupported types such as line, svg, emoji, rectangle, circle, image-url. Use type:path for standalone lines, edges for connections, ellipse for circles, icon+emoji for emoji. Respect the tool explicitly requested by the user. A success summary must describe actual renderable nodes/edges returned.\nVector icon IDs and labels:\n${vectorAssets.map((a) => `${a.id}:${a.label}`).join(", ")}\nExample native path face (outline, two eyes and smile; all remain editable paths):\n${JSON.stringify(PATH_FACE_EXAMPLE)}`;
+
+export function validateAITool(node: Item) {
+  const fail = (message: string): never => {
+    throw new AIToolError(
+      `${node?.id || "항목"} (${node?.type || "알 수 없는 도구"}): ${message}`,
+    );
+  };
+  if (!node || typeof node !== "object" || !Object.hasOwn(guides, node.type))
+    fail("지원하지 않는 도구 형식입니다.");
+  if (
+    typeof node.color === "string" &&
+    !/^#(?:[a-f\d]{3,4}|[a-f\d]{6}|[a-f\d]{8})$/i.test(node.color)
+  )
+    fail("color는 유효한 16진 색상이어야 합니다.");
+  if (node.type === "path") {
+    if (
+      !Array.isArray(node.path) ||
+      node.path.length < 2 ||
+      !node.path.every(validAnchor)
+    )
+      fail(
+        "패스에는 path 배열과 최소 2개의 {x,y} 앵커가 필요합니다. 곡선은 in/out 제어점을 사용하세요. text나 SVG 문자열만으로는 그려지지 않습니다.",
+      );
+    const points = node.path!.flatMap((p) => [
+      p,
+      ...(p.in ? [p.in] : []),
+      ...(p.out ? [p.out] : []),
+    ]);
+    if (!points.some((p) => p.x !== points[0].x || p.y !== points[0].y))
+      fail("패스의 모든 좌표가 같아 선이 보이지 않습니다.");
+  }
+  if (node.type === "pen") {
+    if (
+      !Array.isArray(node.points) ||
+      node.points.length < 2 ||
+      !node.points.every(
+        (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite),
+      )
+    )
+      fail("펜에는 points:[[x,y],...] 형태의 유효한 점이 최소 2개 필요합니다.");
+    if (
+      !node.points!.some(
+        (p) => p[0] !== node.points![0][0] || p[1] !== node.points![0][1],
+      )
+    )
+      fail("펜의 모든 점이 같아 선이 보이지 않습니다.");
+  }
+  const drawingPoints =
+    node.type === "path"
+      ? node.path!.flatMap((p) => [
+          p,
+          ...(p.in ? [p.in] : []),
+          ...(p.out ? [p.out] : []),
+        ])
+      : node.type === "pen"
+        ? node.points!.map(([x, y]) => ({ x, y }))
+        : [];
+  if (
+    drawingPoints.length &&
+    Number.isFinite(node.w) &&
+    Number.isFinite(node.h) &&
+    node.w > 0 &&
+    node.h > 0
+  ) {
+    const scale = node.scale ?? 1,
+      margin = node.strokeWidth ?? 3;
+    if (
+      drawingPoints.some(
+        (p) =>
+          p.x < -margin ||
+          p.y < -margin ||
+          p.x > node.w / scale + margin ||
+          p.y > node.h / scale + margin,
+      )
+    )
+      fail(
+        "그림 좌표가 항목 영역 밖에 있습니다. path/points는 보드 좌표가 아닌 항목 내부 좌표이며 w/h가 제어점까지 포함해야 합니다.",
+      );
+  }
+  if (node.type === "icon" && !node.emoji && !vectorById.has(node.icon || ""))
+    fail("아이콘은 제공된 벡터 ID 또는 emoji를 지정해야 합니다.");
+  if (
+    ["math", "graph", "mermaid", "canvas"].includes(node.type) &&
+    (typeof node.text !== "string" || !node.text.trim())
+  )
+    fail("도구의 내용이 비어 있습니다.");
+  if (node.type === "math") {
+    try {
+      evaluateExpression(node.text);
+    } catch {
+      fail("계산할 수 없는 수식입니다. 유효한 mathjs 식을 사용하세요.");
+    }
+  }
+  if (node.type === "graph") {
+    try {
+      const fn = compileExpression(node.text.replace(/^y\s*=\s*/, ""));
+      let visible = false;
+      for (let i = 0; i <= 240; i++) {
+        try {
+          const y = Number(fn.evaluate({ x: i / 20 - 6 }));
+          if (Number.isFinite(y) && y >= -4 && y <= 4) {
+            visible = true;
+            break;
+          }
+        } catch {}
+      }
+      if (!visible)
+        fail(
+          "현재 그래프 범위(x: -6~6, y: 약 -4~4)에 표시할 수 있는 숫자 함수가 아닙니다.",
+        );
+    } catch (error) {
+      if (error instanceof AIToolError) throw error;
+      fail("그래프 식을 해석할 수 없습니다.");
+    }
+  }
+  if (node.type === "canvas") {
+    try {
+      new Function(
+        "canvas",
+        "ctx",
+        "width",
+        "height",
+        "draw",
+        "animate",
+        node.text,
+      );
+    } catch (error) {
+      if (error instanceof SyntaxError)
+        fail("JavaScript Canvas 코드에 문법 오류가 있습니다.");
+    }
+  }
+}
+export async function validateAIMermaid(
+  nodes: Item[],
+  originals: Item[],
+  signal: AbortSignal,
+) {
+  const changed = nodes.filter(
+    (n) =>
+      n.type === "mermaid" &&
+      !originals.some((o) => JSON.stringify(o) === JSON.stringify(n)),
+  );
+  if (!changed.length) return;
+  const mermaid = (await import("mermaid")).default;
+  for (const node of changed) {
+    if (signal.aborted) throw new DOMException("취소되었습니다.", "AbortError");
+    try {
+      await mermaid.parse(node.text);
+    } catch {
+      throw new AIToolError(
+        `${node.id} (mermaid): Mermaid 문법을 확인해 주세요. 코드 블록 표시 없이 유효한 다이어그램 소스를 반환해야 합니다.`,
+      );
+    }
+  }
+}
