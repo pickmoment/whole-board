@@ -17,7 +17,7 @@ test("JavaScript Canvas draws, edits code, contains errors, resizes and survives
   await editor.fill(
     `draw((ctx,w,h)=>{ctx.fillStyle='#ff0000';ctx.fillRect(0,0,w,h);});`,
   );
-  await page.getByRole("button", { name: "완료", exact: true }).click();
+  await page.getByRole("button", { name: "적용", exact: true }).click();
   await expect
     .poll(() =>
       frame
@@ -63,7 +63,7 @@ test("JavaScript Canvas draws, edits code, contains errors, resizes and survives
   await page
     .getByRole("textbox", { name: "JavaScript Canvas 코드", exact: true })
     .fill(`throw new Error('예제 오류');`);
-  await page.getByRole("button", { name: "완료", exact: true }).click();
+  await page.getByRole("button", { name: "적용", exact: true }).click();
   await expect(page.locator(".node-canvas .canvas-code-error")).toHaveText(
     "예제 오류",
   );
@@ -86,7 +86,7 @@ test("Canvas code cannot access board storage or make external network requests"
     .fill(
       `try { parent.localStorage.getItem('whole-board-workspace'); document.body.dataset.isolated='no'; } catch(e) { document.body.dataset.isolated='yes'; } fetch('https://canvas.example.invalid/blocked').catch(()=>document.body.dataset.blocked='yes'); draw((ctx,w,h)=>ctx.fillRect(0,0,w,h));`,
     );
-  await page.getByRole("button", { name: "완료", exact: true }).click();
+  await page.getByRole("button", { name: "적용", exact: true }).click();
   const body = page.frameLocator(".node-canvas iframe").locator("body");
   await expect(body).toHaveAttribute("data-isolated", "yes");
   await expect(body).toHaveAttribute("data-blocked", "yes");

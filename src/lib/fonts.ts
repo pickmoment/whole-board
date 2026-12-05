@@ -36,10 +36,52 @@ export const WEB_FONTS = [
     google: "Gowun+Batang:wght@400;700",
   },
   {
+    id: "ridi-batang",
+    label: "리디바탕",
+    family: '"RIDIBatang", serif',
+    bundled: true,
+  },
+  {
+    id: "nanum-square-round",
+    label: "나눔스퀘어라운드",
+    family: '"NanumSquareRound", sans-serif',
+    bundled: true,
+  },
+  {
+    id: "lee-seoyun",
+    label: "이서윤체",
+    family: '"LeeSeoyun", cursive',
+    bundled: true,
+  },
+  {
+    id: "d2coding",
+    label: "D2Coding",
+    family: '"D2Coding", monospace',
+    bundled: true,
+  },
+  {
     id: "nanum-pen",
     label: "나눔손글씨",
     family: '"Nanum Pen Script", cursive',
     google: "Nanum+Pen+Script",
+  },
+  {
+    id: "kyobo-handwriting-2019",
+    label: "교보 손글씨 2019",
+    family: '"KyoboHand", cursive',
+    bundled: true,
+  },
+  {
+    id: "hi-melody",
+    label: "Hi Melody",
+    family: '"Hi Melody", cursive',
+    google: "Hi+Melody",
+  },
+  {
+    id: "poor-story",
+    label: "Poor Story",
+    family: '"Poor Story", cursive',
+    google: "Poor+Story",
   },
   {
     id: "dm-sans",
@@ -88,7 +130,7 @@ export const WEB_FONTS = [
     id: "plex-mono",
     label: "IBM Plex Mono",
     family: '"IBM Plex Mono", "Noto Sans KR", monospace',
-    google: "IBM+Plex+Mono:wght@400;500;600",
+    google: "IBM+Plex+Mono:wght@400;500;600;700",
   },
 ] as const;
 export type FontId = (typeof WEB_FONTS)[number]["id"];
@@ -98,7 +140,9 @@ export const fontFamily = (id?: string) =>
   WEB_FONTS.find((f) => f.id === id)?.family || WEB_FONTS[0].family;
 export function ensureWebFont(id: string) {
   const font = WEB_FONTS.find((f) => f.id === id);
-  if (!font || document.getElementById("web-font-" + id)) return;
+  // Bundled @font-face declarations load their font file only when used.
+  if (!font || "bundled" in font || document.getElementById("web-font-" + id))
+    return;
   const link = document.createElement("link");
   link.id = "web-font-" + id;
   link.rel = "stylesheet";
@@ -122,13 +166,24 @@ export const FONT_GROUPS = [
       "plex-sans",
       "gothic-a1",
       "gowun-dodum",
+      "nanum-square-round",
     ],
   },
   {
     label: "명조 · 긴 글",
-    ids: ["noto-serif", "nanum-myeongjo", "gowun-batang"],
+    ids: ["noto-serif", "nanum-myeongjo", "gowun-batang", "ridi-batang"],
   },
   { label: "제목 · 포인트", ids: ["jua", "do-hyeon"] },
-  { label: "손글씨 · 메모", ids: ["nanum-pen", "gaegu"] },
-  { label: "영문 · 코드", ids: ["dm-sans", "plex-mono"] },
+  {
+    label: "손글씨 · 메모",
+    ids: [
+      "kyobo-handwriting-2019",
+      "hi-melody",
+      "poor-story",
+      "lee-seoyun",
+      "nanum-pen",
+      "gaegu",
+    ],
+  },
+  { label: "영문 · 코드", ids: ["dm-sans", "plex-mono", "d2coding"] },
 ] as const;

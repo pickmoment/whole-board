@@ -135,3 +135,46 @@ test("new vector assets have no default caption but accept an optional one", asy
     "직접 쓴 캡션",
   );
 });
+
+test("single-weight fonts allow synthesized bold in board text and content previews", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "thoughtspace-board",
+      JSON.stringify({
+        title: "단일 굵기 글꼴",
+        edges: [],
+        nodes: ["gowun-dodum", "nanum-pen", "jua", "do-hyeon"].map(
+          (font, i) => ({
+            id: font,
+            type: "text",
+            font,
+            text: "보통 글씨와 **굵은 글씨**",
+            x: 240,
+            y: 120 + i * 100,
+            w: 420,
+            h: 70,
+            color: "#fff",
+            fontSize: 22,
+          }),
+        ),
+      }),
+    ),
+  );
+  await page.goto("/");
+  for (const font of ["gowun-dodum", "nanum-pen", "jua", "do-hyeon"]) {
+    const bold = page.locator(`#node-${font} strong`);
+    expect(
+      await bold.evaluate((el) => Number(getComputedStyle(el).fontWeight)),
+    ).toBeGreaterThanOrEqual(700);
+    await expect(bold).toHaveCSS("font-synthesis-weight", "auto");
+    await expect(bold).toHaveCSS("font-synthesis-style", "none");
+  }
+  await page.locator("#node-gowun-dodum").click();
+  await page.getByRole("button", { name: "내용 편집", exact: true }).click();
+  await expect(page.locator(".item-content-preview strong")).toHaveCSS(
+    "font-synthesis-weight",
+    "auto",
+  );
+});

@@ -1,5 +1,6 @@
 import { NumberInput } from "./components/NumberInput";
 import { ItemContentEditor } from "./components/ItemContentEditor";
+import { CodeItemEditor } from "./components/CodeItemEditor";
 import { LinkText } from "./components/LinkText";
 import { useModifiedTextLinks } from "./hooks/useModifiedTextLinks";
 import { shortcutKey } from "./lib/keyboard-shortcuts";
@@ -3711,7 +3712,14 @@ function App() {
       />
       {!presentation && (
         <>
-          <aside className="sidebar" inert={!!aiPreview || !!contentEditorId}>
+          <aside
+            className="sidebar"
+            inert={
+              !!aiPreview ||
+              !!contentEditorId ||
+              ["canvas", "mermaid"].includes(editingNode?.type ?? "")
+            }
+          >
             <a
               title="Whole Board — 모든 생각을 펼치는 하나의 보드"
               className="brand"
@@ -3942,7 +3950,13 @@ function App() {
           </aside>
         </>
       )}
-      <main className="main" inert={!!contentEditorId}>
+      <main
+        className="main"
+        inert={
+          !!contentEditorId ||
+          ["canvas", "mermaid"].includes(editingNode?.type ?? "")
+        }
+      >
         {!presentation && (
           <section className="board-header">
             <div className="board-heading" inert={!!aiPreview}>
@@ -6688,6 +6702,15 @@ function App() {
             >
               이제 생각을 펼쳐 볼까요? <ArrowRight size={15} />
             </button>
+            <p className="panel-hint">
+              <a
+                href="./licenses/fonts/index.html"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                글꼴 저작권·라이선스
+              </a>
+            </p>
           </div>
         </div>
       )}
@@ -6854,9 +6877,28 @@ function App() {
         />
       )}
       {editingNode &&
-        (["math", "graph", "mermaid", "canvas", "mindmap"].includes(
-          editingNode.type,
-        ) ||
+        (editingNode.type === "canvas" || editingNode.type === "mermaid") && (
+          <CodeItemEditor
+            key={editingNode.id}
+            code={editingNode.text}
+            kind={editingNode.type}
+            renderPreview={(code) =>
+              editingNode.type === "canvas" ? (
+                <JavaScriptCanvas code={code} />
+              ) : (
+                <MermaidView source={code} />
+              )
+            }
+            onClose={() => setEditing(null)}
+            onApply={(text) => {
+              if (text !== editingNode.text)
+                updateNode(editingNode.id, { text });
+              setEditing(null);
+            }}
+          />
+        )}
+      {editingNode &&
+        (["math", "graph", "mindmap"].includes(editingNode.type) ||
           editingTreeMemo) && (
           <div className="modal-backdrop" onClick={() => setEditing(null)}>
             <div
@@ -6882,11 +6924,7 @@ function App() {
                 <h2>
                   {editingNode.type === "mindmap" || editingTreeMemo
                     ? "마인드맵 · 트리 메모 편집"
-                    : editingNode.type === "canvas"
-                      ? "JavaScript Canvas 편집"
-                      : editingNode.type === "mermaid"
-                        ? "다이어그램 편집"
-                        : "수식 편집"}
+                    : "수식 편집"}
                 </h2>
                 <button
                   className="icon-button"
@@ -6904,21 +6942,6 @@ function App() {
                   onEditStart={record}
                   onTextChange={(text) =>
                     updateNode(editingNode.id, { text }, false)
-                  }
-                />
-              ) : ["mermaid", "canvas"].includes(editingNode.type) ? (
-                <textarea
-                  autoFocus
-                  className="code-editor"
-                  aria-label={
-                    editingNode.type === "canvas"
-                      ? "JavaScript Canvas 코드"
-                      : "Mermaid 코드"
-                  }
-                  value={editingNode.text}
-                  onFocus={record}
-                  onChange={(e) =>
-                    updateNode(editingNode.id, { text: e.target.value }, false)
                   }
                 />
               ) : (
@@ -6940,10 +6963,6 @@ function App() {
                       text={editingNode.text}
                       color={editingNode.color}
                     />
-                  ) : editingNode.type === "canvas" ? (
-                    <JavaScriptCanvas code={editingNode.text} />
-                  ) : editingNode.type === "mermaid" ? (
-                    <MermaidView source={editingNode.text} />
                   ) : editingNode.type === "graph" ? (
                     <Graph expression={editingNode.text} />
                   ) : (
@@ -6953,14 +6972,6 @@ function App() {
                   )}
                 </div>
               )}
-              {editingNode.type === "canvas" && (
-                <p className="panel-hint">
-                  canvas·ctx·width·height를 사용할 수 있습니다.
-                  draw((ctx,w,h)=&gt;...)는 크기 변경 시 다시 그리며,
-                  animate((ctx,w,h,t)=&gt;...)는 매 프레임 실행됩니다. 외부
-                  통신과 보드 접근은 차단됩니다.
-                </p>
-              )}
               {(editingNode.type === "mindmap" || editingTreeMemo) && (
                 <p className="panel-hint">
                   항목을 클릭해 바로 입력하세요. Enter: 다음 항목 · Tab /
@@ -6969,16 +6980,11 @@ function App() {
                   번에 붙여 넣으려면 원문 편집을 사용하세요.
                 </p>
               )}
-              {!editingTreeMemo &&
-                !["mermaid", "canvas", "mindmap"].includes(
-                  editingNode.type,
-                ) && (
-                  <MathReference
-                    onUse={(value) =>
-                      updateNode(editingNode.id, { text: value })
-                    }
-                  />
-                )}
+              {!editingTreeMemo && editingNode.type !== "mindmap" && (
+                <MathReference
+                  onUse={(value) => updateNode(editingNode.id, { text: value })}
+                />
+              )}
               <button
                 className="primary-button full-width"
                 onClick={() => setEditing(null)}
