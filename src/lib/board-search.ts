@@ -11,6 +11,7 @@ export const SEARCH_TYPES: Record<Kind | "tree" | "column", string> = {
   mermaid: "다이어그램",
   math: "수식",
   graph: "그래프",
+  chart: "데이터 시트",
   frame: "프레임",
   column: "컬럼",
   pen: "펜",

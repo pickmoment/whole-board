@@ -71,6 +71,7 @@ export function validDoc(d: unknown): d is Doc {
           "icon",
           "mermaid",
           "math",
+          "chart",
           "graph",
           "frame",
           "pen",

@@ -5,11 +5,28 @@ type TextItem = {
   h: number;
   scale?: number;
   variant?: string;
+  text?: string;
 };
-export const supportsTextFit = (node: TextItem) =>
-  ["text", "sticky", "rect", "ellipse", "diamond", "frame", "mindmap"].includes(
-    node.type,
-  ) && node.variant !== "column";
+export const supportsTextFit = (node: TextItem) => {
+  if (node.type === "chart") {
+    try {
+      return JSON.parse(node.text ?? "").type === "table";
+    } catch {
+      return false;
+    }
+  }
+  return (
+    [
+      "text",
+      "sticky",
+      "rect",
+      "ellipse",
+      "diamond",
+      "frame",
+      "mindmap",
+    ].includes(node.type) && node.variant !== "column"
+  );
+};
 
 /** Measure rendered content at its intrinsic size or along a fixed axis. */
 export function measureTextFit(
@@ -19,6 +36,7 @@ export function measureTextFit(
   if (!supportsTextFit(node)) return null;
   const original = document.getElementById("node-" + node.id);
   if (!original) return null;
+  if (node.type === "chart") return measureSheetFit(original, node, mode);
   if (node.type === "mindmap") {
     const svg = original.querySelector<SVGSVGElement>("svg.mindmap-content");
     const bounds = svg?.viewBox.baseVal;
@@ -227,6 +245,71 @@ export function measureTextFit(
     return {
       w: w * scale,
       h: Math.ceil(Math.max(24, h + 2)) * scale,
+    };
+  } finally {
+    clone.remove();
+  }
+}
+
+function measureSheetFit(
+  original: HTMLElement,
+  node: TextItem,
+  mode: "both" | "height" | "width",
+) {
+  const sheet = original.querySelector<HTMLElement>(".data-sheet-view");
+  if (!sheet) return null;
+  const clone = sheet.cloneNode(true) as HTMLElement;
+  const style = getComputedStyle(original),
+    scale = node.scale ?? 1;
+  const horizontal =
+    parseFloat(style.borderLeftWidth || "0") +
+    parseFloat(style.borderRightWidth || "0");
+  const vertical =
+    parseFloat(style.borderTopWidth || "0") +
+    parseFloat(style.borderBottomWidth || "0");
+  clone.querySelectorAll<HTMLTextAreaElement>("textarea").forEach((input) => {
+    const cell = document.createElement("div");
+    cell.style.cssText = input.style.cssText;
+    cell.textContent = input.value || "\u200b";
+    input.replaceWith(cell);
+  });
+  Object.assign(clone.style, {
+    position: "fixed",
+    left: "-100000px",
+    top: "0",
+    width:
+      mode === "height"
+        ? `${Math.max(1, node.w / scale - horizontal)}px`
+        : "max-content",
+    height: "auto",
+    minWidth: "0",
+    maxWidth: "none",
+    maxHeight: "none",
+    visibility: "hidden",
+    overflow: "visible",
+    pointerEvents: "none",
+  });
+  const scroll = clone.querySelector<HTMLElement>(".data-sheet-scroll")!;
+  Object.assign(scroll.style, {
+    flex: "none",
+    width: mode === "height" ? "100%" : "max-content",
+    height: "auto",
+    overflow: "visible",
+  });
+  clone.querySelector<HTMLElement>("table")!.style.width =
+    mode === "height" ? "100%" : "max-content";
+  document.body.appendChild(clone);
+  try {
+    const box = clone.getBoundingClientRect();
+    return {
+      w:
+        mode === "height"
+          ? node.w
+          : Math.ceil(Math.max(180, box.width + horizontal + 2)) * scale,
+      h:
+        mode === "width"
+          ? node.h
+          : Math.ceil(Math.max(64, box.height + vertical + 2)) * scale,
     };
   } finally {
     clone.remove();

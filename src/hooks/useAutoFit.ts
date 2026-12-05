@@ -59,9 +59,11 @@ export function useAutoFit(
     for (const n of items) {
       const el = document.getElementById("node-" + n.id);
       el?.querySelectorAll(
-        ".markdown-body,.rich-text-content,.frame-title,.sticky-content,.tree-memo-content",
+        ".markdown-body,.rich-text-content,.frame-title,.sticky-content,.tree-memo-content,.data-sheet-view table",
       ).forEach((c) => observer.observe(c));
-      const tree = el?.querySelector<HTMLElement>(".tree-memo-outliner");
+      const tree = el?.querySelector<HTMLElement>(
+        ".tree-memo-outliner,.data-sheet-view",
+      );
       if (tree) {
         // Folding and edits can change intrinsic width without resizing the
         // fixed-width scroller. Input also covers a textarea's unsaved draft.

@@ -9,8 +9,8 @@ export function inspectorPlacement(
 ) {
   const margin = 12,
     gap = 12,
-    w = Math.min(panel.w, canvas.w - 2 * margin),
-    h = Math.min(panel.h, canvas.h - 2 * margin);
+    w = Math.max(1, Math.min(panel.w, canvas.w - 2 * margin)),
+    h = Math.max(1, Math.min(panel.h, canvas.h - 2 * margin));
   const clamp = (v: number, min: number, max: number) =>
     Math.max(min, Math.min(v, Math.max(min, max)));
   const candidates: Bounds[] = [];

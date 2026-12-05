@@ -1,3 +1,7 @@
+import { readChart, chartError, type ChartSpec } from "./lib/chart";
+import { SheetInspector } from "./components/SheetInspector";
+import { DataChart } from "./components/DataChart";
+import { ChartEditor } from "./components/ChartEditor";
 import { itemLineHeight } from "./lib/typography";
 import { MermaidView } from "./components/MermaidView";
 import { NumberInput } from "./components/NumberInput";
@@ -58,6 +62,8 @@ import React, {
 } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  ChartColumn,
+  Table2,
   ArrowDownToLine,
   AlignLeft,
   AlignCenter,
@@ -543,6 +549,7 @@ function NodeContent({
   onTaskToggle,
   onTreeChange,
   onTreeEditStart,
+  onSheetChange,
   defaultFont,
   defaultFontSize,
 }: {
@@ -552,6 +559,7 @@ function NodeContent({
   onTaskToggle: (id: string, offset: number, checked: boolean) => void;
   onTreeChange?: (id: string, text: string) => void;
   onTreeEditStart?: () => void;
+  onSheetChange?: (id: string, text: string) => void;
 }) {
   const renderMarkdown = (text = n.text, sourceOffset = 0) => (
     <MarkdownText
@@ -560,6 +568,15 @@ function NodeContent({
       onTaskToggle={(offset, checked) => onTaskToggle(n.id, offset, checked)}
     />
   );
+  if (n.type === "chart")
+    return (
+      <DataChart
+        text={n.text}
+        onChange={
+          onSheetChange ? (text) => onSheetChange(n.id, text) : undefined
+        }
+      />
+    );
   if (n.type === "canvas") return <JavaScriptCanvas code={n.text} />;
   if (n.type === "text" && n.variant === "tree")
     return (
@@ -1061,6 +1078,7 @@ function App() {
   const [templateFilter, setTemplateFilter] = useState("전체");
   const [color, setColor] = useState("#e1ebdd");
   const [mathInput, setMathInput] = useState("sin(x)");
+  const [newChart, setNewChart] = useState(false);
   const [mermaidInput, setMermaidInput] = useState(mermaidDefault);
   const [pathDraft, setPathDraft] = useState<PathAnchor[]>([]);
   const pathDraftRef = useRef(pathDraft);
@@ -1732,25 +1750,27 @@ function App() {
   ) => {
     const p = position || center();
     const size =
-      type === "mindmap"
-        ? { w: 900, h: 500 }
-        : type === "embed"
-          ? { w: 560, h: 350 }
-          : type === "graph"
-            ? { w: 320, h: 250 }
-            : type === "mermaid"
-              ? { w: 440, h: 255 }
-              : type === "math"
-                ? { w: 300, h: 160 }
-                : type === "icon"
-                  ? { w: 100, h: 100 }
-                  : type === "text"
-                    ? { w: 280, h: 70 }
-                    : type === "sticky"
-                      ? { w: 210, h: 180 }
-                      : type === "ellipse"
-                        ? { w: 140, h: 140 }
-                        : { w: 200, h: 110 };
+      type === "chart"
+        ? { w: 600, h: 360 }
+        : type === "mindmap"
+          ? { w: 900, h: 500 }
+          : type === "embed"
+            ? { w: 560, h: 350 }
+            : type === "graph"
+              ? { w: 320, h: 250 }
+              : type === "mermaid"
+                ? { w: 440, h: 255 }
+                : type === "math"
+                  ? { w: 300, h: 160 }
+                  : type === "icon"
+                    ? { w: 100, h: 100 }
+                    : type === "text"
+                      ? { w: 280, h: 70 }
+                      : type === "sticky"
+                        ? { w: 210, h: 180 }
+                        : type === "ellipse"
+                          ? { w: 140, h: 140 }
+                          : { w: 200, h: 110 };
     const n: Item = {
       id: uid(),
       type,
@@ -1780,6 +1800,7 @@ function App() {
           : type === "graph" ||
               type === "math" ||
               type === "mermaid" ||
+              type === "chart" ||
               type === "text"
             ? "#ffffff"
             : color,
@@ -1903,6 +1924,23 @@ function App() {
           ? "#f5e7a4"
           : original.color,
     });
+  };
+  const convertSheet = (node: Item) => {
+    try {
+      const sheet = readChart(node.text);
+      const next: ChartSpec =
+        sheet.type === "table"
+          ? { ...sheet, type: sheet.lastChartType ?? "bar" }
+          : { ...sheet, type: "table", lastChartType: sheet.type };
+      const error = chartError(next);
+      if (error) {
+        notify(error);
+        return;
+      }
+      updateNode(node.id, { text: JSON.stringify(next) });
+    } catch {
+      notify("데이터 시트 편집에서 데이터를 확인해 주세요.");
+    }
   };
   const convertMindMap = (node: Item) => {
     if (node.type === "mindmap") {
@@ -2032,7 +2070,7 @@ function App() {
   }, [doc.scenes?.length, activeBoardId]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (contentEditorId) return;
+      if (contentEditorId || newChart) return;
       const editingTarget =
         e.target instanceof Element &&
         !!e.target.closest(
@@ -2249,6 +2287,7 @@ function App() {
   useEffect(() => {
     const isEditing = (event: ClipboardEvent) =>
       !!contentEditorId ||
+      newChart ||
       !!aiPreview ||
       (event.target instanceof Element &&
         !!event.target.closest(".ai-panel")) ||
@@ -2396,7 +2435,7 @@ function App() {
       if (
         e.target instanceof Element &&
         e.target.closest(
-          '.canvas-overlay,.tree-memo-outliner,input,textarea,select,[contenteditable="true"]',
+          '.canvas-overlay,.tree-memo-outliner,.data-sheet-scroll,input,textarea,select,[contenteditable="true"]',
         )
       )
         return;
@@ -2535,7 +2574,7 @@ function App() {
       !gesture.points.size &&
       e.target instanceof Element &&
       e.target.closest(
-        '.canvas-overlay,.tree-memo-outliner,button,input,textarea,select,iframe,[contenteditable="true"]',
+        '.canvas-overlay,.tree-memo-outliner,.data-sheet-scroll,button,input,textarea,select,iframe,[contenteditable="true"]',
       )
     )
       return;
@@ -3230,7 +3269,10 @@ function App() {
     )
       captureTarget.releasePointerCapture(e.pointerId);
   };
-  const fitSelectedText = (mode: "both" | "height" | "width" = "both") => {
+  const fitSelectedText = (
+    mode: "both" | "height" | "width" = "both",
+    ids = selected,
+  ) => {
     const patches = new Map<
       string,
       {
@@ -3241,9 +3283,7 @@ function App() {
         autoFit: "both" | "height" | "width";
       }
     >();
-    for (const node of docRef.current.nodes.filter((n) =>
-      selected.includes(n.id),
-    )) {
+    for (const node of docRef.current.nodes.filter((n) => ids.includes(n.id))) {
       const size = measureTextFit(node, mode);
       if (size)
         patches.set(node.id, {
@@ -3435,6 +3475,35 @@ function App() {
         }
         if (n.type === "image")
           return `<g transform="${transform}"><image width="${w}" height="${h}" href="${esc(n.imageSrc || "")}" opacity="${n.opacity ?? 1}" preserveAspectRatio="xMidYMid meet"/></g>`;
+        if (n.type === "chart") {
+          const sheet = document
+            .getElementById("node-" + n.id)
+            ?.querySelector<HTMLElement>(".data-sheet-view");
+          if (sheet) {
+            const clone = sheet.cloneNode(true) as HTMLElement;
+            clone
+              .querySelectorAll<HTMLTextAreaElement>("textarea")
+              .forEach((input) => {
+                const value = document.createElement("div");
+                value.style.cssText = input.style.cssText;
+                value.textContent = input.value;
+                input.replaceWith(value);
+              });
+            clone
+              .querySelectorAll<HTMLElement>(".data-sheet-scroll")
+              .forEach((el) => {
+                el.style.overflow = "hidden";
+              });
+            clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+            clone.style.width = `${w}px`;
+            clone.style.height = `${h}px`;
+            return `<g transform="${transform}"><foreignObject width="${w}" height="${h}">${new XMLSerializer().serializeToString(clone)}</foreignObject></g>`;
+          }
+          const svg = document
+            .getElementById("node-" + n.id)
+            ?.querySelector("svg.data-chart");
+          return `<g transform="${transform}">${svg ? `<svg width="${w}" height="${h}" viewBox="${esc(svg.getAttribute("viewBox") || "0 0 720 430")}" font-family="sans-serif">${svg.innerHTML}</svg>` : ""}</g>`;
+        }
         if (n.type === "mindmap") {
           const svg = document
             .getElementById("node-" + n.id)
@@ -3546,6 +3615,13 @@ function App() {
     selectedItems.length > 1 ? selectionBounds(selectedItems) : null;
   const activeNode =
     selected.length === 1 ? doc.nodes.find((n) => n.id === selected[0]) : null;
+  const activeSheet = useMemo(() => {
+    try {
+      return activeNode?.type === "chart" ? readChart(activeNode.text) : null;
+    } catch {
+      return null;
+    }
+  }, [activeNode?.type, activeNode?.text]);
   const activeTreeMemo =
     activeNode?.type === "text" && activeNode.variant === "tree";
   const contentEditorNode = doc.nodes.find((n) => n.id === contentEditorId);
@@ -3561,7 +3637,15 @@ function App() {
         w: el.offsetWidth,
         h: Math.max(el.scrollHeight + 2, el.offsetHeight),
         canvasW: canvas.clientWidth,
-        canvasH: canvas.clientHeight,
+        canvasH: Math.max(
+          1,
+          Math.min(
+            canvas.clientHeight,
+            (window.visualViewport?.offsetTop ?? 0) +
+              (window.visualViewport?.height ?? window.innerHeight) -
+              canvas.getBoundingClientRect().top,
+          ),
+        ),
       };
       setInspectorMetrics((old) =>
         Object.keys(next).every(
@@ -3575,7 +3659,26 @@ function App() {
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     observer.observe(canvas);
-    return () => observer.disconnect();
+    const changes = new MutationObserver(measure);
+    changes.observe(el, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["open", "hidden"],
+    });
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure);
+    window.visualViewport?.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("scroll", measure);
+    return () => {
+      observer.disconnect();
+      changes.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("scroll", measure);
+    };
   }, [activeNode?.id, inspectorVisible, panel, editing, contentEditorId, tool]);
   useLayoutEffect(() => {
     const menu = selectionMenuRef.current,
@@ -3634,8 +3737,13 @@ function App() {
     ? inspectorMetrics.canvasW <= 600
       ? {
           x: Math.max(12, inspectorMetrics.canvasW - inspectorMetrics.w - 12),
-          y: 104,
-          h: Math.max(120, inspectorMetrics.canvasH - 116),
+          y: Math.min(104, Math.max(12, inspectorMetrics.canvasH - 132)),
+          h: Math.max(
+            1,
+            inspectorMetrics.canvasH -
+              Math.min(104, Math.max(12, inspectorMetrics.canvasH - 132)) -
+              12,
+          ),
         }
       : inspectorPlacement(
           {
@@ -3699,7 +3807,8 @@ function App() {
             inert={
               !!aiPreview ||
               !!contentEditorId ||
-              ["canvas", "mermaid"].includes(editingNode?.type ?? "")
+              newChart ||
+              ["canvas", "mermaid", "chart"].includes(editingNode?.type ?? "")
             }
           >
             <a
@@ -3936,7 +4045,8 @@ function App() {
         className="main"
         inert={
           !!contentEditorId ||
-          ["canvas", "mermaid"].includes(editingNode?.type ?? "")
+          newChart ||
+          ["canvas", "mermaid", "chart"].includes(editingNode?.type ?? "")
         }
       >
         {!presentation && (
@@ -4337,6 +4447,19 @@ function App() {
                     <span className="tooltip">벡터·이모지 에셋</span>
                   </button>
                   <button
+                    className="tool-button"
+                    title="데이터 시트 추가"
+                    aria-label="데이터 시트 추가"
+                    onClick={() => {
+                      setPanel(null);
+                      setEditing(null);
+                      setNewChart(true);
+                    }}
+                  >
+                    <Table2 size={20} strokeWidth={1.7} />
+                    <span className="tooltip">데이터 시트</span>
+                  </button>
+                  <button
                     className={
                       "tool-button " + (panel === "math" ? "selected" : "")
                     }
@@ -4676,6 +4799,11 @@ function App() {
                   >
                     <NodeContent
                       node={n}
+                      onSheetChange={
+                        !presentation && isItemEditable(doc, n)
+                          ? (id, text) => updateNode(id, { text })
+                          : undefined
+                      }
                       defaultFont={doc.font}
                       defaultFontSize={doc.fontSize}
                       onTreeEditStart={() => {
@@ -5777,10 +5905,7 @@ function App() {
                           top: inspectorPosition.y,
                           right: "auto",
                           maxHeight: inspectorPosition.h,
-                          overflowY:
-                            inspectorPosition.h < inspectorMetrics.h
-                              ? "auto"
-                              : "visible",
+                          overflowY: "auto",
                         }
                       : undefined
                   }
@@ -5829,6 +5954,7 @@ function App() {
                               ellipse: "원",
                               diamond: "마름모",
                               icon: "비주얼 에셋",
+                              chart: "데이터 시트",
                               mermaid: "Mermaid",
                               math: "수식",
                               graph: "함수 그래프",
@@ -5877,11 +6003,14 @@ function App() {
                             ? "트리 메모 크게 편집"
                             : activeNode.type === "canvas"
                               ? "JavaScript 코드 편집"
-                              : "내용 편집"
+                              : activeNode.type === "chart"
+                                ? "데이터 시트 편집"
+                                : "내용 편집"
                         }
                         onClick={() => {
                           if (
                             [
+                              "chart",
                               "canvas",
                               "mindmap",
                               "math",
@@ -5897,6 +6026,28 @@ function App() {
                         <Pencil size={14} />
                         편집
                       </button>
+                      {activeSheet && (
+                        <button
+                          className="inspector-convert-button"
+                          title={
+                            activeSheet.type === "table"
+                              ? "차트로 전환"
+                              : "시트로 전환"
+                          }
+                          aria-label={
+                            activeSheet.type === "table"
+                              ? "차트로 전환"
+                              : "시트로 전환"
+                          }
+                          onClick={() => convertSheet(activeNode)}
+                        >
+                          {activeSheet.type === "table" ? (
+                            <ChartColumn size={16} />
+                          ) : (
+                            <Table2 size={16} />
+                          )}
+                        </button>
+                      )}
                       {["text", "sticky", "mindmap"].includes(
                         activeNode.type,
                       ) && (
@@ -5922,6 +6073,13 @@ function App() {
                         </button>
                       )}
                     </div>
+                  )}
+                  {activeNode.type === "chart" && (
+                    <SheetInspector
+                      key={activeNode.id}
+                      text={activeNode.text}
+                      onChange={(text) => updateNode(activeNode.id, { text })}
+                    />
                   )}
                   {activeNode.type === "embed" && (
                     <EmbedUrlEditor
@@ -6899,6 +7057,23 @@ function App() {
             </span>
           </div>
         </div>
+      )}
+      {(newChart || editingNode?.type === "chart") && (
+        <ChartEditor
+          key={newChart ? "new-chart" : editingNode!.id}
+          text={newChart ? undefined : editingNode!.text}
+          onClose={() => {
+            setNewChart(false);
+            setEditing(null);
+          }}
+          onApply={(text) => {
+            if (newChart) addNode("chart", { text, color: "#ffffff" });
+            else if (editingNode && text !== editingNode.text)
+              updateNode(editingNode.id, { text });
+            setNewChart(false);
+            setEditing(null);
+          }}
+        />
       )}
       {contentEditorNode && (
         <ItemContentEditor

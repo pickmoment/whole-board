@@ -1,3 +1,4 @@
+import { readChart, chartError } from "./chart";
 import type { Item, Kind } from "./board-types";
 import { validAnchor } from "./vector-path";
 import { compileExpression, evaluateExpression } from "./math-evaluation";
@@ -75,6 +76,9 @@ export const PATH_FACE_EXAMPLE: Item[] = [
   },
 ];
 const guides: Record<Kind, string> = {
+  chart:
+    'Data sheet with optional chart visualization. type:table displays every raw cell as an editable table and accepts text and blanks without numeric mappings. text is JSON: {"version":1,"type":"table|bar|line|area|pie|donut|scatter|histogram|box|candlestick","title":"Title","data":[["Label","Value"],["A","10"]],"x":0,"series":[1],"open":1,"high":2,"low":3,"close":4}. Data cells must be strings; first row contains headers. x and series are zero-based column indices. Candlesticks require separate x/open/high/low/close columns with valid OHLC values. Optional indicators (max 8): [{type:"sma",period:5,color:"#d69a4d"},{type:"ema",period:20,color:"#775caa"},{type:"column",column:5,color:"#31968e"}]. SMA/EMA use closing prices and full windows (1-1000 bars), with EMA seeded by SMA. Column overlays use the same price axis; blank indicator cells create gaps. Optional volume: zero-based column index, different from x/OHLC columns, renders nonnegative values in a separate lower panel sharing the date axis. Blank volume cells are omitted. Optional showRowNumbers:false hides row indices in table view. Optional showLegend:false hides the legend and expands the plot; default is true. Prefer w:600,h:360.',
+
   mindmap:
     "text is a plain indented tree, NOT Mermaid or JSON. One root line, then child lines indented with two spaces per level, e.g. Topic\\n  Idea\\n    Detail\\n  Plan. Max 500 lines and 16 levels. Renders an automatically arranged SVG mind map. Prefer w:900,h:500. Use this type when a mind map is requested.",
   embed:
@@ -195,6 +199,16 @@ export function validateAITool(node: Item) {
     (typeof node.text !== "string" || !node.text.trim())
   )
     fail("도구의 내용이 비어 있습니다.");
+  if (node.type === "chart") {
+    try {
+      const error = chartError(readChart(node.text));
+      if (error) throw Error(error);
+    } catch (error) {
+      throw new AIToolError(
+        error instanceof Error ? error.message : "차트 데이터를 확인해 주세요.",
+      );
+    }
+  }
   if (node.type === "math") {
     try {
       evaluateExpression(node.text);

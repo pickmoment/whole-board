@@ -12,6 +12,7 @@ export type Kind =
   | "icon"
   | "mermaid"
   | "math"
+  | "chart"
   | "graph"
   | "frame"
   | "pen"
