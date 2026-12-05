@@ -517,7 +517,27 @@ export function reparentMindMap(text: string, id: number, outdent = false) {
   };
 }
 
-/** Remove an empty row without discarding any descendants. */
+/** Join a row to the preceding visible item, retaining descendants and formatting. */
+export function mergeMindMapItem(
+  text: string,
+  id: number,
+  previousId: number,
+  draft: string,
+) {
+  const previous = outlinePosition(text, previousId);
+  if (id <= previousId || !previous || !outlinePosition(text, id)?.parent)
+    return null;
+  const removed = removeMindMapItem(text, id);
+  const next = editMindMapLabel(
+    removed.text,
+    previousId,
+    previous.node.text + draft,
+  );
+  parseMindMap(next);
+  return { text: next, id: previousId };
+}
+
+/** Remove a row without discarding any descendants. */
 export function removeMindMapItem(text: string, id: number) {
   const position = outlinePosition(text, id),
     range = mindMapLineRange(text, id);

@@ -7,6 +7,8 @@ import { LinkText } from "./components/LinkText";
 import { useModifiedTextLinks } from "./hooks/useModifiedTextLinks";
 import { shortcutKey } from "./lib/keyboard-shortcuts";
 import { LayersPanel } from "./components/LayersPanel";
+import { BoardSearch } from "./components/BoardSearch";
+import type { SearchType } from "./lib/board-search";
 import {
   applyLayerEdit,
   itemZIndex,
@@ -1025,6 +1027,13 @@ function App() {
     [rawSelected, doc],
   );
   const [layersOpen, setLayersOpen] = useState(false);
+  const [boardSearchOpen, setBoardSearchOpen] = useState(false);
+  const [boardQuery, setBoardQuery] = useState("");
+  const [boardSearchTypes, setBoardSearchTypes] = useState<SearchType[]>([]);
+  const closeBoardSearch = () => {
+    setBoardSearchOpen(false);
+    canvasRef.current?.focus({ preventScroll: true });
+  };
   const [chosenLayerId, setChosenLayerId] = useState("default");
   const layers = boardLayers(doc);
   const activeLayer =
@@ -1473,6 +1482,8 @@ function App() {
     setAiPreview(null);
     setEdgeSelection(null);
     setChosenLayerId("default");
+    setBoardQuery("");
+    setBoardSearchTypes([]);
     setDoc(next.doc);
     setView(next.view || { x: 0, y: 0, zoom: 1 });
     setSelected([]);
@@ -2108,6 +2119,7 @@ function App() {
         setTool("select");
         setHelp(false);
         setLayersOpen(false);
+        setBoardSearchOpen(false);
         setExportOpen(false);
         setShareOpen(false);
         setTypographyOpen(false);
@@ -2134,6 +2146,17 @@ function App() {
       )
         return;
       if (sceneRegionMode) return;
+      if ((e.metaKey || e.ctrlKey) && pressedKey.toLowerCase() === "f") {
+        e.preventDefault();
+        setBoardSearchOpen(true);
+        setLayersOpen(false);
+        requestAnimationFrame(() =>
+          document
+            .querySelector<HTMLInputElement>(".board-search input")
+            ?.focus(),
+        );
+        return;
+      }
       if (tool === "path" && pressedKey === "Enter") {
         e.preventDefault();
         completePath(false);
@@ -4126,6 +4149,7 @@ function App() {
               (sceneRegionMode ? " scene-region-mode" : "")
             }
             ref={canvasRef}
+            tabIndex={-1}
             style={backgroundStyle(doc.background, view)}
             onPointerDownCapture={touchDownCapture}
             onPointerMoveCapture={touchMoveCapture}
@@ -4160,6 +4184,25 @@ function App() {
               setEditing(n.id);
             }}
           >
+            {!presentation && boardSearchOpen && (
+              <BoardSearch
+                doc={doc}
+                query={boardQuery}
+                types={boardSearchTypes}
+                onQueryChange={setBoardQuery}
+                onTypesChange={setBoardSearchTypes}
+                onClose={closeBoardSearch}
+                onSelect={(item) => {
+                  setTool("select");
+                  setEditing(null);
+                  setEdgeSelection(null);
+                  setConnectFrom(null);
+                  setSelected(isItemEditable(doc, item) ? [item.id] : []);
+                  fit([item]);
+                  closeBoardSearch();
+                }}
+              />
+            )}
             {!presentation && layersOpen && (
               <LayersPanel
                 doc={doc}
@@ -4195,12 +4238,26 @@ function App() {
                 >
                   <span>{doc.nodes.length}개의 요소</span>
                   <button
+                    title="보드 검색 (⌘/Ctrl+F)"
+                    aria-label="보드 검색"
+                    aria-expanded={boardSearchOpen}
+                    onClick={() => {
+                      setBoardSearchOpen(!boardSearchOpen);
+                      setLayersOpen(false);
+                    }}
+                  >
+                    <Search size={15} />
+                  </button>
+                  <button
                     className="layer-panel-trigger"
                     title="레이어"
                     aria-label="레이어"
                     aria-describedby="active-layer-name"
                     aria-expanded={layersOpen}
-                    onClick={() => setLayersOpen(!layersOpen)}
+                    onClick={() => {
+                      setLayersOpen(!layersOpen);
+                      setBoardSearchOpen(false);
+                    }}
                   >
                     <Layers size={15} />
                     <span

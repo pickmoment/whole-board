@@ -6,6 +6,7 @@ import {
   reparentMindMap,
   removeMindMapItem,
   mindMapLineRange,
+  mergeMindMapItem,
   moveMindMap,
   parseMindMap,
 } from "../src/lib/mindmap";
@@ -159,6 +160,266 @@ test("outliner continuously adds, splits, indents and removes rows while keeping
     );
 });
 
+test("merging outline rows preserves source formatting and descendants and validates limits", () => {
+  expect(
+    mergeMindMapItem(
+      "주제\n  - 앞\n  - 뒤\n    자식\n      손자\n  끝\n",
+      2,
+      1,
+      "수정",
+    ),
+  ).toEqual({
+    text: "주제\n  - 앞수정\n  자식\n    손자\n  끝\n",
+    id: 1,
+  });
+  expect(mergeMindMapItem("주제\n\t앞\n\t\t자식", 1, 0, "합침")?.text).toBe(
+    "주제합침\n  자식",
+  );
+  expect(mergeMindMapItem(source, 0, 0, "루트")).toBeNull();
+  expect(mergeMindMapItem(source, 1, 2, "역방향")).toBeNull();
+  expect(() =>
+    mergeMindMapItem("주제\n  " + "가".repeat(500) + "\n  뒤", 2, 1, "뒤"),
+  ).toThrow(/500자/);
+});
+
+for (const large of [false, true]) {
+  test(`Escape discards blank new rows and retains existing rows (${large ? "large editor" : "card"})`, async ({
+    page,
+  }) => {
+    await seed(page);
+    if (large) {
+      await page.locator("#node-tree").click({ position: { x: 2, y: 2 } });
+      await page
+        .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
+        .click();
+    }
+    const scope = large
+      ? page.locator(".edit-code-modal")
+      : page.locator("#node-tree");
+    const editor = scope.getByRole("textbox", {
+      name: "트리 항목 이름",
+      exact: true,
+    });
+    const label = (name: string) =>
+      scope.getByRole("button", { name: `${name} 편집`, exact: true });
+    await scope.getByRole("button", { name: "개발 접기", exact: true }).click();
+    await label("개발").click();
+    await editor.press("End");
+    await editor.press("Enter");
+    await expect(editor).toHaveValue("");
+    await editor.press("Escape");
+    await expect(editor).toHaveCount(0);
+    await expect(label("개발")).toBeFocused();
+    await expect.poll(() => savedText(page)).toBe(source);
+    await label("개발").press("Enter");
+    await editor.press("End");
+    await editor.press("Enter");
+    await editor.fill("임시 입력");
+    await editor.press("Tab");
+    await editor.fill("   ");
+    await editor.press("Escape");
+    await expect(editor).toHaveCount(0);
+    await expect.poll(() => savedText(page)).toBe(source);
+    await scope
+      .getByRole("button", { name: "개발 하위 항목 추가", exact: true })
+      .click();
+    await expect(editor).toHaveValue("");
+    await editor.press("Escape");
+    await expect(editor).toHaveCount(0);
+    await expect.poll(() => savedText(page)).toBe(source);
+    await expect(label("새 항목")).toHaveCount(0);
+    await label("개발").click();
+    await editor.fill("");
+    await editor.press("Escape");
+    await expect(label("개발")).toBeFocused();
+    await expect.poll(() => savedText(page)).toBe(source);
+    if (large)
+      await scope.getByRole("button", { name: "완료", exact: true }).click();
+    await page.reload();
+    await expect.poll(() => savedText(page)).toBe(source);
+    await expect(
+      page
+        .locator("#node-tree")
+        .getByRole("button", { name: "새 항목 편집", exact: true }),
+    ).toHaveCount(0);
+  });
+
+  test(`arrow keys select visible rows after Escape and Enter resumes editing (${large ? "large editor" : "card"})`, async ({
+    page,
+  }) => {
+    await seed(page);
+    if (large) {
+      await page.locator("#node-tree").click({ position: { x: 2, y: 2 } });
+      await page
+        .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
+        .click();
+    }
+    const scope = large
+      ? page.locator(".edit-code-modal")
+      : page.locator("#node-tree");
+    const label = (name: string) =>
+      scope.getByRole("button", { name: `${name} 편집`, exact: true });
+    const editor = scope.getByRole("textbox", {
+      name: "트리 항목 이름",
+      exact: true,
+    });
+    await scope.getByRole("button", { name: "기획 접기", exact: true }).click();
+    await label("개발").click();
+    await editor.fill("개발 수정");
+    await editor.press("Escape");
+    await label("개발 수정").press("ArrowUp");
+    await expect(label("기획")).toBeFocused();
+    await label("기획").press("ArrowUp");
+    await label("프로젝트").press("ArrowUp");
+    await expect(label("프로젝트")).toBeFocused();
+    for (const name of ["프로젝트", "기획", "개발 수정", "구현", "출시"])
+      await label(name).press("ArrowDown");
+    await expect(label("출시")).toBeFocused();
+    await expect(editor).toHaveCount(0);
+    await expect
+      .poll(() => savedText(page))
+      .toBe(source.replace("개발", "개발 수정"));
+    await label("출시").press("ArrowUp");
+    await expect(label("구현")).toBeFocused();
+    await label("구현").press("Enter");
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveValue("구현");
+    await editor.fill("구현 완료");
+    await editor.press("Escape");
+    await expect(label("구현 완료")).toBeFocused();
+    await expect
+      .poll(() => savedText(page))
+      .toBe(source.replace("개발", "개발 수정").replace("구현", "구현 완료"));
+    await label("구현 완료").press("ArrowUp");
+    await label("개발 수정").press("Shift+ArrowUp");
+    await expect(label("개발 수정")).toBeFocused();
+    await expect
+      .poll(() => savedText(page))
+      .toBe(
+        "프로젝트\n  개발 수정\n    구현 완료\n  기획\n    조사\n    검토\n  출시",
+      );
+  });
+
+  test(`Escape saves edited and newly created rows (${large ? "large editor" : "card"})`, async ({
+    page,
+  }) => {
+    await seed(page);
+    if (large) {
+      await page.locator("#node-tree").click({ position: { x: 2, y: 2 } });
+      await page
+        .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
+        .click();
+    }
+    const scope = large
+      ? page.locator(".edit-code-modal")
+      : page.locator("#node-tree");
+    const editor = scope.getByRole("textbox", {
+      name: "트리 항목 이름",
+      exact: true,
+    });
+    await scope.getByRole("button", { name: "개발 편집", exact: true }).click();
+    await editor.fill("개발 수정");
+    await editor.press("Escape");
+    await expect(editor).toHaveCount(0);
+    await expect(
+      scope.getByRole("button", { name: "개발 수정 편집", exact: true }),
+    ).toBeFocused();
+    await expect.poll(() => savedText(page)).toContain("  개발 수정\n    구현");
+    await scope
+      .getByRole("button", { name: "개발 수정 편집", exact: true })
+      .click();
+    await editor.press("End");
+    await editor.press("Enter");
+    await editor.fill("작성 중인 항목");
+    await editor.press("Escape");
+    await expect(
+      scope.getByRole("button", { name: "작성 중인 항목 편집", exact: true }),
+    ).toBeFocused();
+    await expect
+      .poll(() => savedText(page))
+      .toContain("  작성 중인 항목\n  출시");
+    if (large) {
+      await expect(scope).toBeVisible();
+      await scope.getByRole("button", { name: "완료", exact: true }).click();
+    }
+    await page.reload();
+    await expect(
+      page
+        .locator("#node-tree")
+        .getByRole("button", { name: "작성 중인 항목 편집", exact: true }),
+    ).toBeVisible();
+  });
+}
+
+test("Backspace at the start joins the preceding visible row and retains the caret and children", async ({
+  page,
+}) => {
+  await seed(page);
+  const tree = page.locator("#node-tree");
+  const editor = tree.getByRole("textbox", {
+    name: "트리 항목 이름",
+    exact: true,
+  });
+  await tree.getByRole("button", { name: "기획 접기", exact: true }).click();
+  await tree.getByRole("button", { name: "개발 편집", exact: true }).click();
+  await editor.fill("개발 수정");
+  await editor.press("Home");
+  await editor.press("Backspace");
+  await expect(editor).toHaveValue("기획개발 수정");
+  await expect(editor).toBeFocused();
+  expect(
+    await editor.evaluate((el: HTMLTextAreaElement) => el.selectionStart),
+  ).toBe(2);
+  await expect
+    .poll(() => savedText(page))
+    .toBe("프로젝트\n  기획개발 수정\n    조사\n    검토\n  구현\n  출시");
+  await editor.press("Home");
+  await editor.press("Backspace");
+  await expect(editor).toHaveValue("프로젝트기획개발 수정");
+  await expect
+    .poll(() => savedText(page))
+    .toBe("프로젝트기획개발 수정\n  조사\n  검토\n  구현\n  출시");
+  await editor.press("Home");
+  await editor.press("Backspace");
+  await expect(editor).toHaveValue("프로젝트기획개발 수정");
+  await editor.press("Escape");
+  await page.reload();
+  await expect(
+    tree.getByRole("button", {
+      name: "프로젝트기획개발 수정 편집",
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test("Backspace keeps normal text deletion and refuses merges that exceed the label limit", async ({
+  page,
+}) => {
+  await seed(page, {
+    ...item,
+    text: "주제\n  " + "가".repeat(500) + "\n  다음",
+  });
+  const tree = page.locator("#node-tree");
+  const editor = tree.getByRole("textbox", {
+    name: "트리 항목 이름",
+    exact: true,
+  });
+  await tree.getByRole("button", { name: "다음 편집", exact: true }).click();
+  await editor.evaluate((el: HTMLTextAreaElement) =>
+    el.setSelectionRange(0, 1),
+  );
+  await editor.press("Backspace");
+  await expect(editor).toHaveValue("음");
+  await editor.press("Home");
+  await editor.press("Backspace");
+  await expect(tree.getByRole("status")).toContainText("500자");
+  await expect(editor).toHaveValue("음");
+  await expect(editor).toBeFocused();
+  await expect
+    .poll(() => savedText(page))
+    .toBe("주제\n  " + "가".repeat(500) + "\n  다음");
+});
+
 test("outliner skips folded descendants and preserves children when removing a row", async ({
   page,
 }) => {
@@ -208,6 +469,23 @@ test("long outlines scroll locally and keyboard navigation keeps the edited row 
   const after = (await page.locator("#node-tree").boundingBox())!;
   expect(after.x).toBeCloseTo(before!.x, 0);
   expect(after.y).toBeCloseTo(before!.y, 0);
+  await editor.press("Escape");
+  for (let i = 36; i < 45; i++)
+    await tree
+      .getByRole("button", { name: `항목 ${i} 편집`, exact: true })
+      .press("ArrowDown");
+  const last = tree.getByRole("button", { name: "항목 45 편집", exact: true });
+  await expect(last).toBeFocused();
+  await expect
+    .poll(async () => {
+      const row = (await last.boundingBox())!;
+      const card = (await tree.boundingBox())!;
+      return row.y + row.height <= card.y + card.height + 2;
+    })
+    .toBe(true);
+  const final = (await page.locator("#node-tree").boundingBox())!;
+  expect(final.x).toBeCloseTo(before!.x, 0);
+  expect(final.y).toBeCloseTo(before!.y, 0);
   await page.screenshot({
     path: "/tmp/whole-board-outliner-long.png",
     animations: "disabled",
@@ -478,7 +756,7 @@ test("tree view supports inline renaming, child creation, reordering, SVG and pe
   await tree
     .getByRole("button", { name: "기획 정리 편집", exact: true })
     .click();
-  await editor.fill("취소할 이름");
+  await editor.fill("기획 정리");
   await editor.press("Escape");
   await expect(
     tree.getByRole("button", { name: "기획 정리 편집", exact: true }),

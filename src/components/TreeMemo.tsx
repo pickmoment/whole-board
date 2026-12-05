@@ -6,6 +6,7 @@ import {
   editMindMapLabel,
   insertMindMapSibling,
   mindMapLineRange,
+  mergeMindMapItem,
   moveMindMap,
   parseMindMap,
   removeMindMapItem,
@@ -67,14 +68,26 @@ export function TreeMemo({
     caret = draft.length,
     fresh = false,
   ) => setEditing({ id, draft, caret, fresh, focus: ++focusTick.current });
+  const revealRow = (element: HTMLElement) => {
+    if (!container.current) return;
+    const row = element.getBoundingClientRect(),
+      card = container.current.getBoundingClientRect();
+    const scale = card.height / container.current.offsetHeight || 1;
+    if (row.top < card.top)
+      container.current.scrollTop -= (card.top - row.top) / scale;
+    else if (row.bottom > card.bottom)
+      container.current.scrollTop += (row.bottom - card.bottom) / scale;
+  };
   const focusLabel = (id: number) =>
-    requestAnimationFrame(() =>
-      container.current
-        ?.querySelector<HTMLElement>(
-          `[data-tree-memo-node="${id}"] > .tree-memo-row > .tree-memo-label`,
-        )
-        ?.focus({ preventScroll: true }),
-    );
+    requestAnimationFrame(() => {
+      const label = container.current?.querySelector<HTMLElement>(
+        `[data-tree-memo-node="${id}"] > .tree-memo-row > .tree-memo-label`,
+      );
+      if (label) {
+        label.focus({ preventScroll: true });
+        revealRow(label);
+      }
+    });
   const suppressBlur = () => {
     skipBlur.current = true;
     requestAnimationFrame(() => {
@@ -90,15 +103,7 @@ export function TreeMemo({
     if (input.current) {
       input.current.style.height = "0px";
       input.current.style.height = input.current.scrollHeight + "px";
-      if (container.current) {
-        const caret = input.current.getBoundingClientRect(),
-          card = container.current.getBoundingClientRect();
-        const scale = card.height / container.current.offsetHeight || 1;
-        if (caret.top < card.top)
-          container.current.scrollTop -= (card.top - caret.top) / scale;
-        else if (caret.bottom > card.bottom)
-          container.current.scrollTop += (caret.bottom - card.bottom) / scale;
-      }
+      revealRow(input.current);
     }
   }, [editing?.draft, editing?.focus]);
   useLayoutEffect(() => {
@@ -169,10 +174,18 @@ export function TreeMemo({
   const save = (restoreFocus = false) => {
     if (!editing) return;
     suppressBlur();
-    update(currentSource());
-    const id = editing.id;
+    const next =
+      editing.fresh && !editing.draft.trim()
+        ? removeMindMapItem(text, editing.id)
+        : { text: currentSource(), id: editing.id };
+    update(next.text);
     setEditing(null);
-    if (restoreFocus) focusLabel(id);
+    if (restoreFocus) {
+      const previous = visible
+        .filter((entry) => entry.node.id <= next.id)
+        .at(-1)?.node.id;
+      if (previous !== undefined) focusLabel(previous);
+    }
   };
   const applyStructure = (
     next: { text: string; id: number } | null,
@@ -255,19 +268,18 @@ export function TreeMemo({
       const next = removeMindMapItem(text, editing.id);
       applyStructure({ ...next, id: previous }, undefined, undefined, false);
     });
-  const cancel = () =>
+  const mergePrevious = () =>
     safely(() => {
-      if (!editing) return;
-      suppressBlur();
-      let id = editing.id;
-      if (editing.fresh) {
-        const next = removeMindMapItem(text, id);
-        update(next.text, true);
-        id = next.id;
-      }
-      setEditing(null);
-      focusLabel(id);
-      setError("");
+      if (!editing || editing.id === parsed.root!.id) return;
+      const index = visible.findIndex((entry) => entry.node.id === editing.id);
+      const previous = visible[index - 1]?.node;
+      if (!previous) return;
+      applyStructure(
+        mergeMindMapItem(text, editing.id, previous.id, editing.draft),
+        undefined,
+        previous.text.length,
+        false,
+      );
     });
   const enter = () =>
     safely(() => {
@@ -368,7 +380,7 @@ export function TreeMemo({
               rows={1}
               className="tree-memo-inline-editor"
               aria-label="트리 항목 이름"
-              title="Enter 새 항목 · Tab 단계 변경 · Shift+↑/↓ 이동 · Ctrl/⌘+Enter 완료"
+              title="Enter 새 항목 · 맨 앞에서 Backspace 이전 항목과 합치기 · Tab 단계 변경 · Shift+↑/↓ 이동 · Esc 또는 Ctrl/⌘+Enter 완료"
               value={editing.draft}
               placeholder="항목 입력"
               maxLength={500}
@@ -398,14 +410,17 @@ export function TreeMemo({
                   changeLevel(event.shiftKey);
                 } else if (event.key === "Escape") {
                   event.preventDefault();
-                  cancel();
+                  save(true);
                 } else if (
                   event.key === "Backspace" &&
-                  !editing.draft &&
-                  input.current?.selectionStart === 0
+                  !event.ctrlKey &&
+                  !event.metaKey &&
+                  !event.altKey &&
+                  event.currentTarget.selectionStart === 0 &&
+                  event.currentTarget.selectionEnd === 0
                 ) {
                   event.preventDefault();
-                  removeEmpty();
+                  mergePrevious();
                 } else if (
                   ["ArrowUp", "ArrowDown"].includes(event.key) &&
                   !event.ctrlKey &&
@@ -424,7 +439,7 @@ export function TreeMemo({
               className="tree-memo-label"
               title={
                 onTextChange
-                  ? "클릭하여 입력 · Enter 새 항목 · Tab 단계 변경"
+                  ? "↑/↓ 항목 선택 · Enter 편집 · Shift+↑/↓ 이동"
                   : undefined
               }
               role={onTextChange ? "button" : undefined}
@@ -437,7 +452,6 @@ export function TreeMemo({
                   event.stopPropagation();
                   startEdit(node);
                 } else if (
-                  event.shiftKey &&
                   !event.ctrlKey &&
                   !event.metaKey &&
                   !event.altKey &&
@@ -445,7 +459,15 @@ export function TreeMemo({
                 ) {
                   event.preventDefault();
                   event.stopPropagation();
-                  move(node, event.key === "ArrowUp" ? -1 : 1);
+                  const direction = event.key === "ArrowUp" ? -1 : 1;
+                  if (event.shiftKey) move(node, direction);
+                  else {
+                    const index = visible.findIndex(
+                      (entry) => entry.node.id === node.id,
+                    );
+                    const target = visible[index + direction];
+                    if (target) focusLabel(target.node.id);
+                  }
                 }
               }}
               style={{
