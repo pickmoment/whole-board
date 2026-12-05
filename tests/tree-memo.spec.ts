@@ -187,6 +187,7 @@ test("long outlines scroll locally and keyboard navigation keeps the edited row 
 }) => {
   await seed(page, {
     ...item,
+    autoFit: undefined,
     text:
       "주제\n" +
       Array.from({ length: 45 }, (_, i) => `  항목 ${i + 1}`).join("\n"),
@@ -213,7 +214,7 @@ test("long outlines scroll locally and keyboard navigation keeps the edited row 
   });
 });
 
-test("tree-note editors reorder branches using Shift+arrows in both editing surfaces", async ({
+test("tree-note editor reorders branches using Shift+arrows and preserves changes when reopened", async ({
   page,
 }) => {
   await seed(page, {
@@ -226,11 +227,14 @@ test("tree-note editors reorder branches using Shift+arrows in both editing surf
   });
   await page.locator("#node-tree").click();
   await page
-    .locator(".inspector")
+    .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
+    .click();
+  await page
+    .locator(".edit-code-modal")
     .getByRole("button", { name: "원문 편집", exact: true })
     .click();
   const editor = page.getByRole("textbox", {
-    name: "마인드맵 트리 메모",
+    name: "마인드맵 트리 메모 편집",
     exact: true,
   });
   await editor.focus();
@@ -247,6 +251,10 @@ test("tree-note editors reorder branches using Shift+arrows in both editing surf
     .toBe(reordered.indexOf("기획"));
   await editor.press("Shift+ArrowUp");
   await expect(editor).toHaveValue(source);
+  await page
+    .locator(".edit-code-modal")
+    .getByRole("button", { name: "완료", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
     .click();
@@ -345,7 +353,7 @@ for (const mobile of [false, true]) {
   });
 }
 
-test("mind map inspector and large editor share the editable outline with live preview", async ({
+test("mind map properties open a separate outline editor with live preview", async ({
   page,
 }) => {
   await seed(page, {
@@ -357,13 +365,24 @@ test("mind map inspector and large editor share the editable outline with live p
     autoFit: undefined,
   });
   await page.locator("#node-tree").click();
-  const inspector = page.locator(".inspector");
-  await inspector
+  await expect(
+    page.locator(".inspector textarea,.inspector .tree-memo-editor"),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
+    .click();
+  await page
+    .locator(".edit-code-modal")
     .getByRole("button", { name: "기획 편집", exact: true })
     .click();
-  await inspector
+  await page
+    .locator(".edit-code-modal")
     .getByRole("textbox", { name: "트리 항목 이름", exact: true })
     .fill("기획 수정");
+  await page
+    .locator(".edit-code-modal")
+    .getByRole("button", { name: "완료", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
     .click();

@@ -1,3 +1,4 @@
+import { editItemContent } from "./helpers/content-editor";
 import { reviewAndApplyAI } from "./helpers/ai";
 import { expect, test } from "@playwright/test";
 import { mergeAIProposal } from "../src/lib/ai-merge";
@@ -171,7 +172,7 @@ test("AI add can apply after edits made while generation was in flight", async (
     .click();
   await expect.poll(() => requested).toBe(true);
   await page.locator("#node-manual").click();
-  await page.locator(".inspector textarea").fill("생성 중에 직접 고친 내용");
+  await editItemContent(page, "생성 중에 직접 고친 내용");
   release();
   await expect(page.locator(".ai-proposal")).toContainText("새 항목");
   await expect(
@@ -213,12 +214,12 @@ test("AI conflict warns without blocking apply and undo restores the manual vers
     .getByRole("button", { name: "AI 결과 만들기", exact: true })
     .click();
   await expect(page.locator(".ai-proposal")).toContainText("선택 수정");
-  await page.locator(".inspector textarea").fill("같은 항목의 수동 수정");
+  await editItemContent(page, "같은 항목의 수동 수정");
   await expect(page.locator(".ai-proposal [role=status]")).toContainText(
     "충돌하는 항목 1개",
   );
   await page.locator("#node-manual").click();
-  await page.locator(".inspector textarea").fill("관련 없는 수동 수정");
+  await editItemContent(page, "관련 없는 수동 수정");
   const apply = page.getByRole("button", {
     name: "보드에서 미리보기",
     exact: true,

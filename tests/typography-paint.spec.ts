@@ -1,3 +1,4 @@
+import { editItemContent } from "./helpers/content-editor";
 import { expect, test } from "@playwright/test";
 import { paintColor } from "../src/lib/colors";
 import { WEB_FONTS } from "../src/lib/fonts";
@@ -129,7 +130,7 @@ test("new vector assets have no default caption but accept an optional one", asy
     .getByRole("button", { name: "닫기", exact: true })
     .click();
   await page.locator(".node-selected").click();
-  await page.locator(".inspector textarea").fill("직접 쓴 캡션");
+  await editItemContent(page, "직접 쓴 캡션");
   await expect(page.locator(".node-selected .icon-caption")).toHaveText(
     "직접 쓴 캡션",
   );

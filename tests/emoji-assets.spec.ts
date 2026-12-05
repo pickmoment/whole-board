@@ -1,3 +1,4 @@
+import { editItemContent } from "./helpers/content-editor";
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 const mod = process.platform === "darwin" ? "Meta" : "Control";
@@ -63,7 +64,7 @@ test("compound emoji remain intact through captions, copy, reload, sharing and S
     .getByRole("button", { name: "닫기", exact: true })
     .click();
   await page.locator("#" + id).click();
-  await page.locator(".inspector textarea").fill("개발 담당");
+  await editItemContent(page, "개발 담당");
   await expect(page.locator("#" + id + " .icon-caption")).toHaveText(
     "개발 담당",
   );

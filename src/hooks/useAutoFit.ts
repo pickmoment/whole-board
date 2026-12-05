@@ -54,17 +54,33 @@ export function useAutoFit(
     };
     measure();
     const observer = new ResizeObserver(schedule);
+    const treeChanges = new MutationObserver(schedule);
+    const trees: HTMLElement[] = [];
     for (const n of items) {
       const el = document.getElementById("node-" + n.id);
       el?.querySelectorAll(
         ".markdown-body,.rich-text-content,.frame-title,.sticky-content,.tree-memo-content",
       ).forEach((c) => observer.observe(c));
+      const tree = el?.querySelector<HTMLElement>(".tree-memo-outliner");
+      if (tree) {
+        // Folding and edits can change intrinsic width without resizing the
+        // fixed-width scroller. Input also covers a textarea's unsaved draft.
+        treeChanges.observe(tree, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        });
+        tree.addEventListener("input", schedule);
+        trees.push(tree);
+      }
     }
     document.fonts?.addEventListener("loadingdone", schedule);
     return () => {
       live = false;
       cancelAnimationFrame(pending);
       observer.disconnect();
+      treeChanges.disconnect();
+      trees.forEach((tree) => tree.removeEventListener("input", schedule));
       document.fonts?.removeEventListener("loadingdone", schedule);
     };
   }, [doc, setDoc, editing, enabled]);

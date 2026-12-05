@@ -155,6 +155,20 @@ export function AIBoardPreview({
         (event.target as Element).closest(".ai-review-toolbar,.ai-review-zoom")
       )
         return;
+      const outline = (event.target as Element).closest<HTMLElement>(
+        ".tree-memo-outliner",
+      );
+      if (
+        !(event.ctrlKey || event.metaKey) &&
+        outline &&
+        (outline.scrollHeight > outline.clientHeight + 1 ||
+          outline.scrollWidth > outline.clientWidth + 1)
+      ) {
+        // Read long tree notes locally; a wheel event must not move the review
+        // camera, including when the note reaches either end of its scroll.
+        event.stopPropagation();
+        return;
+      }
       event.preventDefault();
       if (event.ctrlKey || event.metaKey) {
         const box = el.getBoundingClientRect(),
@@ -203,7 +217,7 @@ export function AIBoardPreview({
         if (
           event.button !== 0 ||
           (event.target as Element).closest(
-            ".ai-review-toolbar,.ai-review-zoom",
+            ".ai-review-toolbar,.ai-review-zoom,.tree-memo-outliner",
           )
         )
           return;
@@ -315,7 +329,6 @@ export function AIBoardPreview({
       </header>
       <div
         className="ai-review-world"
-        inert
         data-review-mode={mode}
         style={{
           transform: `translate(${view.x}px,${view.y}px) scale(${view.zoom})`,
@@ -368,6 +381,7 @@ export function AIBoardPreview({
               key={node.id}
               className={`board-node node-${node.type} ai-review-node`}
               data-review-node-id={node.id}
+              inert={!(node.type === "text" && node.variant === "tree")}
               data-change={kind}
               data-removed-ghost={removed || undefined}
               data-auto-fit={node.autoFit}
@@ -375,6 +389,10 @@ export function AIBoardPreview({
                 {
                   left: node.x,
                   top: node.y,
+                  pointerEvents:
+                    node.type === "text" && node.variant === "tree"
+                      ? "auto"
+                      : undefined,
                   width: node.w / (node.scale ?? 1),
                   height: node.h / (node.scale ?? 1),
                   transform: `translate(${node.w / 2}px,${node.h / 2}px) rotate(${itemRotation(node)}deg) translate(${-node.w / 2}px,${-node.h / 2}px) scale(${node.scale ?? 1})`,

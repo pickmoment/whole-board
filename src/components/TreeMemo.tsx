@@ -101,6 +101,26 @@ export function TreeMemo({
       }
     }
   }, [editing?.draft, editing?.focus]);
+  useLayoutEffect(() => {
+    const editor = input.current;
+    if (!editor) return;
+    let width = editor.clientWidth;
+    let pending = 0;
+    const observer = new ResizeObserver(() => {
+      if (editor.clientWidth === width) return;
+      width = editor.clientWidth;
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(() => {
+        editor.style.height = "0px";
+        editor.style.height = editor.scrollHeight + "px";
+      });
+    });
+    observer.observe(editor);
+    return () => {
+      cancelAnimationFrame(pending);
+      observer.disconnect();
+    };
+  }, [editing?.id]);
   const parsed = useMemo(() => {
     try {
       const root = parseMindMap(text);

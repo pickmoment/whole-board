@@ -1,3 +1,4 @@
+import { NumberInput } from "./NumberInput";
 import { useState } from "react";
 import {
   Check,
@@ -141,7 +142,7 @@ export function BackgroundSettings({
             </label>
             <label>
               간격
-              <input
+              <NumberInput
                 aria-label="배경 패턴 간격"
                 type="number"
                 min="12"

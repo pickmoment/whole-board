@@ -1,3 +1,5 @@
+import { NumberInput } from "./components/NumberInput";
+import { ItemContentEditor } from "./components/ItemContentEditor";
 import { LinkText } from "./components/LinkText";
 import { useModifiedTextLinks } from "./hooks/useModifiedTextLinks";
 import { shortcutKey } from "./lib/keyboard-shortcuts";
@@ -17,7 +19,7 @@ import {
 import { SavedAssetIcon } from "./components/SavedAssetIcon";
 import { MindMap, TreeMemo } from "./components/MindMap";
 import { TreeMemoEditor } from "./components/TreeMemoEditor";
-import { MINDMAP_EXAMPLE, parseMindMap } from "./lib/mindmap";
+import { parseMindMap } from "./lib/mindmap";
 import { EmbeddedContent, EmbedUrlEditor } from "./components/EmbeddedContent";
 import { embedUrl } from "./lib/embed-url";
 import { SavedAssetLibrary } from "./components/SavedAssetLibrary";
@@ -60,7 +62,6 @@ import {
   Group,
   Ungroup,
   RotateCw,
-  ScanText,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
@@ -94,6 +95,9 @@ import {
   MoreHorizontal,
   MousePointer2,
   MoveUpRight,
+  MoveHorizontal,
+  MoveVertical,
+  ListTree,
   Network,
   PanelLeftClose,
   Pencil,
@@ -139,11 +143,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { compileExpression, evaluateExpression } from "./lib/math-evaluation";
 import { FormulaInput, MathReference } from "./components/FormulaInput";
-import {
-  MarkdownText,
-  MarkdownHelp,
-  toggleMarkdownTask,
-} from "./components/MarkdownText";
+import { MarkdownText, toggleMarkdownTask } from "./components/MarkdownText";
 import { isGraphExpression } from "./lib/math-catalog";
 import { useAutoFit } from "./hooks/useAutoFit";
 import { useOutsideDismiss } from "./hooks/useOutsideDismiss";
@@ -194,7 +194,7 @@ import {
   CANVAS_EXAMPLE,
 } from "./components/JavaScriptCanvas";
 import { RichText, RichTextEditor } from "./components/RichText";
-import { richHtmlToMarkdown, richHtmlForSvg } from "./lib/rich-text";
+import { richHtmlForSvg } from "./lib/rich-text";
 import { pastedTextItem, pastedImageItem } from "./lib/external-clipboard";
 import { PresentationJourney } from "./components/PresentationJourney";
 import { captureViewport, sceneView } from "./lib/presentation";
@@ -1149,6 +1149,7 @@ function App() {
   }, [drawingSettings]);
   const [typographyOpen, setTypographyOpen] = useState(false);
   const [help, setHelp] = useState(false);
+  const [contentEditorId, setContentEditorId] = useState<string | null>(null);
   const [sidebar, setSidebar] = useState(true);
   const [editing, setEditing] = useState<string | null>(null);
   const [aiPreview, setAiPreview] = useState<{
@@ -1246,12 +1247,21 @@ function App() {
   );
   useOutsideDismiss(
     selected.length === 1 && inspectorVisible,
-    ".inspector,.board-node,.rotation-overlay,.ai-panel,.ai-launcher,.ai-board-review,.tree-memo-touch-toolbar",
+    ".inspector,.board-node,.rotation-overlay,.ai-panel,.ai-launcher,.ai-board-review,.tree-memo-touch-toolbar,.item-content-backdrop,.edit-code-modal",
     () => setInspectorVisible(false),
   );
   useEffect(() => setInspectorVisible(true), [selected]);
   const notify = (s: string) => {
     setToast(s);
+  };
+  const closeContentEditor = () => {
+    setContentEditorId(null);
+    setInspectorVisible(true);
+    requestAnimationFrame(() =>
+      canvasRef.current
+        ?.querySelector<HTMLButtonElement>(".inspector-content-launcher")
+        ?.focus(),
+    );
   };
   const toggleFullscreen = async () => {
     try {
@@ -1694,6 +1704,15 @@ function App() {
       y: (el.clientHeight - (maxY - minY) * z) / 2 - minY * z,
     });
   };
+  const fitViewport = (all = false) => {
+    const visible = docRef.current.nodes.filter((node) =>
+      isItemVisible(docRef.current, node),
+    );
+    const targets = all
+      ? []
+      : visible.filter((node) => selected.includes(node.id));
+    fit(targets.length ? targets : visible);
+  };
   const clampZoom = (zoom: number) => {
     const scene =
       presentation && presentationJourney
@@ -2042,6 +2061,7 @@ function App() {
   }, [doc.scenes?.length, activeBoardId]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (contentEditorId) return;
       const editingTarget =
         e.target instanceof Element &&
         !!e.target.closest(
@@ -2141,7 +2161,18 @@ function App() {
         (e.target instanceof Element && e.target.closest(".ai-panel"))
       )
         return;
-      if (editingTarget) return;
+      // An editor still owns the keyboard after focus moves to its preview,
+      // toolbar, or the page body. Never treat those keys as board commands.
+      if (
+        editingTarget ||
+        editing ||
+        boardModal ||
+        shareOpen ||
+        help ||
+        (e.target instanceof Element &&
+          e.target.closest('[role="dialog"],.modal-backdrop'))
+      )
+        return;
       if (sceneRegionMode) return;
       if (tool === "path" && pressedKey === "Enter") {
         e.preventDefault();
@@ -2214,7 +2245,10 @@ function App() {
           setPanel(null);
         }
       }
-      if (pressedKey === "0") fit();
+      if (pressedKey === "0" || (e.code === "Digit0" && e.shiftKey)) {
+        e.preventDefault();
+        fitViewport(e.shiftKey);
+      }
       if (pressedKey === "+") zoomTo(viewRef.current.zoom * 1.15);
       if (pressedKey === "-") zoomTo(viewRef.current.zoom / 1.15);
       if (pressedKey === "?") setHelp(true);
@@ -2231,6 +2265,7 @@ function App() {
   });
   useEffect(() => {
     const isEditing = (event: ClipboardEvent) =>
+      !!contentEditorId ||
       !!aiPreview ||
       (event.target instanceof Element &&
         !!event.target.closest(".ai-panel")) ||
@@ -2511,7 +2546,10 @@ function App() {
     if (!touchGesture.current.points.size) suppressTouchClick.current = false;
     if (e.pointerType !== "touch") return;
     const gesture = touchGesture.current;
+    // Once a board gesture starts, a second finger takes over for pinch even
+    // if the newly opened properties panel is underneath that finger.
     if (
+      !gesture.points.size &&
       e.target instanceof Element &&
       e.target.closest(
         '.canvas-overlay,.tree-memo-outliner,button,input,textarea,select,iframe,[contenteditable="true"]',
@@ -3527,6 +3565,7 @@ function App() {
     selected.length === 1 ? doc.nodes.find((n) => n.id === selected[0]) : null;
   const activeTreeMemo =
     activeNode?.type === "text" && activeNode.variant === "tree";
+  const contentEditorNode = doc.nodes.find((n) => n.id === contentEditorId);
   const editingNode = doc.nodes.find((n) => n.id === editing);
   const editingTreeMemo =
     editingNode?.type === "text" && editingNode.variant === "tree";
@@ -3554,7 +3593,7 @@ function App() {
     observer.observe(el);
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [activeNode?.id, inspectorVisible, panel, editing, tool]);
+  }, [activeNode?.id, inspectorVisible, panel, editing, contentEditorId, tool]);
   useLayoutEffect(() => {
     const menu = selectionMenuRef.current,
       canvas = canvasRef.current;
@@ -3609,28 +3648,34 @@ function App() {
     : null;
   const inspectorAnchor = activeNode ? itemBounds(activeNode) : null;
   const inspectorPosition = inspectorAnchor
-    ? inspectorPlacement(
-        {
-          x: view.x + inspectorAnchor.x * view.zoom,
-          y: view.y + inspectorAnchor.y * view.zoom,
-          w: inspectorAnchor.w * view.zoom,
-          h: inspectorAnchor.h * view.zoom,
-        },
-        { w: inspectorMetrics.canvasW, h: inspectorMetrics.canvasH },
-        inspectorMetrics,
-        doc.nodes
-          .filter((n) => n.id !== activeNode?.id)
-          .map((n) => {
-            const b = itemBounds(n);
-            return {
-              x: view.x + b.x * view.zoom,
-              y: view.y + b.y * view.zoom,
-              w: b.w * view.zoom,
-              h: b.h * view.zoom,
-              weight: n.type === "frame" ? 0.1 : n.type === "text" ? 0.3 : 1,
-            };
-          }),
-      )
+    ? inspectorMetrics.canvasW <= 600
+      ? {
+          x: Math.max(12, inspectorMetrics.canvasW - inspectorMetrics.w - 12),
+          y: 104,
+          h: Math.max(120, inspectorMetrics.canvasH - 116),
+        }
+      : inspectorPlacement(
+          {
+            x: view.x + inspectorAnchor.x * view.zoom,
+            y: view.y + inspectorAnchor.y * view.zoom,
+            w: inspectorAnchor.w * view.zoom,
+            h: inspectorAnchor.h * view.zoom,
+          },
+          { w: inspectorMetrics.canvasW, h: inspectorMetrics.canvasH },
+          inspectorMetrics,
+          doc.nodes
+            .filter((n) => n.id !== activeNode?.id)
+            .map((n) => {
+              const b = itemBounds(n);
+              return {
+                x: view.x + b.x * view.zoom,
+                y: view.y + b.y * view.zoom,
+                w: b.w * view.zoom,
+                h: b.h * view.zoom,
+                weight: n.type === "frame" ? 0.1 : n.type === "text" ? 0.3 : 1,
+              };
+            }),
+        )
     : null;
   const toolItems: {
     id: Tool | "shape";
@@ -3666,7 +3711,7 @@ function App() {
       />
       {!presentation && (
         <>
-          <aside className="sidebar" inert={!!aiPreview}>
+          <aside className="sidebar" inert={!!aiPreview || !!contentEditorId}>
             <a
               title="Whole Board — 모든 생각을 펼치는 하나의 보드"
               className="brand"
@@ -3897,7 +3942,7 @@ function App() {
           </aside>
         </>
       )}
-      <main className="main">
+      <main className="main" inert={!!contentEditorId}>
         {!presentation && (
           <section className="board-header">
             <div className="board-heading" inert={!!aiPreview}>
@@ -3967,7 +4012,7 @@ function App() {
                       <div>
                         <label>
                           글자 크기
-                          <input
+                          <NumberInput
                             aria-label="보드 기본 글자 크기"
                             type="number"
                             min="8"
@@ -3987,7 +4032,7 @@ function App() {
                         </label>
                         <label>
                           줄 간격 비율
-                          <input
+                          <NumberInput
                             aria-label="보드 기본 줄 간격"
                             type="number"
                             min="1"
@@ -4316,7 +4361,6 @@ function App() {
                     aria-label="마인드맵 추가"
                     onClick={() => {
                       const node = addNode("mindmap", {
-                        text: MINDMAP_EXAMPLE,
                         color: "#e1ebdd",
                       });
                       requestAnimationFrame(() => fit([node]));
@@ -5621,7 +5665,7 @@ function App() {
                   </label>
                   <label>
                     두께
-                    <input
+                    <NumberInput
                       type="number"
                       min="0.5"
                       max="32"
@@ -5676,6 +5720,7 @@ function App() {
               tool !== "path" &&
               !panel &&
               !editing &&
+              !contentEditorId &&
               !presentation && (
                 <div
                   className="inspector canvas-overlay"
@@ -5697,30 +5742,64 @@ function App() {
                   onPointerDown={(e) => e.stopPropagation()}
                 >
                   <div className="inspector-header">
-                    <strong>
-                      {
-                        (
-                          {
-                            text: activeTreeMemo ? "트리 메모" : "텍스트",
-                            sticky: "스티키 노트",
-                            rect: "사각형",
-                            ellipse: "원",
-                            diamond: "마름모",
-                            icon: "비주얼 에셋",
-                            mermaid: "Mermaid",
-                            math: "수식",
-                            graph: "함수 그래프",
-                            frame: "아이디어 카드",
-                            pen: "자유 곡선",
-                            path: "벡터 패스",
-                            image: "이미지",
-                            canvas: "JavaScript Canvas",
-                            embed: "외부 콘텐츠",
-                            mindmap: "마인드맵",
-                          } as Record<Kind, string>
-                        )[activeNode.type]
-                      }
-                    </strong>
+                    {["text", "sticky", "rect", "ellipse", "diamond"].includes(
+                      activeNode.type,
+                    ) &&
+                      !activeTreeMemo && (
+                        <label className="element-type-select">
+                          유형
+                          <select
+                            aria-label="요소 종류"
+                            value={activeNode.type}
+                            onChange={(e) =>
+                              changeNodeType(
+                                activeNode.id,
+                                e.target.value as Kind,
+                              )
+                            }
+                          >
+                            <option value="text">텍스트</option>
+                            <option value="sticky">스티키 노트</option>
+                            <option value="rect">사각형</option>
+                            <option value="ellipse">원·타원</option>
+                            <option value="diamond">마름모</option>
+                          </select>
+                        </label>
+                      )}
+                    {(![
+                      "text",
+                      "sticky",
+                      "rect",
+                      "ellipse",
+                      "diamond",
+                    ].includes(activeNode.type) ||
+                      activeTreeMemo) && (
+                      <strong>
+                        {
+                          (
+                            {
+                              text: activeTreeMemo ? "트리 메모" : "텍스트",
+                              sticky: "스티키 노트",
+                              rect: "사각형",
+                              ellipse: "원",
+                              diamond: "마름모",
+                              icon: "비주얼 에셋",
+                              mermaid: "Mermaid",
+                              math: "수식",
+                              graph: "함수 그래프",
+                              frame: "아이디어 카드",
+                              pen: "자유 곡선",
+                              path: "벡터 패스",
+                              image: "이미지",
+                              canvas: "JavaScript Canvas",
+                              embed: "외부 콘텐츠",
+                              mindmap: "마인드맵",
+                            } as Record<Kind, string>
+                          )[activeNode.type]
+                        }
+                      </strong>
+                    )}
+
                     <div>
                       <button
                         title="선택 항목을 내 에셋에 저장"
@@ -5742,31 +5821,62 @@ function App() {
                       </button>
                     </div>
                   </div>
-                  {activeNode.type === "canvas" && (
-                    <button
-                      className="canvas-edit-button"
-                      onClick={() => setEditing(activeNode.id)}
-                    >
-                      JavaScript 코드 편집
-                    </button>
-                  )}
-                  {["text", "sticky", "mindmap"].includes(activeNode.type) && (
-                    <button
-                      className="canvas-edit-button"
-                      onClick={() => convertMindMap(activeNode)}
-                    >
-                      {activeNode.type === "mindmap"
-                        ? "트리 메모로 전환"
-                        : "마인드맵으로 변환"}
-                    </button>
-                  )}
-                  {(activeNode.type === "mindmap" || activeTreeMemo) && (
-                    <button
-                      className="canvas-edit-button"
-                      onClick={() => setEditing(activeNode.id)}
-                    >
-                      트리 메모 크게 편집
-                    </button>
+                  {!["pen", "path", "image", "embed"].includes(
+                    activeNode.type,
+                  ) && (
+                    <div className="inspector-content-actions">
+                      <button
+                        className="inspector-content-launcher"
+                        aria-label={
+                          activeNode.type === "mindmap" || activeTreeMemo
+                            ? "트리 메모 크게 편집"
+                            : activeNode.type === "canvas"
+                              ? "JavaScript 코드 편집"
+                              : "내용 편집"
+                        }
+                        onClick={() => {
+                          if (
+                            [
+                              "canvas",
+                              "mindmap",
+                              "math",
+                              "graph",
+                              "mermaid",
+                            ].includes(activeNode.type) ||
+                            activeTreeMemo
+                          )
+                            setEditing(activeNode.id);
+                          else setContentEditorId(activeNode.id);
+                        }}
+                      >
+                        <Pencil size={14} />
+                        편집
+                      </button>
+                      {["text", "sticky", "mindmap"].includes(
+                        activeNode.type,
+                      ) && (
+                        <button
+                          className="inspector-convert-button"
+                          title={
+                            activeNode.type === "mindmap"
+                              ? "트리 메모로 전환"
+                              : "마인드맵으로 변환"
+                          }
+                          aria-label={
+                            activeNode.type === "mindmap"
+                              ? "트리 메모로 전환"
+                              : "마인드맵으로 변환"
+                          }
+                          onClick={() => convertMindMap(activeNode)}
+                        >
+                          {activeNode.type === "mindmap" ? (
+                            <ListTree size={16} />
+                          ) : (
+                            <Network size={16} />
+                          )}
+                        </button>
+                      )}
+                    </div>
                   )}
                   {activeNode.type === "embed" && (
                     <EmbedUrlEditor
@@ -5775,132 +5885,6 @@ function App() {
                       onApply={(text) => updateNode(activeNode.id, { text })}
                     />
                   )}
-                  {["text", "sticky", "rect", "ellipse", "diamond"].includes(
-                    activeNode.type,
-                  ) &&
-                    !activeTreeMemo && (
-                      <label className="element-type-select">
-                        유형
-                        <select
-                          aria-label="요소 종류"
-                          value={activeNode.type}
-                          onChange={(e) =>
-                            changeNodeType(
-                              activeNode.id,
-                              e.target.value as Kind,
-                            )
-                          }
-                        >
-                          <option value="text">텍스트</option>
-                          <option value="sticky">스티키 노트</option>
-                          <option value="rect">사각형</option>
-                          <option value="ellipse">원·타원</option>
-                          <option value="diamond">마름모</option>
-                        </select>
-                      </label>
-                    )}
-                  {!["pen", "path", "image", "canvas", "embed"].includes(
-                    activeNode.type,
-                  ) && (
-                    <>
-                      <label className="field-label">
-                        {activeNode.type === "mindmap" || activeTreeMemo
-                          ? "트리 메모"
-                          : activeNode.type === "graph"
-                            ? "함수 · y ="
-                            : activeNode.type === "math"
-                              ? "수식"
-                              : activeNode.type === "mermaid"
-                                ? "다이어그램 코드"
-                                : activeNode.type === "icon"
-                                  ? "캡션 (선택)"
-                                  : "내용 · Markdown"}
-                      </label>
-                      {activeNode.type === "mindmap" || activeTreeMemo ? (
-                        <TreeMemoEditor
-                          key={activeNode.id}
-                          sourceLabel="마인드맵 트리 메모"
-                          text={activeNode.text}
-                          onEditStart={record}
-                          onTextChange={(text) =>
-                            updateNode(activeNode.id, { text }, false)
-                          }
-                        />
-                      ) : activeNode.type === "canvas" ? (
-                        <button
-                          className="fit-content-button"
-                          onClick={() => setEditing(activeNode.id)}
-                        >
-                          JavaScript 코드 편집
-                        </button>
-                      ) : activeNode.richText !== undefined ? (
-                        <div className="rich-text-actions">
-                          <button onClick={() => setEditing(activeNode.id)}>
-                            서식 유지 편집
-                          </button>
-                          <button
-                            onClick={() =>
-                              updateNode(activeNode.id, {
-                                text: richHtmlToMarkdown(activeNode.richText!),
-                                richText: undefined,
-                              })
-                            }
-                          >
-                            Markdown으로 전환
-                          </button>
-                        </div>
-                      ) : ["math", "graph"].includes(activeNode.type) ? (
-                        <FormulaInput
-                          key={activeNode.id}
-                          value={activeNode.text}
-                          onFocus={record}
-                          onChange={(value) =>
-                            updateNode(activeNode.id, { text: value }, false)
-                          }
-                        />
-                      ) : (
-                        <textarea
-                          aria-label={
-                            activeNode.type === "mermaid"
-                              ? "다이어그램 코드"
-                              : "Markdown 원문"
-                          }
-                          className={
-                            activeNode.type === "mermaid"
-                              ? "inspector-text code"
-                              : "inspector-text"
-                          }
-                          value={activeNode.text}
-                          onFocus={() => record()}
-                          onChange={(e) =>
-                            updateNode(
-                              activeNode.id,
-                              { text: e.target.value },
-                              false,
-                            )
-                          }
-                        />
-                      )}
-                      {activeNode.richText === undefined &&
-                        !activeTreeMemo &&
-                        ![
-                          "math",
-                          "graph",
-                          "mermaid",
-                          "icon",
-                          "mindmap",
-                        ].includes(activeNode.type) && <MarkdownHelp />}
-                      {(activeNode.type === "mindmap" || activeTreeMemo) && (
-                        <p className="mindmap-help">
-                          첫 줄은 중심 주제, 들여쓴 줄은 하위 가지입니다. Tab /
-                          Shift+Tab으로 단계를 바꾸고 Shift+↑/↓로 가지 순서를
-                          바꿉니다. 트리 보기에서는 Enter로 다음 항목을 만들고
-                          ↑/↓로 이동하며 Ctrl/⌘+Enter로 편집을 마칩니다.
-                          화살표로 가지를 접거나 펼칠 수 있습니다.
-                        </p>
-                      )}
-                    </>
-                  )}
                   {![
                     "pen",
                     "path",
@@ -5909,448 +5893,470 @@ function App() {
                     "embed",
                     "mindmap",
                   ].includes(activeNode.type) && (
-                    <>
-                      {" "}
-                      <label className="element-font-select">
-                        글꼴
-                        <select
-                          aria-label="항목 글꼴"
-                          value={activeNode.font || ""}
-                          onChange={(e) =>
+                    <section className="inspector-section inspector-typography">
+                      <div className="inspector-section-heading">
+                        <span>텍스트</span>
+                        <button
+                          title="보드 기본 글자 설정으로 되돌리기"
+                          aria-label="보드 기본값 사용"
+                          onClick={() =>
                             updateNode(activeNode.id, {
-                              font: (e.target.value || undefined) as
-                                FontId | undefined,
+                              font: undefined,
+                              fontSize: undefined,
+                              lineHeight: undefined,
                             })
                           }
                         >
-                          <option value="">보드 기본값</option>
-                          <FontOptions />
-                        </select>
-                      </label>
-                    </>
-                  )}
-                  {[
-                    "text",
-                    "sticky",
-                    "rect",
-                    "ellipse",
-                    "diamond",
-                    "icon",
-                    "frame",
-                  ].includes(activeNode.type) && (
-                    <div className="alignment-controls">
-                      <div
-                        className="text-alignment"
-                        role="group"
-                        aria-label="텍스트 좌우 정렬"
-                      >
-                        <span>좌우</span>
-                        {(
-                          [
-                            ["left", "왼쪽 정렬", AlignLeft],
-                            ["center", "가운데 정렬", AlignCenter],
-                            ["right", "오른쪽 정렬", AlignRight],
-                          ] as const
-                        ).map(([value, label, Icon]) => (
-                          <button
-                            key={value}
-                            aria-label={label}
-                            title={label}
-                            aria-pressed={
-                              (activeNode.textAlign ??
-                                ([
-                                  "rect",
-                                  "ellipse",
-                                  "diamond",
-                                  "icon",
-                                ].includes(activeNode.type)
-                                  ? "center"
-                                  : "left")) === value
-                            }
-                            onClick={() =>
-                              updateNode(activeNode.id, { textAlign: value })
+                          기본값
+                        </button>
+                      </div>
+                      <div className="inspector-typography-grid">
+                        <label className="element-font-select">
+                          글꼴
+                          <select
+                            aria-label="항목 글꼴"
+                            value={activeNode.font || ""}
+                            onChange={(e) =>
+                              updateNode(activeNode.id, {
+                                font: (e.target.value || undefined) as
+                                  FontId | undefined,
+                              })
                             }
                           >
-                            <Icon size={16} />
-                          </button>
-                        ))}
-                      </div>
-                      <div
-                        className="text-alignment vertical-alignment"
-                        role="group"
-                        aria-label="텍스트 상하 정렬"
-                      >
-                        <span>상하</span>
-                        {(
-                          [
-                            ["top", "위쪽 정렬"],
-                            ["middle", "상하 가운데 정렬"],
-                            ["bottom", "아래쪽 정렬"],
-                          ] as const
-                        ).map(([value, label]) => (
-                          <button
-                            key={value}
-                            aria-label={label}
-                            title={label}
-                            aria-pressed={
-                              (activeNode.verticalAlign ??
-                                (["text", "sticky", "frame"].includes(
-                                  activeNode.type,
+                            <option value="">보드 기본값</option>
+                            <FontOptions />
+                          </select>
+                        </label>
+                        {[
+                          "text",
+                          "sticky",
+                          "rect",
+                          "ellipse",
+                          "diamond",
+                        ].includes(activeNode.type) && (
+                          <label>
+                            크기
+                            <NumberInput
+                              aria-label="글자"
+                              type="number"
+                              min="2"
+                              max="300"
+                              step="0.1"
+                              value={Number(
+                                (
+                                  (activeNode.fontSize ?? doc.fontSize ?? 16) *
+                                  (activeNode.scale ?? 1)
+                                ).toFixed(1),
+                              )}
+                              onFocus={() => record()}
+                              onChange={(e) =>
+                                updateNode(
+                                  activeNode.id,
+                                  {
+                                    fontSize:
+                                      Math.max(
+                                        2,
+                                        Math.min(300, Number(e.target.value)),
+                                      ) / (activeNode.scale ?? 1),
+                                  },
+                                  false,
                                 )
-                                  ? "top"
-                                  : "middle")) === value
-                            }
-                            onClick={() =>
-                              updateNode(activeNode.id, {
-                                verticalAlign: value,
-                              })
-                            }
-                          >
-                            <TextPlacementIcon position={value} />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {["pen", "path"].includes(activeNode.type) && (
-                    <label className="stroke-width-control">
-                      선 두께
-                      <input
-                        aria-label="선택한 선 두께"
-                        type="number"
-                        min="0.5"
-                        max="256"
-                        step="0.5"
-                        value={Number(
-                          (
-                            (activeNode.strokeWidth ??
-                              (activeNode.type === "pen" ? 3 : 2.5)) *
-                            (activeNode.scale ?? 1)
-                          ).toFixed(2),
+                              }
+                            />
+                          </label>
                         )}
-                        onFocus={record}
-                        onChange={(e) => {
-                          const v = e.target.valueAsNumber;
-                          if (v >= 0.5 && v <= 256)
-                            updateNode(
-                              activeNode.id,
-                              { strokeWidth: v / (activeNode.scale ?? 1) },
-                              false,
-                            );
-                        }}
-                      />
-                      <span>px</span>
-                    </label>
-                  )}
-                  {!activeNode.emoji && (
-                    <>
-                      <label className="field-label">색상</label>
-                      <div className="color-palette">
-                        {(activeNode.type === "icon" &&
-                        !activeNode.emoji &&
-                        vectorById.get(activeNode.icon || "")?.technical
-                          ? [
-                              "#355344",
-                              "#243e35",
-                              "#2563eb",
-                              "#b45309",
-                              "#9333ea",
-                              "#dc2626",
-                              "#ffffff",
-                            ]
-                          : palette
-                        ).map((c) => (
-                          <button
-                            key={c}
-                            style={{ background: c }}
-                            title={c}
-                            className={activeNode.color === c ? "chosen" : ""}
-                            onClick={() =>
-                              updateNode(activeNode.id, {
-                                color: c,
-                                ...(activeNode.type === "text"
-                                  ? { textBackground: true }
-                                  : {}),
-                              })
+                        <label>
+                          줄 간격
+                          <NumberInput
+                            aria-label="항목 줄 간격"
+                            type="number"
+                            min="1"
+                            max="3"
+                            step="0.1"
+                            value={
+                              activeNode.lineHeight ?? doc.lineHeight ?? 1.8
                             }
-                          >
-                            {activeNode.color === c && <Check size={13} />}
-                          </button>
-                        ))}
+                            onFocus={record}
+                            onChange={(e) =>
+                              updateNode(
+                                activeNode.id,
+                                {
+                                  lineHeight: Math.max(
+                                    1,
+                                    Math.min(3, Number(e.target.value)),
+                                  ),
+                                },
+                                false,
+                              )
+                            }
+                          />
+                        </label>
                       </div>
-                    </>
+                      {[
+                        "text",
+                        "sticky",
+                        "rect",
+                        "ellipse",
+                        "diamond",
+                        "icon",
+                        "frame",
+                      ].includes(activeNode.type) && (
+                        <div className="alignment-controls">
+                          <div
+                            className="text-alignment"
+                            role="group"
+                            aria-label="텍스트 좌우 정렬"
+                          >
+                            <span>좌우</span>
+                            {(
+                              [
+                                ["left", "왼쪽 정렬", AlignLeft],
+                                ["center", "가운데 정렬", AlignCenter],
+                                ["right", "오른쪽 정렬", AlignRight],
+                              ] as const
+                            ).map(([value, label, Icon]) => (
+                              <button
+                                key={value}
+                                aria-label={label}
+                                title={label}
+                                aria-pressed={
+                                  (activeNode.textAlign ??
+                                    ([
+                                      "rect",
+                                      "ellipse",
+                                      "diamond",
+                                      "icon",
+                                    ].includes(activeNode.type)
+                                      ? "center"
+                                      : "left")) === value
+                                }
+                                onClick={() =>
+                                  updateNode(activeNode.id, {
+                                    textAlign: value,
+                                  })
+                                }
+                              >
+                                <Icon size={16} />
+                              </button>
+                            ))}
+                          </div>
+                          <div
+                            className="text-alignment vertical-alignment"
+                            role="group"
+                            aria-label="텍스트 상하 정렬"
+                          >
+                            <span>상하</span>
+                            {(
+                              [
+                                ["top", "위쪽 정렬"],
+                                ["middle", "상하 가운데 정렬"],
+                                ["bottom", "아래쪽 정렬"],
+                              ] as const
+                            ).map(([value, label]) => (
+                              <button
+                                key={value}
+                                aria-label={label}
+                                title={label}
+                                aria-pressed={
+                                  (activeNode.verticalAlign ??
+                                    (["text", "sticky", "frame"].includes(
+                                      activeNode.type,
+                                    )
+                                      ? "top"
+                                      : "middle")) === value
+                                }
+                                onClick={() =>
+                                  updateNode(activeNode.id, {
+                                    verticalAlign: value,
+                                  })
+                                }
+                              >
+                                <TextPlacementIcon position={value} />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </section>
                   )}
-                  {activeNode.type === "icon" &&
-                    !activeNode.emoji &&
-                    vectorById.get(activeNode.icon || "")?.technical && (
+                  <section className="inspector-section inspector-appearance">
+                    {["pen", "path"].includes(activeNode.type) && (
                       <label className="stroke-width-control">
                         선 두께
-                        <input
-                          aria-label="아이콘 선 두께"
+                        <NumberInput
+                          aria-label="선택한 선 두께"
                           type="number"
                           min="0.5"
-                          max="4"
-                          step="0.25"
-                          value={activeNode.strokeWidth ?? 1.5}
-                          onChange={(e) => {
-                            const width = e.target.valueAsNumber;
-                            if (width >= 0.5 && width <= 4)
-                              updateNode(activeNode.id, { strokeWidth: width });
-                          }}
-                        />
-                      </label>
-                    )}
-                  <label className="opacity-control">
-                    <span>불투명도</span>
-                    <input
-                      aria-label="색상 불투명도"
-                      type="range"
-                      min="0"
-                      max="100"
-                      step="1"
-                      value={Math.round((activeNode.opacity ?? 1) * 100)}
-                      onPointerDown={record}
-                      onKeyDown={(e) => {
-                        if (
-                          [
-                            "ArrowLeft",
-                            "ArrowRight",
-                            "ArrowUp",
-                            "ArrowDown",
-                            "Home",
-                            "End",
-                            "PageUp",
-                            "PageDown",
-                          ].includes(e.key)
-                        )
-                          record();
-                      }}
-                      onChange={(e) =>
-                        updateNode(
-                          activeNode.id,
-                          { opacity: Number(e.target.value) / 100 },
-                          false,
-                        )
-                      }
-                    />
-                    <output>
-                      {Math.round((activeNode.opacity ?? 1) * 100)}%
-                    </output>
-                  </label>
-                  <div className="size-fields">
-                    <label>
-                      너비
-                      <input
-                        type="number"
-                        min="40"
-                        max="2000"
-                        value={Math.round(activeNode.w)}
-                        onFocus={() => record()}
-                        onChange={(e) =>
-                          updateNode(
-                            activeNode.id,
-                            {
-                              w: Math.max(
-                                40,
-                                Math.min(2000, Number(e.target.value)),
-                              ),
-                            },
-                            false,
-                          )
-                        }
-                      />
-                    </label>
-                    <label>
-                      높이
-                      <input
-                        type="number"
-                        min="30"
-                        max="2000"
-                        value={Math.round(activeNode.h)}
-                        onFocus={() => record()}
-                        onChange={(e) =>
-                          updateNode(
-                            activeNode.id,
-                            {
-                              h: Math.max(
-                                30,
-                                Math.min(2000, Number(e.target.value)),
-                              ),
-                            },
-                            false,
-                          )
-                        }
-                      />
-                    </label>
-                    {["text", "sticky", "rect", "ellipse", "diamond"].includes(
-                      activeNode.type,
-                    ) && (
-                      <label>
-                        글자
-                        <input
-                          type="number"
-                          min="2"
-                          max="300"
-                          step="0.1"
+                          max="256"
+                          step="0.5"
                           value={Number(
                             (
-                              (activeNode.fontSize ?? doc.fontSize ?? 16) *
+                              (activeNode.strokeWidth ??
+                                (activeNode.type === "pen" ? 3 : 2.5)) *
                               (activeNode.scale ?? 1)
-                            ).toFixed(1),
+                            ).toFixed(2),
                           )}
-                          onFocus={() => record()}
-                          onChange={(e) =>
-                            updateNode(
-                              activeNode.id,
-                              {
-                                fontSize:
-                                  Math.max(
-                                    2,
-                                    Math.min(300, Number(e.target.value)),
-                                  ) / (activeNode.scale ?? 1),
-                              },
-                              false,
-                            )
-                          }
+                          onFocus={record}
+                          onChange={(e) => {
+                            const v = e.target.valueAsNumber;
+                            if (v >= 0.5 && v <= 256)
+                              updateNode(
+                                activeNode.id,
+                                { strokeWidth: v / (activeNode.scale ?? 1) },
+                                false,
+                              );
+                          }}
                         />
+                        <span>px</span>
                       </label>
                     )}
-                  </div>
-                  {activeNode.type === "path" && (
-                    <label className="path-closed-toggle">
-                      <input
-                        type="checkbox"
-                        checked={activeNode.closed ?? false}
-                        onChange={(e) =>
-                          updateNode(activeNode.id, {
-                            closed: e.target.checked,
-                          })
-                        }
-                      />
-                      닫힌 패스
-                    </label>
-                  )}
-                  {![
-                    "pen",
-                    "path",
-                    "image",
-                    "canvas",
-                    "embed",
-                    "mindmap",
-                  ].includes(activeNode.type) && (
-                    <div className="item-text-defaults">
-                      <label>
-                        줄 간격
+                    {activeNode.type === "path" && (
+                      <label className="path-closed-toggle">
                         <input
-                          aria-label="항목 줄 간격"
-                          type="number"
-                          min="1"
-                          max="3"
-                          step="0.1"
-                          value={activeNode.lineHeight ?? doc.lineHeight ?? 1.8}
-                          onFocus={record}
+                          type="checkbox"
+                          checked={activeNode.closed ?? false}
                           onChange={(e) =>
-                            updateNode(
-                              activeNode.id,
-                              {
-                                lineHeight: Math.max(
-                                  1,
-                                  Math.min(3, Number(e.target.value)),
-                                ),
-                              },
-                              false,
-                            )
+                            updateNode(activeNode.id, {
+                              closed: e.target.checked,
+                            })
                           }
                         />
+                        닫힌 패스
                       </label>
-                      <button
-                        title="보드 기본 글자 설정으로 되돌리기"
-                        onClick={() =>
-                          updateNode(activeNode.id, {
-                            font: undefined,
-                            fontSize: undefined,
-                            lineHeight: undefined,
-                          })
-                        }
-                      >
-                        보드 기본값 사용
-                      </button>
-                    </div>
-                  )}
-                  <div className="geometry-actions">
-                    <label>
-                      회전
+                    )}
+                    {!activeNode.emoji && (
+                      <>
+                        <label className="field-label">색상</label>
+                        <div className="color-palette">
+                          {(activeNode.type === "icon" &&
+                          !activeNode.emoji &&
+                          vectorById.get(activeNode.icon || "")?.technical
+                            ? [
+                                "#355344",
+                                "#243e35",
+                                "#2563eb",
+                                "#b45309",
+                                "#9333ea",
+                                "#dc2626",
+                                "#ffffff",
+                              ]
+                            : palette
+                          ).map((c) => (
+                            <button
+                              key={c}
+                              style={{ background: c }}
+                              title={c}
+                              className={activeNode.color === c ? "chosen" : ""}
+                              onClick={() =>
+                                updateNode(activeNode.id, {
+                                  color: c,
+                                  ...(activeNode.type === "text"
+                                    ? { textBackground: true }
+                                    : {}),
+                                })
+                              }
+                            >
+                              {activeNode.color === c && <Check size={13} />}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    {activeNode.type === "icon" &&
+                      !activeNode.emoji &&
+                      vectorById.get(activeNode.icon || "")?.technical && (
+                        <label className="stroke-width-control">
+                          선 두께
+                          <NumberInput
+                            aria-label="아이콘 선 두께"
+                            type="number"
+                            min="0.5"
+                            max="4"
+                            step="0.25"
+                            value={activeNode.strokeWidth ?? 1.5}
+                            onChange={(e) => {
+                              const width = e.target.valueAsNumber;
+                              if (width >= 0.5 && width <= 4)
+                                updateNode(activeNode.id, {
+                                  strokeWidth: width,
+                                });
+                            }}
+                          />
+                        </label>
+                      )}
+                    <label className="opacity-control">
+                      <span>불투명도</span>
                       <input
-                        aria-label="회전 각도"
-                        type="number"
+                        aria-label="색상 불투명도"
+                        type="range"
+                        min="0"
+                        max="100"
                         step="1"
-                        value={Number(itemRotation(activeNode).toFixed(1))}
-                        onFocus={record}
+                        value={Math.round((activeNode.opacity ?? 1) * 100)}
+                        onPointerDown={record}
+                        onKeyDown={(e) => {
+                          if (
+                            [
+                              "ArrowLeft",
+                              "ArrowRight",
+                              "ArrowUp",
+                              "ArrowDown",
+                              "Home",
+                              "End",
+                              "PageUp",
+                              "PageDown",
+                            ].includes(e.key)
+                          )
+                            record();
+                        }}
                         onChange={(e) =>
                           updateNode(
                             activeNode.id,
-                            {
-                              rotation: normalizeAngle(Number(e.target.value)),
-                            },
+                            { opacity: Number(e.target.value) / 100 },
                             false,
                           )
                         }
                       />
-                      <span>°</span>
+                      <output>
+                        {Math.round((activeNode.opacity ?? 1) * 100)}%
+                      </output>
                     </label>
-                    <button
-                      title="회전 초기화"
-                      onClick={() => updateNode(activeNode.id, { rotation: 0 })}
-                    >
-                      <RotateCw size={13} />
-                    </button>
-                  </div>
-                  {supportsTextFit(activeNode) && (
-                    <div
-                      className="auto-fit-control"
-                      role="group"
-                      aria-label="내용 자동 맞춤"
-                    >
-                      <span>내용 맞춤</span>
-                      <div className="auto-fit-buttons">
-                        {(
-                          [
-                            [
-                              "width",
-                              "가로",
-                              "높이를 유지하고 가로만 내용에 맞춤",
-                            ],
-                            [
-                              "height",
-                              "높이",
-                              "폭을 유지하고 높이만 내용에 맞춤",
-                            ],
-                            [
-                              "both",
-                              "가로·높이",
-                              "가로와 높이를 모두 내용에 맞춤",
-                            ],
-                          ] as const
-                        ).map(([mode, label, hint]) => (
-                          <button
-                            key={mode}
-                            aria-label={`${label} 맞춤`}
-                            aria-pressed={activeNode.autoFit === mode}
-                            title={`${hint} · 다시 누르면 해제`}
-                            onClick={() => {
-                              if (activeNode.autoFit === mode)
-                                updateNode(activeNode.id, {
-                                  autoFit: undefined,
-                                });
-                              else fitSelectedText(mode);
-                            }}
+                  </section>
+                  <section className="inspector-section inspector-geometry">
+                    <div className="inspector-section-heading">
+                      <span>크기 · 회전</span>
+                      <div className="inspector-geometry-tools">
+                        {supportsTextFit(activeNode) && (
+                          <div
+                            className="auto-fit-control"
+                            role="group"
+                            aria-label="내용 자동 맞춤"
                           >
-                            {label}
-                          </button>
-                        ))}
+                            <div className="auto-fit-buttons">
+                              {(
+                                [
+                                  [
+                                    "width",
+                                    "가로",
+                                    "높이를 유지하고 가로만 내용에 맞춤",
+                                    MoveHorizontal,
+                                  ],
+                                  [
+                                    "height",
+                                    "높이",
+                                    "폭을 유지하고 높이만 내용에 맞춤",
+                                    MoveVertical,
+                                  ],
+                                  [
+                                    "both",
+                                    "가로·높이",
+                                    "가로와 높이를 모두 내용에 맞춤",
+                                    Maximize,
+                                  ],
+                                ] as const
+                              ).map(([mode, label, hint, Icon]) => (
+                                <button
+                                  key={mode}
+                                  aria-label={`${label} 맞춤`}
+                                  aria-pressed={activeNode.autoFit === mode}
+                                  title={`${hint} · 다시 누르면 해제`}
+                                  onClick={() => {
+                                    if (activeNode.autoFit === mode)
+                                      updateNode(activeNode.id, {
+                                        autoFit: undefined,
+                                      });
+                                    else fitSelectedText(mode);
+                                  }}
+                                >
+                                  <Icon size={14} />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        <button
+                          title="회전 초기화"
+                          onClick={() =>
+                            updateNode(activeNode.id, { rotation: 0 })
+                          }
+                        >
+                          <RotateCw size={13} />
+                        </button>
                       </div>
                     </div>
-                  )}
+                    <div className="inspector-geometry-grid">
+                      <div className="size-fields">
+                        <label>
+                          너비
+                          <NumberInput
+                            type="number"
+                            min="40"
+                            max="2000"
+                            value={Math.round(activeNode.w)}
+                            onFocus={() => record()}
+                            onChange={(e) =>
+                              updateNode(
+                                activeNode.id,
+                                {
+                                  w: Math.max(
+                                    40,
+                                    Math.min(2000, Number(e.target.value)),
+                                  ),
+                                },
+                                false,
+                              )
+                            }
+                          />
+                        </label>
+                        <label>
+                          높이
+                          <NumberInput
+                            type="number"
+                            min="30"
+                            max="2000"
+                            value={Math.round(activeNode.h)}
+                            onFocus={() => record()}
+                            onChange={(e) =>
+                              updateNode(
+                                activeNode.id,
+                                {
+                                  h: Math.max(
+                                    30,
+                                    Math.min(2000, Number(e.target.value)),
+                                  ),
+                                },
+                                false,
+                              )
+                            }
+                          />
+                        </label>
+                      </div>
+                      <div className="geometry-actions">
+                        <label>
+                          회전
+                          <NumberInput
+                            aria-label="회전 각도"
+                            type="number"
+                            step="1"
+                            value={Number(itemRotation(activeNode).toFixed(1))}
+                            onFocus={record}
+                            onChange={(e) =>
+                              updateNode(
+                                activeNode.id,
+                                {
+                                  rotation: normalizeAngle(
+                                    Number(e.target.value),
+                                  ),
+                                },
+                                false,
+                              )
+                            }
+                          />
+                          <span>°</span>
+                        </label>
+                      </div>
+                    </div>
+                  </section>
                   {activeNode.groupId && (
                     <button
                       className="fit-content-button"
@@ -6417,13 +6423,6 @@ function App() {
                 >
                   <RotateCw size={14} />
                   회전
-                </button>
-                <button
-                  disabled={!selectedItems.some(supportsTextFit)}
-                  onClick={() => fitSelectedText()}
-                >
-                  <ScanText size={14} />
-                  내용 맞춤
                 </button>
                 <button onClick={duplicate}>
                   <Copy size={14} />
@@ -6542,13 +6541,21 @@ function App() {
                   title={
                     presentation && presentationJourney && doc.scenes?.length
                       ? "현재 장면에 맞추기 (0)"
-                      : "화면에 맞추기 (0)"
+                      : !presentation &&
+                          selectedItems.some((node) => isItemVisible(doc, node))
+                        ? "선택 항목 화면에 맞추기 (0) · Shift+클릭: 전체 보드"
+                        : "화면에 맞추기 (0)"
                   }
-                  onClick={() =>
-                    presentation && presentationJourney && doc.scenes?.length
-                      ? showScene(sceneIndex)
-                      : fit()
-                  }
+                  onClick={(event) => {
+                    if (
+                      presentation &&
+                      presentationJourney &&
+                      doc.scenes?.length
+                    )
+                      showScene(sceneIndex);
+                    else if (presentation) fit();
+                    else fitViewport(event.shiftKey);
+                  }}
                 >
                   <Maximize size={16} />
                 </button>
@@ -6604,6 +6611,10 @@ function App() {
               key={activeBoardId}
               doc={doc}
               selected={selected}
+              getInsertionPoint={() => ({
+                x: -viewRef.current.x / viewRef.current.zoom,
+                y: -viewRef.current.y / viewRef.current.zoom,
+              })}
               previewing={!!aiPreview}
               onClose={() => setAiOpen(false)}
               renderNode={(node) => (
@@ -6652,7 +6663,8 @@ function App() {
                 ["전체 선택", "⌘ / Ctrl + A"],
                 ["선택 추가", "Shift + 클릭"],
                 ["요소 삭제", "Delete"],
-                ["전체 보드 보기", "0"],
+                ["화면 맞춤 (선택 우선)", "0"],
+                ["전체 보드 맞춤", "Shift + 0"],
                 ["확대 / 축소", "⌘ / Ctrl + 스크롤"],
                 ["선택 해제 / 닫기", "Esc"],
               ].map(([label, key]) => (
@@ -6827,6 +6839,20 @@ function App() {
           </div>
         </div>
       )}
+      {contentEditorNode && (
+        <ItemContentEditor
+          key={contentEditorNode.id}
+          item={contentEditorNode}
+          fontFamily={fontFamily(contentEditorNode.font || doc.font)}
+          fontSize={contentEditorNode.fontSize ?? doc.fontSize ?? 16}
+          lineHeight={contentEditorNode.lineHeight ?? doc.lineHeight ?? 1.8}
+          onClose={closeContentEditor}
+          onApply={(text, richText) => {
+            updateNode(contentEditorNode.id, { text, richText });
+            closeContentEditor();
+          }}
+        />
+      )}
       {editingNode &&
         (["math", "graph", "mermaid", "canvas", "mindmap"].includes(
           editingNode.type,
@@ -6843,6 +6869,14 @@ function App() {
                   : "항목 편집"
               }
               onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setEditing(null);
+                }
+              }}
             >
               <div className="panel-header">
                 <h2>

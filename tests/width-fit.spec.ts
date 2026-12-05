@@ -1,3 +1,4 @@
+import { editItemContent } from "./helpers/content-editor";
 import { expect, test } from "@playwright/test";
 
 test("fitting both dimensions keeps long Markdown lines wider than 640px", async ({
@@ -171,7 +172,7 @@ test("width fit preserves one line across fonts, inline formatting and intrinsic
         "`inline code` 와 [링크](https://example.com) 문장",
         "😃 생각과 도구 🚀 emoji width",
       ]) {
-        await page.locator(".inspector textarea").fill(text);
+        await editItemContent(page, text);
         const state = await page
           .locator("#node-fit .markdown-body p")
           .evaluate((el) => ({

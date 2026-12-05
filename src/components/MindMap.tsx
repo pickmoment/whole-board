@@ -1,6 +1,7 @@
 import { LinkText } from "./LinkText";
 import { findTextLinks } from "../lib/text-links";
 import type { MindMapBox } from "../lib/mindmap";
+import { mindMapEdgePath } from "../lib/mindmap-edge";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { TextareaHTMLAttributes } from "react";
 import {
@@ -20,6 +21,13 @@ const colors = [
   "#6caaa0",
 ];
 
+function connectionWidths(depth: number) {
+  return {
+    start: Math.max(5, 14 * 0.72 ** (depth - 1)),
+    end: Math.max(1.4, 4.8 * (2 / 3) ** (depth - 1)),
+  };
+}
+
 function MindMapLabel({ box }: { box: MindMapBox }) {
   const links = findTextLinks(box.text);
   let offset = 0;
@@ -33,7 +41,9 @@ function MindMapLabel({ box }: { box: MindMapBox }) {
             key={index}
             x={box.x}
             y={box.y - (box.lines.length - 1) * 11 + index * 22}
-            dominantBaseline="central"
+            // Keep an alphabetic baseline for nested link tspans. A central
+            // baseline makes SVG underline placement differ between browsers.
+            dy="0.35em"
           >
             <LinkText text={line} svg links={links} offset={start} />
           </tspan>
@@ -73,6 +83,8 @@ export function MindMap({
   const depths = new Map<number, number>();
   for (const box of layout.boxes)
     depths.set(box.id, box.parent === null ? 0 : depths.get(box.parent)! + 1);
+  const outlineOpacity = (id: number) =>
+    Math.max(0.22, 0.72 ** depths.get(id)!);
   const rootColor = color === "#e1ebdd" ? colors[0] : color;
   return (
     <svg
@@ -82,7 +94,6 @@ export function MindMap({
       aria-label={`마인드맵: ${layout.boxes[0].text}`}
       style={{ opacity, color: "var(--board-ink, #354b3b)" }}
     >
-      <title>{layout.boxes[0].text} 마인드맵</title>
       {layout.boxes
         .filter((box) => box.parent !== null)
         .map((box) => {
@@ -92,20 +103,18 @@ export function MindMap({
             end =
               box.x -
               (box.side * box.w) / 2 -
-              (depths.get(box.id) === 1 ? box.side * 32 : 0),
-            mid = (start + end) / 2;
-          // Filled Bézier ribbon: 8px at the parent, 1.4px at the child.
-          // Interpolate both boundaries so left/right branches taper identically.
-          const parentHalf = 4,
-            childHalf = 0.7,
-            firstHalf = parentHalf + (childHalf - parentHalf) / 3,
-            secondHalf = parentHalf + (2 * (childHalf - parentHalf)) / 3;
+              (depths.get(box.id) === 1 ? box.side * 32 : 0);
           return (
             <path
               key={box.id}
               data-mindmap-edge={box.id}
-              d={`M${start} ${parent.y - parentHalf} C${mid} ${parent.y - firstHalf} ${mid} ${box.y - secondHalf} ${end} ${box.y - childHalf} L${end} ${box.y + childHalf} C${mid} ${box.y + secondHalf} ${mid} ${parent.y + firstHalf} ${start} ${parent.y + parentHalf} Z`}
+              d={mindMapEdgePath(
+                { x: start, y: parent.y },
+                { x: end, y: box.y },
+                connectionWidths(depths.get(box.id)!),
+              )}
               fill={colors[box.branch % colors.length]}
+              fillOpacity={outlineOpacity(box.id)}
               stroke="none"
             />
           );
@@ -123,13 +132,14 @@ export function MindMap({
                 ? rootColor
                 : colors[box.branch % colors.length]
             }
-            fillOpacity={0.36 / (1 + depths.get(box.id)! * 0.7)}
+            fillOpacity={Math.max(0.025, 0.42 * 0.55 ** depths.get(box.id)!)}
             stroke={
               box.parent === null
                 ? rootColor
                 : colors[box.branch % colors.length]
             }
             strokeWidth={box.parent === null ? 2 : 1.5}
+            strokeOpacity={outlineOpacity(box.id)}
           />
           <text
             textAnchor="middle"
@@ -155,7 +165,8 @@ export function MindMap({
                 d={`M${x + box.side * 12} ${box.y} L${edge} ${box.y}`}
                 fill="none"
                 stroke={branchColor}
-                strokeWidth="1.4"
+                strokeOpacity={outlineOpacity(box.id)}
+                strokeWidth={connectionWidths(1).end}
               />
               <circle
                 cx={x}
@@ -163,6 +174,7 @@ export function MindMap({
                 r="12"
                 fill="#ffffff"
                 stroke={branchColor}
+                strokeOpacity={outlineOpacity(box.id)}
                 strokeWidth="1.5"
               />
               <text

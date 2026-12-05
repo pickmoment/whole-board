@@ -1,3 +1,4 @@
+import { NumberInput } from "./NumberInput";
 import { useState } from "react";
 import { Check, Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { DRAWING_PRESETS } from "../lib/drawing-presets";
@@ -93,7 +94,7 @@ export function DrawingPresets({
           </div>
           <label>
             선 두께{" "}
-            <input
+            <NumberInput
               aria-label="그리기 선 두께"
               type="number"
               min="0.5"

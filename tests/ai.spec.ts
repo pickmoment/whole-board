@@ -1,3 +1,4 @@
+import { editItemContent } from "./helpers/content-editor";
 import { reviewAndApplyAI } from "./helpers/ai";
 import { expect, test } from "@playwright/test";
 import { prepareAIProposal } from "../src/lib/ai";
@@ -21,7 +22,7 @@ test("item properties stay usable alongside the AI dock", async ({ page }) => {
   const prompt = page.getByRole("textbox", { name: "AI 요청", exact: true });
   await prompt.fill("속성을 바꾸면서 작성 중인 요청");
   await expect(page.locator(".inspector")).toBeVisible();
-  await page.locator(".inspector textarea").fill("AI 창 옆에서 수정한 내용");
+  await editItemContent(page, "AI 창 옆에서 수정한 내용");
   await expect(page.locator("#node-step1")).toContainText(
     "AI 창 옆에서 수정한 내용",
   );

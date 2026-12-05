@@ -97,14 +97,17 @@ test("mind map item supports live notes, keyboard indentation, large editing, SV
     .getByRole("button", { name: "마인드맵 추가", exact: true })
     .click();
   const node = page.locator(".canvas .node-mindmap");
-  await expect(node.locator("svg [data-mindmap-node]")).toHaveCount(10);
-  await expect(node.locator("svg [data-mindmap-edge]")).toHaveCount(9);
+  await expect(node.locator("svg [data-mindmap-node]")).toHaveCount(1);
+  await expect(node.locator("svg [data-mindmap-edge]")).toHaveCount(0);
   await page
-    .locator(".inspector")
+    .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
+    .click();
+  await page
+    .locator(".edit-code-modal")
     .getByRole("button", { name: "원문 편집", exact: true })
     .click();
   const editor = page.getByRole("textbox", {
-    name: "마인드맵 트리 메모",
+    name: "마인드맵 트리 메모 편집",
     exact: true,
   });
   await editor.fill(text);
@@ -150,6 +153,10 @@ test("mind map item supports live notes, keyboard indentation, large editing, SV
   await expect(editor).toHaveValue("메모\n    가지");
   await editor.press("Shift+Tab");
   await expect(editor).toHaveValue("메모\n  가지");
+  await page
+    .locator(".edit-code-modal")
+    .getByRole("button", { name: "완료", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
     .click();
@@ -215,9 +222,10 @@ test("existing tree notes convert without losing text or connections and support
     .getByRole("button", { name: "트리 메모로 전환", exact: true })
     .click();
   await expect(page.locator("#node-note")).toHaveClass(/node-text/);
-  await expect(page.locator(".inspector .tree-memo-content")).toContainText(
-    "요구사항",
-  );
+  await expect(
+    page.getByRole("button", { name: "트리 메모 크게 편집", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".inspector-content-summary")).toHaveCount(0);
   await page.getByTitle("실행 취소 (⌘Z)", { exact: true }).click();
   await expect(page.locator("#node-note")).toHaveClass(/node-mindmap/);
   await page.getByTitle("실행 취소 (⌘Z)", { exact: true }).click();
@@ -234,6 +242,12 @@ test("mobile toolbar can add a fitted mind map and large editor remains usable",
     .getByRole("button", { name: "마인드맵 추가", exact: true })
     .click();
   await expect(page.locator(".node-mindmap svg")).toBeInViewport();
+  await expect(page.locator(".node-mindmap [data-mindmap-node]")).toHaveCount(
+    1,
+  );
+  await expect(
+    page.locator(".node-mindmap [data-mindmap-node] text"),
+  ).toHaveText("새로운 아이디어");
   await page
     .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
     .click();

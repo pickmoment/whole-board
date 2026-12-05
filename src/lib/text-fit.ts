@@ -7,11 +7,11 @@ type TextItem = {
   variant?: string;
 };
 export const supportsTextFit = (node: TextItem) =>
-  ["text", "sticky", "rect", "ellipse", "diamond", "frame"].includes(
+  ["text", "sticky", "rect", "ellipse", "diamond", "frame", "mindmap"].includes(
     node.type,
   ) && node.variant !== "column";
 
-/** Measure the rendered Markdown at its intrinsic size or the fixed node width. */
+/** Measure rendered content at its intrinsic size or along a fixed axis. */
 export function measureTextFit(
   node: TextItem,
   mode: "both" | "height" | "width" = "both",
@@ -19,6 +19,51 @@ export function measureTextFit(
   if (!supportsTextFit(node)) return null;
   const original = document.getElementById("node-" + node.id);
   if (!original) return null;
+  if (node.type === "mindmap") {
+    const svg = original.querySelector<SVGSVGElement>("svg.mindmap-content");
+    const bounds = svg?.viewBox.baseVal;
+    if (!bounds?.width || !bounds.height) return null;
+    const style = getComputedStyle(original);
+    const horizontal =
+      parseFloat(style.paddingLeft) +
+      parseFloat(style.paddingRight) +
+      parseFloat(style.borderLeftWidth) +
+      parseFloat(style.borderRightWidth);
+    const vertical =
+      parseFloat(style.paddingTop) +
+      parseFloat(style.paddingBottom) +
+      parseFloat(style.borderTopWidth) +
+      parseFloat(style.borderBottomWidth);
+    const scale = node.scale ?? 1;
+    // SVG scales uniformly inside its viewport. Fit one axis to the other,
+    // or restore the layout's natural size so adding branches stays readable.
+    return {
+      w:
+        mode === "height"
+          ? node.w
+          : Math.max(
+              32,
+              Math.ceil(
+                (mode === "width"
+                  ? (Math.max(0, node.h / scale - vertical) * bounds.width) /
+                    bounds.height
+                  : bounds.width) + horizontal,
+              ),
+            ) * scale,
+      h:
+        mode === "width"
+          ? node.h
+          : Math.max(
+              24,
+              Math.ceil(
+                (mode === "height"
+                  ? (Math.max(0, node.w / scale - horizontal) * bounds.height) /
+                    bounds.width
+                  : bounds.height) + vertical,
+              ),
+            ) * scale,
+    };
+  }
   const clone = original.cloneNode(true) as HTMLElement;
   clone.removeAttribute("id");
   clone.dataset.autoFit = mode;
@@ -54,6 +99,28 @@ export function measureTextFit(
         overflow: "visible",
       }),
     );
+  if (node.variant === "tree") {
+    // A textarea's fixed box is not its draft's intrinsic size. Measure the
+    // same text as a label so fitting also follows the row being edited.
+    clone
+      .querySelectorAll<HTMLTextAreaElement>(".tree-memo-inline-editor")
+      .forEach((editor) => {
+        const label = document.createElement("span");
+        label.className = "tree-memo-label";
+        label.textContent = editor.value || "\u200b";
+        label.style.whiteSpace = "pre-wrap";
+        label.style.overflowWrap = "anywhere";
+        editor.replaceWith(label);
+      });
+    const outline = clone.querySelector<HTMLElement>(".tree-memo-outliner");
+    if (outline)
+      Object.assign(outline.style, {
+        width: mode === "height" ? "100%" : "max-content",
+        height: "auto",
+        maxHeight: "none",
+        overflow: "visible",
+      });
+  }
   document.body.appendChild(clone);
   try {
     const minimum = node.type === "frame" ? 220 : 32;

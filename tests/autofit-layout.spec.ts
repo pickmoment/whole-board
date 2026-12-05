@@ -1,3 +1,4 @@
+import { editItemContent } from "./helpers/content-editor";
 import { expect, test } from "@playwright/test";
 async function saved(page: any) {
   return page.evaluate(() =>
@@ -31,6 +32,7 @@ test.beforeEach(async ({ page }) => {
     );
   });
   await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
   await page.locator("#node-note").click();
 });
 test("continuous content fitting follows text changes and manual size changes disable it", async ({
@@ -43,11 +45,10 @@ test("continuous content fitting follows text changes and manual size changes di
     page.getByRole("button", { name: "가로·높이 맞춤", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   const before = await page.locator("#node-note").boundingBox();
-  await page
-    .locator(".inspector textarea")
-    .fill(
-      "내용이 길어지면 자동으로 넓어지는 메모입니다\n두 번째 줄입니다\n세 번째 줄입니다",
-    );
+  await editItemContent(
+    page,
+    "내용이 길어지면 자동으로 넓어지는 메모입니다\n두 번째 줄입니다\n세 번째 줄입니다",
+  );
   await expect
     .poll(async () => (await page.locator("#node-note").boundingBox())!.height)
     .toBeGreaterThan(before!.height + 15);
@@ -58,7 +59,7 @@ test("continuous content fitting follows text changes and manual size changes di
       .locator('[aria-pressed="true"]'),
   ).toHaveCount(0);
   const manual = await page.locator("#node-note").boundingBox();
-  await page.locator(".inspector textarea").fill("짧게");
+  await editItemContent(page, "짧게");
   await expect
     .poll(async () => (await page.locator("#node-note").boundingBox())!.width)
     .toBeCloseTo(manual!.width, 0);
@@ -68,14 +69,13 @@ test("fixed-width content fit grows downwards and persists its mode", async ({
 }) => {
   await page.getByRole("button", { name: "높이 맞춤", exact: true }).click();
   const before = (await page.locator("#node-note").boundingBox())!;
-  await page
-    .locator(".inspector textarea")
-    .fill(
-      Array.from(
-        { length: 8 },
-        (_, i) => `${i + 1}. 고정된 폭에서 아래쪽으로 확장할 내용`,
-      ).join("\n"),
-    );
+  await editItemContent(
+    page,
+    Array.from(
+      { length: 8 },
+      (_, i) => `${i + 1}. 고정된 폭에서 아래쪽으로 확장할 내용`,
+    ).join("\n"),
+  );
   await expect
     .poll(async () => (await page.locator("#node-note").boundingBox())!.height)
     .toBeGreaterThan(before.height + 80);
@@ -102,15 +102,17 @@ test("vertical alignment controls position text and the compact inspector uses b
   expect(bottom - top).toBeGreaterThan(100);
   const inspector = (await page.locator(".inspector").boundingBox())!;
   expect(inspector.width).toBeGreaterThan(260);
+  await page.screenshot({ path: "/tmp/whole-board-compact-inspector.png" });
   expect(inspector.height).toBeLessThan(520);
-  const type = (await page
-      .getByRole("combobox", { name: "요소 종류" })
-      .boundingBox())!,
-    font = (await page
-      .getByRole("combobox", { name: "항목 글꼴" })
-      .boundingBox())!;
-  expect(type.y).toBeCloseTo(font.y, 0);
-  expect(font.x).toBeGreaterThan(type.x);
+  const size = (await page
+    .getByRole("spinbutton", { name: "글자", exact: true })
+    .boundingBox())!;
+  const line = (await page
+    .getByRole("spinbutton", { name: "항목 줄 간격", exact: true })
+    .boundingBox())!;
+  expect(size.y).toBeCloseTo(line.y, 0);
+  expect(line.x).toBeGreaterThan(size.x);
+  await page.screenshot({ path: "/tmp/whole-board-compact-inspector.png" });
   await expect
     .poll(async () => (await saved(page))?.verticalAlign)
     .toBe("bottom");
@@ -119,6 +121,13 @@ test("vertical alignment controls position text and the compact inspector uses b
   await expect(
     page.getByRole("button", { name: "아래쪽 정렬", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobile = (await page.locator(".inspector").boundingBox())!;
+  expect(mobile.x).toBeGreaterThanOrEqual(0);
+  expect(mobile.x + mobile.width).toBeLessThanOrEqual(390);
+  await page.screenshot({
+    path: "/tmp/whole-board-compact-inspector-mobile.png",
+  });
 });
 
 test("width fit keeps height and position, persists and toggles off without resizing", async ({
@@ -128,11 +137,10 @@ test("width fit keeps height and position, persists and toggles off without resi
   await expect(group.locator('[aria-pressed="true"]')).toHaveCount(0);
   const before = (await page.locator("#node-note").boundingBox())!;
   await page.getByRole("button", { name: "가로 맞춤", exact: true }).click();
-  await page
-    .locator(".inspector textarea")
-    .fill(
-      "가로로 길어지는 메모입니다. 높이는 유지하면서 내용을 한 줄에 표시합니다.",
-    );
+  await editItemContent(
+    page,
+    "가로로 길어지는 메모입니다. 높이는 유지하면서 내용을 한 줄에 표시합니다.",
+  );
   await expect
     .poll(async () => (await page.locator("#node-note").boundingBox())!.width)
     .toBeGreaterThan(before.width + 30);
@@ -149,7 +157,7 @@ test("width fit keeps height and position, persists and toggles off without resi
   await expect(group.locator('[aria-pressed="true"]')).toHaveCount(1);
   await page.getByRole("button", { name: "가로 맞춤", exact: true }).click();
   await expect(group.locator('[aria-pressed="true"]')).toHaveCount(0);
-  await page.locator(".inspector textarea").fill("짧게");
+  await editItemContent(page, "짧게");
   await expect.poll(async () => (await saved(page))?.text).toBe("짧게");
   expect((await saved(page)).w).toBeCloseTo(after.width);
   expect((await saved(page)).autoFit).toBeUndefined();

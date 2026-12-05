@@ -27,6 +27,29 @@ export type AIProposal = {
   modified: number;
   removed: number;
 };
+/** Position an add-mode proposal without changing its IDs or relative layout. */
+export function placeAIAddition(
+  proposal: AIProposal,
+  point: { x: number; y: number },
+): AIProposal {
+  const ids = new Set(proposal.ids);
+  const bounds = selectionBounds(
+    proposal.doc.nodes.filter((node) => ids.has(node.id)),
+  );
+  if (!bounds) return proposal;
+  const dx = point.x - bounds.x,
+    dy = point.y - bounds.y;
+  return {
+    ...proposal,
+    doc: {
+      ...proposal.doc,
+      nodes: proposal.doc.nodes.map((node) =>
+        ids.has(node.id) ? { ...node, x: node.x + dx, y: node.y + dy } : node,
+      ),
+    },
+  };
+}
+
 export const AI_EFFORTS = [
   "default",
   "none",
@@ -278,6 +301,7 @@ export function prepareAIProposal(
   original: Doc,
   mode: AIMode,
   selected: string[],
+  insertionPoint: { x: number; y: number } = { x: 80, y: 80 },
 ): AIProposal {
   if (!raw || typeof raw !== "object")
     throw Error("AI 결과 형식을 확인할 수 없습니다.");
@@ -353,10 +377,9 @@ export function prepareAIProposal(
         .filter((n) => n.groupId)
         .map((n) => [n.groupId!, crypto.randomUUID()]),
     );
-    const bounds = selectionBounds(original.nodes),
-      fresh = selectionBounds(result.nodes)!;
-    const dx = (bounds ? bounds.x + bounds.w + 80 : 80) - fresh.x,
-      dy = (bounds?.y ?? 80) - fresh.y;
+    const fresh = selectionBounds(result.nodes)!;
+    const dx = insertionPoint.x - fresh.x,
+      dy = insertionPoint.y - fresh.y;
     const nodes = result.nodes.map((n) => ({
       ...n,
       id: nodeIds.get(n.id)!,

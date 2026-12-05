@@ -15,6 +15,7 @@ import {
   loadAIModels,
   loadAISettings,
   prepareAIProposal,
+  placeAIAddition,
   validateAISettings,
 } from "../lib/ai";
 import type { AIMode, AIProposal } from "../lib/ai";
@@ -29,6 +30,7 @@ import {
 export function AIAssistant({
   doc,
   selected,
+  getInsertionPoint,
   onPreview,
   previewing,
   onClose,
@@ -36,6 +38,7 @@ export function AIAssistant({
 }: {
   doc: Doc;
   selected: string[];
+  getInsertionPoint: () => { x: number; y: number };
   onPreview: (
     proposal: AIProposal,
     original: Doc,
@@ -639,13 +642,19 @@ export function AIAssistant({
                 className="primary-button full-width"
                 disabled={busy || !baseline}
                 onClick={() => {
-                  if (baseline)
-                    onPreview(proposal, baseline, () => {
-                      setProposal(null);
-                      setMessage(
-                        "보드에 적용했어요. 이어서 요청하거나 실행 취소로 되돌릴 수 있어요.",
-                      );
-                    });
+                  if (!baseline) return;
+                  // Capture the real board view when review opens, rather than
+                  // when generation starts. Applying uses this same proposal.
+                  const placed =
+                    mode === "add"
+                      ? placeAIAddition(proposal, getInsertionPoint())
+                      : proposal;
+                  onPreview(placed, baseline, () => {
+                    setProposal(null);
+                    setMessage(
+                      "보드에 적용했어요. 이어서 요청하거나 실행 취소로 되돌릴 수 있어요.",
+                    );
+                  });
                 }}
               >
                 보드에서 미리보기

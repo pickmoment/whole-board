@@ -28,10 +28,16 @@ export function RichTextEditor({
   html,
   onStart,
   onCommit,
+  onChange,
+  onCancel,
+  commitOnBlur = true,
 }: {
   html: string;
   onStart: () => void;
   onCommit: (html: string, text: string) => void;
+  onChange?: (html: string, text: string) => void;
+  onCancel?: () => void;
+  commitOnBlur?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null),
     done = useRef(false),
@@ -102,15 +108,22 @@ export function RichTextEditor({
         suppressContentEditableWarning
         role="textbox"
         aria-label="서식 있는 텍스트 편집"
-        onBlur={commit}
+        onBlur={commitOnBlur ? commit : undefined}
+        onInput={() => {
+          if (!onChange) return;
+          const safe = sanitizeRichHtml(ref.current?.innerHTML || "");
+          onChange?.(safe, richHtmlToMarkdown(safe));
+        }}
         onKeyDown={(e) => {
           e.stopPropagation();
+          if (e.nativeEvent.isComposing) return;
           if (
             e.key === "Escape" ||
             (e.key === "Enter" && (e.metaKey || e.ctrlKey))
           ) {
             e.preventDefault();
-            commit();
+            if (e.key === "Escape" && onCancel) onCancel();
+            else commit();
           }
         }}
         onPaste={(e) => {
