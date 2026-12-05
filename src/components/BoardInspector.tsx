@@ -3,6 +3,7 @@ import {
   AlignLeft,
   AlignRight,
   Box,
+  Bookmark,
   ChartColumn,
   Check,
   Copy,
@@ -35,6 +36,8 @@ import { NumberInput } from "./NumberInput";
 import { SheetInspector } from "./SheetInspector";
 
 type Props = {
+  bookmarked: boolean;
+  toggleBookmark: () => void;
   inspectorRef: React.RefObject<HTMLDivElement | null>;
   inspectorPosition: Bounds | { x: number; y: number; h: number } | null;
   activeNode: Item;
@@ -58,6 +61,8 @@ type Props = {
 };
 
 export function BoardInspector({
+  bookmarked,
+  toggleBookmark,
   inspectorRef,
   inspectorPosition,
   activeNode,
@@ -151,6 +156,15 @@ export function BoardInspector({
           )}
 
           <div>
+            <button
+              title={bookmarked ? "항목 북마크 해제" : "항목 북마크 추가"}
+              aria-label={bookmarked ? "항목 북마크 해제" : "항목 북마크 추가"}
+              aria-pressed={bookmarked}
+              data-bookmark-trigger
+              onClick={toggleBookmark}
+            >
+              <Bookmark size={14} fill={bookmarked ? "currentColor" : "none"} />
+            </button>
             <button
               title="선택 항목을 내 에셋에 저장"
               aria-label="선택 항목을 내 에셋에 저장"

@@ -42,6 +42,7 @@ type Props = {
   setHelp: React.Dispatch<React.SetStateAction<boolean>>;
   setLayersOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setBoardSearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setBookmarksOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setExportOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setShareOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setTypographyOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -96,6 +97,7 @@ export function useBoardKeyboard({
   setHelp,
   setLayersOpen,
   setBoardSearchOpen,
+  setBookmarksOpen,
   setExportOpen,
   setShareOpen,
   setTypographyOpen,
@@ -207,6 +209,7 @@ export function useBoardKeyboard({
       setHelp(false);
       setLayersOpen(false);
       setBoardSearchOpen(false);
+      setBookmarksOpen(false);
       setExportOpen(false);
       setShareOpen(false);
       setTypographyOpen(false);
@@ -236,6 +239,7 @@ export function useBoardKeyboard({
     if ((e.metaKey || e.ctrlKey) && pressedKey.toLowerCase() === "f") {
       e.preventDefault();
       setBoardSearchOpen(true);
+      setBookmarksOpen(false);
       setLayersOpen(false);
       requestAnimationFrame(() =>
         document

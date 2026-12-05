@@ -1,5 +1,6 @@
 import {
   BrainCircuit,
+  BookOpen,
   Grid2X2,
   LayoutGrid,
   Network,
@@ -17,7 +18,7 @@ const initialNodes: Item[] = [
     y: 120,
     w: 430,
     h: 215,
-    text: "좋은 생각은,\n연결될 때 시작돼요.",
+    text: "생각을 꺼내고,\n내 방식으로 정리해요.",
     color: "#e1ebdd",
   },
   {
@@ -25,9 +26,9 @@ const initialNodes: Item[] = [
     type: "sticky",
     x: 590,
     y: 133,
-    w: 206,
-    h: 167,
-    text: "만약 생각에\n경계가 없다면? ✨\n\n작은 질문에서 시작해 보세요.",
+    w: 220,
+    h: 210,
+    text: "오늘의 작은 연습\n\n- [ ] 메모를 더블클릭해 바꾸기\n- [ ] 두 항목을 함께 선택하기\n- [ ] 선택을 북마크로 저장하기",
     color: "#f5e7a4",
     fontSize: 18,
   },
@@ -46,21 +47,21 @@ const initialNodes: Item[] = [
     id: "caption",
     type: "text",
     x: 825,
-    y: 232,
-    w: 200,
-    h: 44,
-    text: "가능성을 발견하는 중…",
+    y: 224,
+    w: 250,
+    h: 112,
+    text: "도구 모음은 « 로 접고 » 로 펼치기\n새 보드는 ‘저장된 보드’ 옆 +\n북마크는 오른쪽 위 목록에서 다시 찾기\n다양한 예시는 템플릿 라이브러리에서",
     color: "#ffffff",
-    fontSize: 14,
+    fontSize: 12,
   },
   {
     id: "label",
     type: "text",
     x: 94,
     y: 385,
-    w: 400,
+    w: 650,
     h: 40,
-    text: "생각을 꺼내고, 연결하고, 발전시키세요",
+    text: "먼저, 이 세 가지만 해보세요",
     color: "#ffffff",
     fontSize: 17,
   },
@@ -71,9 +72,9 @@ const initialNodes: Item[] = [
     y: 458,
     w: 164,
     h: 88,
-    text: "01  발견하기\n어떤 문제가 있을까?",
+    text: "01  생각 적기\nT 텍스트 · N 노트",
     color: "#ffffff",
-    fontSize: 15,
+    fontSize: 14,
   },
   {
     id: "step2",
@@ -82,9 +83,9 @@ const initialNodes: Item[] = [
     y: 458,
     w: 164,
     h: 88,
-    text: "02  연결하기\n다른 관점으로 바라보기",
+    text: "02  연결하기\nS 도형 · C 연결선",
     color: "#e8e2f2",
-    fontSize: 15,
+    fontSize: 14,
   },
   {
     id: "step3",
@@ -93,9 +94,9 @@ const initialNodes: Item[] = [
     y: 458,
     w: 164,
     h: 88,
-    text: "03  만들어 보기\n작게, 일단 시작하기",
+    text: "03  북마크하기\n선택 → 북마크 버튼",
     color: "#f5daca",
-    fontSize: 15,
+    fontSize: 14,
   },
   {
     id: "graph",
@@ -112,15 +113,15 @@ const initialNodes: Item[] = [
     type: "text",
     x: 100,
     y: 595,
-    w: 650,
-    h: 34,
-    text: "↳  빈 곳을 더블클릭해 첫 생각을 적어 보세요.",
+    w: 1000,
+    h: 145,
+    text: "**북마크** 항목 하나 → 속성창 · 그룹 → 그룹 메뉴 · 여러 항목 → 선택 메뉴 (그룹화 없이)\n**선택** Shift + 클릭 또는 빈 곳 드래그 · **그룹화** ⌘/Ctrl + G · **그룹 해제** ⌘/Ctrl + Shift + G\n**기본 조작** 더블클릭 편집 · Space + 드래그 이동 · ⌘/Ctrl + 휠 또는 핀치로 확대·축소\n**찾기** ⌘/Ctrl + F · **전체 보기** 빈 곳을 클릭한 뒤 0 · **도움말** 왼쪽 아래 ?\n보드는 이 브라우저에 자동 저장됩니다. 오래 보관하려면 내보내기 → JSON 파일로 백업하세요.",
     color: "#ffffff",
-    fontSize: 14,
+    fontSize: 13,
   },
 ];
 export const initialDoc: Doc = {
-  title: "가능성이 자라는 곳",
+  title: "나의 첫 번째 보드",
   nodes: initialNodes,
   edges: [
     { id: "e1", from: "step1", to: "step2", color: "#88978b" },
@@ -130,6 +131,14 @@ export const initialDoc: Doc = {
 export const mermaidDefault =
   "flowchart LR\n  A[💡 아이디어] --> B{가능할까?}\n  B -->|Yes| C[🚀 실행]\n  B -->|다시 생각| A";
 export const templates = [
+  {
+    id: "welcome",
+    name: "시작 가이드",
+    desc: "기본 도구부터 항목·그룹·선택 북마크까지",
+    category: "아이디어",
+    color: "#e8efe3",
+    icon: BookOpen,
+  },
   {
     id: "brainstorm",
     name: "브레인스토밍",
@@ -184,6 +193,23 @@ export function templateDoc(
   ox: number,
   oy: number,
 ): { nodes: Item[]; edges: Edge[] } {
+  if (id === "welcome") {
+    const ids = new Map(initialNodes.map((item) => [item.id, uid()]));
+    return {
+      nodes: initialNodes.map((item) => ({
+        ...item,
+        id: ids.get(item.id)!,
+        x: item.x + ox,
+        y: item.y + oy,
+      })),
+      edges: initialDoc.edges.map((edge) => ({
+        ...edge,
+        id: uid(),
+        from: ids.get(edge.from)!,
+        to: ids.get(edge.to)!,
+      })),
+    };
+  }
   const nodes: Item[] = [],
     edges: Edge[] = [];
   const node = (

@@ -87,6 +87,7 @@ export function BoardSidebar({
     <>
       <aside
         className="sidebar"
+        aria-label="워크스페이스"
         inert={
           !!aiPreview ||
           !!contentEditorId ||
@@ -117,7 +118,7 @@ export function BoardSidebar({
           <span className="workspace-symbol">S</span>
           <div>
             <strong>나의 생각 공간</strong>
-            <span>Personal workspace</span>
+            <span>개인 워크스페이스</span>
           </div>
           <LockKeyhole size={13} />
         </div>
@@ -127,6 +128,7 @@ export function BoardSidebar({
               !panel || panel === "boards" ? "nav-button active" : "nav-button"
             }
             data-panel-trigger
+            aria-expanded={panel === "boards"}
             onClick={() => openPanel("boards")}
           >
             <LayoutGrid size={17} />
@@ -136,18 +138,19 @@ export function BoardSidebar({
           <button
             className={"nav-button " + (panel === "templates" ? "active" : "")}
             data-panel-trigger
+            aria-expanded={panel === "templates"}
             onClick={() => openPanel("templates")}
           >
             <Shapes size={17} />
             <span>템플릿 라이브러리</span>
-            <span className="new-dot" />
           </button>
         </div>
         <div className="side-section-label">
-          MY BOARDS
+          저장된 보드
           <button
             className="tiny-button"
             title="새 보드 만들기"
+            aria-label="새 보드 만들기"
             onClick={() => {
               setBoardModal(true);
               setDraftTitle("새로운 생각");
@@ -164,6 +167,7 @@ export function BoardSidebar({
                   "board-nav " + (board.id === activeBoardId ? "active" : "")
                 }
                 aria-current={board.id === activeBoardId ? "page" : undefined}
+                title={board.id === activeBoardId ? doc.title : board.doc.title}
                 onClick={() => {
                   if (board.id === activeBoardId) {
                     setPanel(null);
@@ -192,15 +196,6 @@ export function BoardSidebar({
             </div>
           ))}
         </div>
-        <button
-          className="new-board"
-          onClick={() => {
-            setBoardModal(true);
-            setDraftTitle("새로운 생각");
-          }}
-        >
-          <Plus size={15} />새 보드 만들기
-        </button>
         <section
           className={
             "sidebar-assets" + (assetDropActive ? " asset-drop-active" : "")
@@ -306,9 +301,12 @@ export function BoardSidebar({
             title="도움말"
             onClick={() => setHelp(true)}
           >
-            <span>Whole Board</span>
             <span>
-              Made for your mind <ArrowUpRight size={11} />
+              <CircleHelp size={14} />
+              도움말 · 단축키
+            </span>
+            <span>
+              <ArrowUpRight size={13} />
             </span>
           </button>
         </div>

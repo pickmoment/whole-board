@@ -1,0 +1,570 @@
+/* Shared workspace chrome. Board content keeps its own typography and colors. */
+:root {
+  --sidebar: 224px;
+  --ui-text: #304438;
+  --ui-muted: #647367;
+  --ui-border: #dfe5dc;
+  --ui-hover: #f0f4ed;
+  --ui-selected: #e7efe2;
+  --ui-accent: #355c43;
+  --ui-radius: 8px;
+  --ui-shadow: 0 4px 18px #233c2b0c, 0 1px 3px #233c2b06;
+}
+
+select {
+  font: inherit;
+}
+
+:is(button, a, input, textarea, select):focus-visible {
+  outline: 2px solid #527a57;
+  outline-offset: 3px;
+}
+
+.sidebar {
+  background: #fcfdfb;
+  color: var(--ui-text);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.sidebar > * {
+  flex-shrink: 0;
+}
+
+.sidebar > .brand {
+  min-height: 64px;
+  padding: 16px 18px 8px;
+  font-size: 19px;
+  letter-spacing: -0.8px;
+}
+
+.workspace-switch {
+  margin: 10px 16px 20px;
+  gap: 10px;
+}
+
+.workspace-switch strong {
+  font-size: 12px;
+}
+
+.workspace-switch div > span {
+  font-size: 10px;
+  color: var(--ui-muted);
+}
+
+.workspace-symbol {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--ui-radius);
+}
+
+.side-nav {
+  padding: 0 12px;
+}
+
+.nav-button {
+  height: 40px;
+  font-size: 12px;
+  color: var(--ui-muted);
+  border-radius: var(--ui-radius);
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.nav-button.active {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+
+.nav-count {
+  font-size: 10px;
+}
+
+.side-section-label {
+  margin: 24px 18px 10px;
+  font-size: 11px;
+  letter-spacing: 0;
+  color: var(--ui-muted);
+}
+
+.tiny-button {
+  width: 28px;
+  height: 28px;
+  color: var(--ui-muted);
+}
+
+.board-list .saved-board-row .board-nav {
+  min-height: 42px;
+  margin: 0 12px;
+  border-radius: var(--ui-radius);
+}
+
+.board-nav > span:nth-child(2) {
+  font-size: 12px;
+  color: var(--ui-text);
+}
+
+.board-list .delete-board-button {
+  right: 16px;
+  width: 28px;
+  height: 30px;
+}
+
+.sidebar-assets {
+  margin: 20px 16px 0;
+  padding-top: 14px;
+}
+
+.sidebar-assets-heading button,
+.sidebar-asset {
+  min-height: 32px;
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+
+.sidebar-assets p {
+  margin: 6px 4px;
+  line-height: 1.7;
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+
+.sidebar-bottom {
+  padding: 20px 16px 0;
+}
+
+.storage-info {
+  min-height: 40px;
+  font-size: 10px;
+  color: var(--ui-muted);
+}
+
+.sidebar-footer {
+  min-height: 42px;
+  color: var(--ui-muted);
+}
+
+.sidebar-footer > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+}
+
+.board-header {
+  height: 56px;
+  min-height: 56px;
+  padding: 0 20px;
+  border-color: var(--ui-border);
+}
+
+.board-title-row {
+  flex-basis: 300px;
+}
+
+.board-title-row input {
+  height: 36px;
+  padding: 6px 8px;
+  font-size: 15px;
+  letter-spacing: -0.4px;
+  color: var(--ui-text);
+}
+
+.board-title-row input:hover {
+  background: #f5f7f2;
+  border-color: var(--ui-border);
+}
+
+.collapse-button {
+  width: 32px;
+  height: 34px;
+  flex-shrink: 0;
+  color: var(--ui-muted);
+  border-radius: var(--ui-radius);
+}
+
+.board-actions {
+  gap: 8px;
+}
+
+.journey-compact-icon {
+  display: none;
+}
+
+.primary-button,
+.secondary-button,
+.board-font-picker {
+  min-height: 36px;
+  border-radius: var(--ui-radius);
+  font-size: 12px;
+}
+
+.secondary-button,
+.board-font-picker {
+  color: var(--ui-muted);
+  border-color: var(--ui-border);
+}
+
+.primary-button {
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+}
+
+.floating-toolbar {
+  padding: 6px;
+  border-color: var(--ui-border);
+  border-radius: 12px;
+  box-shadow: var(--ui-shadow);
+}
+
+.toolbar-tools:not([hidden]) {
+  display: contents;
+}
+
+.toolbar-toggle {
+  flex-shrink: 0;
+  width: 32px;
+  height: 36px;
+  margin-left: 4px;
+  border-left: 1px solid var(--ui-border);
+  border-radius: 6px;
+  color: var(--ui-muted);
+}
+
+.toolbar-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--ui-accent);
+  white-space: nowrap;
+}
+
+.toolbar-collapsed .floating-toolbar {
+  width: auto;
+  max-width: calc(100% - 24px);
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.tool-button {
+  width: 36px;
+  height: 36px;
+  color: #5e705e;
+  border-radius: 7px;
+}
+
+.tool-button.selected {
+  color: #2e5236;
+  background: var(--ui-selected);
+  box-shadow: inset 0 0 0 1px #cbdcc3;
+}
+
+.tool-button:focus-visible .tooltip {
+  display: flex;
+}
+
+.tooltip {
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.canvas-top-right {
+  top: 19px;
+  gap: 6px;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+
+.canvas-top-right button {
+  min-width: 34px;
+  height: 34px;
+  color: var(--ui-muted);
+  border-color: var(--ui-border);
+  border-radius: var(--ui-radius);
+}
+
+.canvas-top-right button[aria-expanded="true"] {
+  background: var(--ui-selected);
+  border-color: #aec2a4;
+  color: var(--ui-accent);
+}
+
+.history-controls,
+.zoom-controls,
+.workspace-help {
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  box-shadow: var(--ui-shadow);
+  background: #fff;
+}
+
+.history-controls button,
+.zoom-controls button {
+  width: 32px;
+  height: 32px;
+  color: var(--ui-muted);
+  border-radius: 6px;
+}
+
+.zoom-controls .zoom-value {
+  width: 48px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-value > span {
+  font-size: 10px;
+}
+
+.workspace-help {
+  width: 40px;
+  height: 42px;
+  color: var(--ui-muted);
+}
+
+.canvas-tip {
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+
+:is(
+  .library-panel,
+  .inspector,
+  .layers-panel,
+  .board-search,
+  .dropdown,
+  .background-menu,
+  .typography-menu
+) {
+  border-color: var(--ui-border);
+  border-radius: 12px;
+  box-shadow: var(--ui-shadow);
+}
+
+.library-panel .panel-description,
+.dropdown-label,
+.dropdown button div span {
+  color: var(--ui-muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.search-box {
+  min-height: 40px;
+  border-radius: var(--ui-radius);
+  color: var(--ui-muted);
+}
+
+.search-box:focus-within {
+  border-color: #829b77;
+  box-shadow: 0 0 0 3px #6c8f5915;
+}
+
+.search-box input,
+.dropdown button div {
+  font-size: 12px;
+}
+
+.dropdown button {
+  min-height: 44px;
+  border-radius: var(--ui-radius);
+}
+
+.inspector .inspector-header > strong,
+.inspector .inspector-header .element-type-select select {
+  font-size: 13px;
+}
+
+.inspector-section-heading,
+.inspector .field-label,
+.inspector .inspector-typography-grid > label {
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+
+.inspector .inspector-text {
+  font-size: 12px;
+}
+
+/* Leave a separate row for canvas utilities when the toolbar needs the width. */
+@media (min-width: 681px) and (max-width: 1480px) {
+  .canvas-top-right {
+    top: 72px;
+  }
+  .layers-panel,
+  .board-search,
+  .bookmarks-panel {
+    top: 114px;
+    max-height: calc(100% - 172px);
+  }
+  .canvas-tip {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .board-header {
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .board-title-row {
+    flex-basis: auto;
+  }
+  .board-title-row input {
+    padding: 6px 4px;
+    font-size: 14px;
+  }
+  .board-actions {
+    gap: 4px;
+  }
+  .journey-compact-icon {
+    display: block;
+  }
+  .journey-chevron {
+    display: none;
+  }
+  .board-actions
+    :is(
+      .background-trigger,
+      .board-font-picker,
+      .journey-trigger,
+      .ai-launcher
+    ),
+  .board-actions .export-wrap > .primary-button {
+    width: 34px;
+    min-width: 34px;
+  }
+  .mobile-boards-button {
+    width: 40px;
+    height: 42px;
+    border: 1px solid var(--ui-border);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--ui-muted);
+    box-shadow: var(--ui-shadow);
+  }
+  .bottom-left,
+  .bottom-right {
+    bottom: max(12px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+}
+
+/* Keep every tool reachable on phones, without horizontal scrolling. */
+@media (max-width: 680px) {
+  .floating-toolbar {
+    top: 12px;
+    width: calc(100% - 24px);
+    max-width: 370px;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 2px;
+  }
+  .floating-toolbar .tool-button {
+    flex: 1 0 30px;
+    max-width: 40px;
+    height: 40px;
+  }
+  .floating-toolbar .toolbar-toggle {
+    height: 40px;
+  }
+  .floating-toolbar .insert-divider {
+    flex-basis: 100%;
+    height: 1px;
+    margin: 2px 4px;
+  }
+  .floating-toolbar .tool-button:nth-child(-n + 3) .tooltip {
+    left: 0;
+    transform: none;
+  }
+  .floating-toolbar .tool-button:last-child .tooltip {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+  .canvas-top-right {
+    top: 124px;
+    right: 12px;
+  }
+  .canvas-top-right button {
+    min-width: 38px;
+    height: 38px;
+  }
+  .library-panel {
+    top: 124px;
+    bottom: 68px;
+  }
+  .panel-shapes {
+    bottom: auto;
+    max-height: calc(100% - 192px);
+  }
+  .drawing-presets {
+    top: 124px;
+    z-index: 15;
+  }
+  .layers-panel,
+  .board-search,
+  .bookmarks-panel {
+    top: 170px;
+    max-height: calc(100% - 238px);
+  }
+  .history-controls button,
+  .zoom-controls button {
+    width: 30px;
+    height: 34px;
+  }
+  .zoom-controls .zoom-value {
+    width: 40px;
+  }
+  .zoom-controls > span {
+    margin: 0 2px;
+  }
+  .bottom-left {
+    left: 12px;
+  }
+  .bottom-right {
+    right: 12px;
+  }
+  .workspace-help {
+    width: 36px;
+    height: 42px;
+  }
+  .toolbar-collapsed .canvas-top-right,
+  .toolbar-collapsed .library-panel,
+  .toolbar-collapsed .drawing-presets {
+    top: 72px;
+  }
+  .toolbar-collapsed .layers-panel,
+  .toolbar-collapsed .board-search,
+  .toolbar-collapsed .bookmarks-panel {
+    top: 118px;
+    max-height: calc(100% - 186px);
+  }
+  .toolbar-collapsed .panel-shapes {
+    max-height: calc(100% - 140px);
+  }
+}
+
+@media (max-width: 360px) {
+  .history-controls button,
+  .zoom-controls button {
+    width: 28px;
+  }
+  .zoom-controls .zoom-value {
+    width: 34px;
+  }
+}
+
+@media (hover: none) {
+  .tool-button:hover .tooltip {
+    display: none;
+  }
+  .board-list .delete-board-button {
+    opacity: 1;
+  }
+}

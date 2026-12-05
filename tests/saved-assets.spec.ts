@@ -65,7 +65,9 @@ test("saved selections work across boards with new IDs, internal edges, typograp
   await expect(page.locator(".canvas .node-selected")).toHaveCount(2);
   await page.getByTitle("실행 취소 (⌘Z)").click();
   await expect(page.locator(".canvas .board-node")).toHaveCount(2);
-  await page.locator(".new-board").click();
+  await page
+    .getByRole("button", { name: "새 보드 만들기", exact: true })
+    .click();
   await page.locator(".new-board-modal input").fill("재사용 보드");
   await page.getByRole("button", { name: "새 보드 시작", exact: true }).click();
   await expect(page.locator(".canvas .board-node")).toHaveCount(0);

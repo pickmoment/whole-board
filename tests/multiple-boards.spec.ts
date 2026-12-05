@@ -96,10 +96,10 @@ test("mobile board chooser can create and switch boards", async ({ page }) => {
   await page.getByTitle("보드 목록", { exact: true }).click();
   await page
     .locator(".saved-boards-panel .saved-board-row > button:first-child")
-    .filter({ hasText: "가능성이 자라는 곳" })
+    .filter({ hasText: "나의 첫 번째 보드" })
     .click();
   await expect(page.getByRole("textbox", { name: "보드 이름" })).toHaveValue(
-    "가능성이 자라는 곳",
+    "나의 첫 번째 보드",
   );
   expect(
     await page.evaluate(

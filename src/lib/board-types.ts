@@ -65,6 +65,14 @@ export type Edge = {
   toPort?: Port;
 };
 export type View = { x: number; y: number; zoom: number };
+export type BookmarkTarget =
+  | { type: "item" | "group"; id: string }
+  | { type: "selection"; itemIds: string[] };
+export type BoardBookmark = {
+  id: string;
+  title: string;
+  target: BookmarkTarget;
+};
 export type BoardScene = {
   id: string;
   title: string;
@@ -82,6 +90,7 @@ export type BoardLayer = {
   dimmedOpacity?: number;
 };
 export type Doc = {
+  bookmarks?: BoardBookmark[];
   layers?: BoardLayer[];
   background?: BoardBackground;
   scenes?: BoardScene[];

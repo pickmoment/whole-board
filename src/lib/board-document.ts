@@ -4,11 +4,13 @@ import { isEmbeddedImage } from "./rich-text";
 import type { Doc } from "./board-types";
 import { isFontId } from "./fonts";
 import { validAnchor } from "./vector-path";
+import { validBookmarks } from "./board-bookmarks";
 export function validDoc(d: unknown): d is Doc {
   if (!d || typeof d !== "object") return false;
   const a = d as Doc;
   return (
     typeof a.title === "string" &&
+    (a.bookmarks === undefined || validBookmarks(a.bookmarks)) &&
     (a.layers === undefined ||
       (Array.isArray(a.layers) &&
         a.layers.length > 0 &&

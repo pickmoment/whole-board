@@ -415,18 +415,6 @@ kbd {
   height: 6px;
   background: #e2deec;
 }
-.new-board {
-  font-size: 10px;
-  color: #9ca491;
-  justify-content: flex-start;
-  margin: 5px 18px;
-  padding: 5px 0;
-  gap: 7px;
-}
-.new-board:hover {
-  background: none;
-  color: #4b6545;
-}
 .tools-label {
   margin-top: 19px;
   margin-bottom: 8px;
@@ -2334,7 +2322,6 @@ kbd {
   }
   .side-section-label,
   .board-nav,
-  .new-board,
   .tools-label,
   .sidebar-footer,
   .storage-info {

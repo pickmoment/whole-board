@@ -31,6 +31,12 @@ for (const id of ["step1", "note", "label", "intro"]) {
 test("double-click on empty canvas creates exactly one editable text node", async ({
   page,
 }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "thoughtspace-board",
+      JSON.stringify({ title: "빈 보드", nodes: [], edges: [] }),
+    ),
+  );
   await page.goto("/");
   const before = await page.locator(".board-node").count();
   await page.locator(".canvas").dblclick({ position: { x: 500, y: 700 } });
@@ -70,7 +76,9 @@ test("hand tool double-click does not add or edit text", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "이동", exact: true }).click();
   await page.locator("#node-step1").dblclick();
-  await page.locator(".canvas").dblclick({ position: { x: 500, y: 700 } });
+  const canvas = page.locator(".canvas");
+  const bounds = (await canvas.boundingBox())!;
+  await canvas.dblclick({ position: { x: 500, y: bounds.height - 100 } });
   await expect(page.locator(".board-node")).toHaveCount(10);
   await expect(page.locator("textarea.inline-editor")).toHaveCount(0);
 });

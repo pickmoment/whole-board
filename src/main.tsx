@@ -1,10 +1,14 @@
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowDownToLine,
+  Bookmark,
   Box,
   Check,
   ChevronDown,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  CircleHelp,
   Code2,
   Copy,
   Download,
@@ -62,6 +66,7 @@ import { BoardInspector } from "./components/BoardInspector";
 import { BoardLibraryPanel } from "./components/BoardLibraryPanel";
 import { NodeContent } from "./components/BoardNodeContent";
 import { BoardSearch } from "./components/BoardSearch";
+import { BookmarksPanel } from "./components/BookmarksPanel";
 import { BoardSidebar } from "./components/BoardSidebar";
 import { BoardSurface } from "./components/BoardSurface";
 import { AIAssistant } from "./components/DeferredContent";
@@ -85,6 +90,12 @@ import { arrowHeads, type ArrowHead } from "./lib/arrowheads";
 import { backgroundStyle } from "./lib/board-background";
 import { createBoardCommands } from "./lib/board-commands";
 import { validDoc } from "./lib/board-document";
+import {
+  bookmarkItems,
+  bookmarkTitle,
+  sameBookmarkTarget,
+  BOOKMARK_LIMIT,
+} from "./lib/board-bookmarks";
 import {
   applyLayerEdit,
   boardLayers,
@@ -148,6 +159,8 @@ import type {
   Item,
   Kind,
   StoredBoard,
+  BoardBookmark,
+  BookmarkTarget,
   View,
 } from "./lib/board-types";
 function App() {
@@ -205,6 +218,13 @@ function App() {
   );
   const [layersOpen, setLayersOpen] = useState(false);
   const [boardSearchOpen, setBoardSearchOpen] = useState(false);
+  const [bookmarksOpen, setBookmarksOpen] = useState(false);
+  const closeBookmarks = () => {
+    setBookmarksOpen(false);
+    canvasRef.current
+      ?.querySelector<HTMLButtonElement>(".bookmarks-trigger")
+      ?.focus({ preventScroll: true });
+  };
   const [boardQuery, setBoardQuery] = useState("");
   const [boardSearchTypes, setBoardSearchTypes] = useState<SearchType[]>([]);
   const closeBoardSearch = () => {
@@ -284,6 +304,21 @@ function App() {
   const shareInputRef = useRef<HTMLTextAreaElement>(null);
   const shareImportStarted = useRef(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [toolbarCollapsed, setToolbarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("whole-board-toolbar-collapsed") === "true";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "whole-board-toolbar-collapsed",
+        String(toolbarCollapsed),
+      );
+    } catch {}
+  }, [toolbarCollapsed]);
   useEffect(() => {
     try {
       localStorage.setItem(DRAWING_KEY, JSON.stringify(drawingSettings));
@@ -356,6 +391,11 @@ function App() {
     () => setPanel(null),
   );
   useOutsideDismiss(exportOpen, ".export-wrap", () => setExportOpen(false));
+  useOutsideDismiss(
+    bookmarksOpen,
+    ".bookmarks-panel,.bookmarks-trigger,[data-bookmark-trigger]",
+    () => setBookmarksOpen(false),
+  );
   useOutsideDismiss(typographyOpen, ".typography-control", () =>
     setTypographyOpen(false),
   );
@@ -552,6 +592,7 @@ function App() {
   const activateBoard = (id: string, entries = boardsRef.current) => {
     if (!activateWorkspaceBoard(id, entries)) return false;
     setAiPreview(null);
+    setBookmarksOpen(false);
     setEdgeSelection(null);
     setChosenLayerId("default");
     setBoardQuery("");
@@ -1131,6 +1172,7 @@ function App() {
     setHelp,
     setLayersOpen,
     setBoardSearchOpen,
+    setBookmarksOpen,
     setExportOpen,
     setShareOpen,
     setTypographyOpen,
@@ -1465,6 +1507,75 @@ function App() {
     selectedItems.length > 1 ? selectionBounds(selectedItems) : null;
   const activeNode =
     selected.length === 1 ? docIndex.nodesById.get(selected[0]) : null;
+  const bookmarkTarget: BookmarkTarget | null =
+    isSingleGroup && onlyGroupId
+      ? { type: "group", id: onlyGroupId }
+      : activeNode
+        ? { type: "item", id: activeNode.id }
+        : selectedItems.length > 1
+          ? { type: "selection", itemIds: selectedItems.map((item) => item.id) }
+          : null;
+  const selectedBookmark = bookmarkTarget
+    ? doc.bookmarks?.find((bookmark) =>
+        sameBookmarkTarget(bookmark.target, bookmarkTarget),
+      )
+    : undefined;
+  const toggleBookmark = () => {
+    if (!bookmarkTarget) return;
+    if (selectedBookmark) {
+      commit((d) => ({
+        ...d,
+        bookmarks: (d.bookmarks ?? []).filter(
+          (bookmark) => bookmark.id !== selectedBookmark.id,
+        ),
+      }));
+      notify("북마크를 해제했어요.");
+    } else {
+      if ((docRef.current.bookmarks?.length ?? 0) >= BOOKMARK_LIMIT) {
+        notify(`북마크는 최대 ${BOOKMARK_LIMIT}개까지 저장할 수 있어요.`);
+        return;
+      }
+      const bookmark: BoardBookmark = {
+        id: uid(),
+        title: bookmarkTitle(
+          bookmarkItems(docRef.current, bookmarkTarget),
+          bookmarkTarget,
+        ),
+        target: bookmarkTarget,
+      };
+      commit((d) => ({ ...d, bookmarks: [...(d.bookmarks ?? []), bookmark] }));
+      notify(
+        bookmarkTarget.type === "group"
+          ? "그룹을 북마크에 추가했어요."
+          : bookmarkTarget.type === "selection"
+            ? `${selectedItems.length}개 선택 항목을 북마크에 추가했어요.`
+            : "항목을 북마크에 추가했어요.",
+      );
+    }
+  };
+  const jumpToBookmark = (bookmark: BoardBookmark) => {
+    const items = bookmarkItems(docRef.current, bookmark.target).filter(
+      (item) => isItemVisible(docRef.current, item),
+    );
+    if (!items.length) {
+      notify("북마크 대상을 찾을 수 없거나 레이어가 숨겨져 있어요.");
+      return;
+    }
+    setTool("select");
+    setEditing(null);
+    setPathDraft([]);
+    setEdgeSelection(null);
+    setConnectFrom(null);
+    setSelected(
+      items
+        .filter((item) => isItemEditable(docRef.current, item))
+        .map((item) => item.id),
+    );
+    setSceneTransition(false);
+    fit(items);
+    setBookmarksOpen(false);
+    canvasRef.current?.focus({ preventScroll: true });
+  };
   const activeSheet = useMemo(() => {
     try {
       return activeNode?.type === "chart" ? readChart(activeNode.text) : null;
@@ -1583,17 +1694,18 @@ function App() {
       )
     : null;
   const inspectorAnchor = activeNode ? itemBounds(activeNode) : null;
+  // Keep the phone's two tool rows and canvas utilities above the properties.
+  // On short viewports, preserve enough room to scroll the properties instead.
+  const compactInspectorTop = Math.min(
+    toolbarCollapsed ? 118 : 170,
+    Math.max(12, inspectorMetrics.canvasH - 132),
+  );
   const inspectorPosition = inspectorAnchor
-    ? inspectorMetrics.canvasW <= 600
+    ? inspectorMetrics.canvasW <= 680
       ? {
           x: Math.max(12, inspectorMetrics.canvasW - inspectorMetrics.w - 12),
-          y: Math.min(104, Math.max(12, inspectorMetrics.canvasH - 132)),
-          h: Math.max(
-            1,
-            inspectorMetrics.canvasH -
-              Math.min(104, Math.max(12, inspectorMetrics.canvasH - 132)) -
-              12,
-          ),
+          y: compactInspectorTop,
+          h: Math.max(1, inspectorMetrics.canvasH - compactInspectorTop - 12),
         }
       : inspectorPlacement(
           {
@@ -1633,10 +1745,21 @@ function App() {
     { id: "pen", icon: Pencil, label: "펜", key: "P" },
     { id: "path", icon: PenTool, label: "패스", key: "B" },
   ];
+  const activeToolbarTool =
+    [
+      { id: "shapes", icon: Shapes, label: "도형" },
+      { id: "icons", icon: Sticker, label: "벡터 에셋" },
+      { id: "math", icon: Sigma, label: "수식과 그래프" },
+      { id: "mermaid", icon: GitBranch, label: "Mermaid 다이어그램" },
+    ].find((item) => item.id === panel) ??
+    toolItems.find((item) => item.id === tool) ??
+    toolItems[0];
+  const ActiveToolbarIcon = activeToolbarTool.icon;
   return (
     <div
       className={
         "app " +
+        (toolbarCollapsed ? "toolbar-collapsed " : "") +
         (!sidebar ? "sidebar-hidden " : "") +
         (presentation ? "presentation" : "")
       }
@@ -1694,6 +1817,7 @@ function App() {
                 <button
                   className="collapse-button"
                   title={sidebar ? "사이드바 접기" : "사이드바 펼치기"}
+                  aria-expanded={sidebar}
                   onClick={() => setSidebar(!sidebar)}
                 >
                   {sidebar ? <PanelLeftClose size={18} /> : <Menu size={18} />}
@@ -1815,12 +1939,15 @@ function App() {
                     data-panel-trigger
                     onClick={() => openPanel("journey")}
                   >
-                    <ChevronDown size={13} />
+                    <Presentation className="journey-compact-icon" size={16} />
+                    <ChevronDown className="journey-chevron" size={13} />
                   </button>
                 </div>
                 <div className="export-wrap">
                   <button
                     className="primary-button"
+                    aria-label="내보내기"
+                    aria-expanded={exportOpen}
                     onClick={() => setExportOpen(!exportOpen)}
                   >
                     <ArrowDownToLine size={15} />
@@ -1971,6 +2098,33 @@ function App() {
                 onClose={() => setLayersOpen(false)}
               />
             )}
+            {!presentation && bookmarksOpen && (
+              <BookmarksPanel
+                key={activeBoardId}
+                doc={doc}
+                target={bookmarkTarget}
+                selectedBookmarked={!!selectedBookmark}
+                onToggle={toggleBookmark}
+                onJump={jumpToBookmark}
+                onRename={(id, title) =>
+                  commit((d) => ({
+                    ...d,
+                    bookmarks: (d.bookmarks ?? []).map((bookmark) =>
+                      bookmark.id === id ? { ...bookmark, title } : bookmark,
+                    ),
+                  }))
+                }
+                onDelete={(id) =>
+                  commit((d) => ({
+                    ...d,
+                    bookmarks: (d.bookmarks ?? []).filter(
+                      (bookmark) => bookmark.id !== id,
+                    ),
+                  }))
+                }
+                onClose={closeBookmarks}
+              />
+            )}
             {!presentation && (
               <>
                 <div
@@ -1994,9 +2148,27 @@ function App() {
                     onClick={() => {
                       setBoardSearchOpen(!boardSearchOpen);
                       setLayersOpen(false);
+                      setBookmarksOpen(false);
                     }}
                   >
                     <Search size={15} />
+                  </button>
+                  <button
+                    className="bookmarks-trigger"
+                    title="북마크"
+                    aria-label="북마크"
+                    aria-expanded={bookmarksOpen}
+                    aria-controls="board-bookmarks-panel"
+                    onClick={() => {
+                      setBookmarksOpen(!bookmarksOpen);
+                      setBoardSearchOpen(false);
+                      setLayersOpen(false);
+                    }}
+                  >
+                    <Bookmark
+                      size={15}
+                      fill={bookmarksOpen ? "currentColor" : "none"}
+                    />
                   </button>
                   <button
                     className="layer-panel-trigger"
@@ -2007,6 +2179,7 @@ function App() {
                     onClick={() => {
                       setLayersOpen(!layersOpen);
                       setBoardSearchOpen(false);
+                      setBookmarksOpen(false);
                     }}
                   >
                     <Layers size={15} />
@@ -2031,136 +2204,216 @@ function App() {
                 </div>
                 <div
                   className="floating-toolbar canvas-overlay"
+                  role="toolbar"
+                  aria-label="보드 편집 도구"
                   onPointerDown={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+                      return;
+                    if (
+                      !["ArrowLeft", "ArrowRight", "Home", "End"].includes(
+                        e.key,
+                      )
+                    )
+                      return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const buttons = Array.from(
+                      e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                        "button:not(:disabled)",
+                      ),
+                    ).filter((button) => button.getClientRects().length > 0);
+                    const index = buttons.indexOf(
+                      document.activeElement as HTMLButtonElement,
+                    );
+                    const next =
+                      e.key === "Home"
+                        ? 0
+                        : e.key === "End"
+                          ? buttons.length - 1
+                          : (index +
+                              (e.key === "ArrowRight" ? 1 : -1) +
+                              buttons.length) %
+                            buttons.length;
+                    buttons[next]?.focus();
+                  }}
                 >
-                  {toolItems.map((t, i) => (
-                    <React.Fragment key={t.id}>
-                      {i === 2 && <span className="toolbar-divider" />}
-                      <button
-                        className={
-                          "tool-button " +
-                          ((
+                  {toolbarCollapsed && (
+                    <span
+                      className="toolbar-current"
+                      aria-label={`현재 도구: ${activeToolbarTool.label}`}
+                    >
+                      <ActiveToolbarIcon size={18} strokeWidth={1.7} />
+                      {activeToolbarTool.label}
+                    </span>
+                  )}
+                  <div
+                    id="board-toolbar-tools"
+                    className="toolbar-tools"
+                    hidden={toolbarCollapsed}
+                  >
+                    {toolItems.map((t, i) => (
+                      <React.Fragment key={t.id}>
+                        {i === 2 && <span className="toolbar-divider" />}
+                        <button
+                          className={
+                            "tool-button " +
+                            ((
+                              t.id === "shape"
+                                ? panel === "shapes"
+                                : tool === t.id && panel !== "shapes"
+                            )
+                              ? "selected"
+                              : "")
+                          }
+                          title={`${t.label} (${t.key})`}
+                          aria-label={t.label}
+                          aria-pressed={
                             t.id === "shape"
                               ? panel === "shapes"
                               : tool === t.id && panel !== "shapes"
-                          )
-                            ? "selected"
-                            : "")
-                        }
-                        title={`${t.label} (${t.key})`}
-                        aria-label={t.label}
-                        data-panel-trigger={t.id === "shape" ? true : undefined}
-                        onClick={() => {
-                          setConnectFrom(null);
-                          if (t.id === "shape") {
-                            setTool("select");
-                            setPanel(panel === "shapes" ? null : "shapes");
-                          } else {
-                            setTool(t.id);
-                            setPanel(null);
                           }
-                        }}
-                      >
-                        <t.icon size={20} strokeWidth={1.7} />
-                        <span className="tooltip">
-                          {t.label}
-                          <kbd>{t.key}</kbd>
-                        </span>
-                        {(t.id === "shape"
-                          ? panel === "shapes"
-                          : tool === t.id && panel !== "shapes") && (
-                          <span className="tool-active-dot" />
-                        )}
-                      </button>
-                    </React.Fragment>
-                  ))}
-                  <span className="toolbar-divider" />
+                          data-panel-trigger={
+                            t.id === "shape" ? true : undefined
+                          }
+                          onClick={() => {
+                            setConnectFrom(null);
+                            if (t.id === "shape") {
+                              setTool("select");
+                              setPanel(panel === "shapes" ? null : "shapes");
+                            } else {
+                              setTool(t.id);
+                              setPanel(null);
+                            }
+                          }}
+                        >
+                          <t.icon size={20} strokeWidth={1.7} />
+                          <span className="tooltip">
+                            {t.label}
+                            <kbd>{t.key}</kbd>
+                          </span>
+                          {(t.id === "shape"
+                            ? panel === "shapes"
+                            : tool === t.id && panel !== "shapes") && (
+                            <span className="tool-active-dot" />
+                          )}
+                        </button>
+                      </React.Fragment>
+                    ))}
+                    <span className="toolbar-divider insert-divider" />
+                    <button
+                      className={
+                        "tool-button " + (panel === "icons" ? "selected" : "")
+                      }
+                      title="벡터 에셋"
+                      aria-label="벡터 에셋"
+                      aria-pressed={panel === "icons"}
+                      data-panel-trigger
+                      onClick={() => openPanel("icons")}
+                    >
+                      <Sticker size={19} strokeWidth={1.7} />
+                      <span className="tooltip">벡터·이모지 에셋</span>
+                    </button>
+                    <button
+                      className="tool-button"
+                      title="데이터 시트 추가"
+                      aria-label="데이터 시트 추가"
+                      onClick={() => {
+                        setPanel(null);
+                        setEditing(null);
+                        setNewChart(true);
+                      }}
+                    >
+                      <Table2 size={20} strokeWidth={1.7} />
+                      <span className="tooltip">데이터 시트</span>
+                    </button>
+                    <button
+                      className={
+                        "tool-button " + (panel === "math" ? "selected" : "")
+                      }
+                      title="수식과 그래프"
+                      aria-label="수식과 그래프"
+                      aria-pressed={panel === "math"}
+                      data-panel-trigger
+                      onClick={() => openPanel("math")}
+                    >
+                      <Sigma size={21} strokeWidth={1.7} />
+                      <span className="tooltip">수식 & 그래프</span>
+                    </button>
+                    <button
+                      className={
+                        "tool-button " + (panel === "mermaid" ? "selected" : "")
+                      }
+                      title="Mermaid 다이어그램"
+                      aria-label="Mermaid 다이어그램"
+                      aria-pressed={panel === "mermaid"}
+                      data-panel-trigger
+                      onClick={() => openPanel("mermaid")}
+                    >
+                      <GitBranch size={20} strokeWidth={1.7} />
+                      <span className="tooltip">Mermaid</span>
+                    </button>
+                    <button
+                      className="tool-button"
+                      title="JavaScript Canvas 추가"
+                      aria-label="JavaScript Canvas 추가"
+                      onClick={() =>
+                        addNode("canvas", {
+                          w: 440,
+                          h: 300,
+                          text: CANVAS_EXAMPLE,
+                          color: "#ffffff",
+                        })
+                      }
+                    >
+                      <Code2 size={18} />
+                      <span className="tooltip">JS Canvas</span>
+                    </button>
+                    <button
+                      className="tool-button"
+                      title="외부 콘텐츠 추가"
+                      aria-label="외부 콘텐츠 추가"
+                      onClick={() =>
+                        addNode("embed", { text: "", color: "#ffffff" })
+                      }
+                    >
+                      <PanelsTopLeft size={18} />
+                      <span className="tooltip">유튜브·웹페이지</span>
+                    </button>
+                    <button
+                      className="tool-button"
+                      title="마인드맵 추가"
+                      aria-label="마인드맵 추가"
+                      onClick={() => {
+                        const node = addNode("mindmap", {
+                          color: "#e1ebdd",
+                        });
+                        requestAnimationFrame(() => fit([node]));
+                      }}
+                    >
+                      <Network size={19} />
+                      <span className="tooltip">트리 메모 → 마인드맵</span>
+                    </button>
+                  </div>
                   <button
-                    className={
-                      "tool-button " + (panel === "icons" ? "selected" : "")
+                    className="toolbar-toggle"
+                    title={
+                      toolbarCollapsed ? "도구 모음 펼치기" : "도구 모음 접기"
                     }
-                    title="벡터 에셋"
-                    data-panel-trigger
-                    onClick={() => openPanel("icons")}
-                  >
-                    <Sticker size={19} strokeWidth={1.7} />
-                    <span className="tooltip">벡터·이모지 에셋</span>
-                  </button>
-                  <button
-                    className="tool-button"
-                    title="데이터 시트 추가"
-                    aria-label="데이터 시트 추가"
-                    onClick={() => {
-                      setPanel(null);
-                      setEditing(null);
-                      setNewChart(true);
-                    }}
-                  >
-                    <Table2 size={20} strokeWidth={1.7} />
-                    <span className="tooltip">데이터 시트</span>
-                  </button>
-                  <button
-                    className={
-                      "tool-button " + (panel === "math" ? "selected" : "")
+                    aria-label={
+                      toolbarCollapsed ? "도구 모음 펼치기" : "도구 모음 접기"
                     }
-                    title="수식과 그래프"
-                    data-panel-trigger
-                    onClick={() => openPanel("math")}
-                  >
-                    <Sigma size={21} strokeWidth={1.7} />
-                    <span className="tooltip">수식 & 그래프</span>
-                  </button>
-                  <button
-                    className={
-                      "tool-button " + (panel === "mermaid" ? "selected" : "")
-                    }
-                    title="Mermaid 다이어그램"
-                    data-panel-trigger
-                    onClick={() => openPanel("mermaid")}
-                  >
-                    <GitBranch size={20} strokeWidth={1.7} />
-                    <span className="tooltip">Mermaid</span>
-                  </button>
-                  <button
-                    className="tool-button"
-                    title="JavaScript Canvas 추가"
-                    aria-label="JavaScript Canvas 추가"
+                    aria-expanded={!toolbarCollapsed}
+                    aria-controls="board-toolbar-tools"
                     onClick={() =>
-                      addNode("canvas", {
-                        w: 440,
-                        h: 300,
-                        text: CANVAS_EXAMPLE,
-                        color: "#ffffff",
-                      })
+                      setToolbarCollapsed((collapsed) => !collapsed)
                     }
                   >
-                    <Code2 size={18} />
-                    <span className="tooltip">JS Canvas</span>
-                  </button>
-                  <button
-                    className="tool-button"
-                    title="외부 콘텐츠 추가"
-                    aria-label="외부 콘텐츠 추가"
-                    onClick={() =>
-                      addNode("embed", { text: "", color: "#ffffff" })
-                    }
-                  >
-                    <PanelsTopLeft size={18} />
-                    <span className="tooltip">유튜브·웹페이지</span>
-                  </button>
-                  <button
-                    className="tool-button"
-                    title="마인드맵 추가"
-                    aria-label="마인드맵 추가"
-                    onClick={() => {
-                      const node = addNode("mindmap", {
-                        color: "#e1ebdd",
-                      });
-                      requestAnimationFrame(() => fit([node]));
-                    }}
-                  >
-                    <Network size={19} />
-                    <span className="tooltip">트리 메모 → 마인드맵</span>
+                    {toolbarCollapsed ? (
+                      <ChevronsRight size={18} />
+                    ) : (
+                      <ChevronsLeft size={18} />
+                    )}
                   </button>
                 </div>
                 {["pen", "path"].includes(tool) && (
@@ -2403,6 +2656,8 @@ function App() {
               !contentEditorId &&
               !presentation && (
                 <BoardInspector
+                  bookmarked={!!selectedBookmark}
+                  toggleBookmark={toggleBookmark}
                   inspectorRef={inspectorRef}
                   inspectorPosition={inspectorPosition}
                   activeNode={activeNode}
@@ -2456,6 +2711,21 @@ function App() {
                   <Box size={14} />
                   보관
                 </button>
+                {bookmarkTarget && (
+                  <button
+                    title={`${isSingleGroup ? "그룹" : "선택"} 북마크 ${selectedBookmark ? "해제" : "추가"}`}
+                    aria-label={`${isSingleGroup ? "그룹" : "선택"} 북마크 ${selectedBookmark ? "해제" : "추가"}`}
+                    aria-pressed={!!selectedBookmark}
+                    data-bookmark-trigger
+                    onClick={toggleBookmark}
+                  >
+                    <Bookmark
+                      size={14}
+                      fill={selectedBookmark ? "currentColor" : "none"}
+                    />
+                    북마크
+                  </button>
+                )}
                 {!isSingleGroup && (
                   <button title="그룹화 (⌘/Ctrl+G)" onClick={groupSelected}>
                     <Group size={14} />
@@ -2521,6 +2791,14 @@ function App() {
                       <Redo2 size={17} />
                     </button>
                   </div>
+                  <button
+                    className="workspace-help icon-button"
+                    title="도움말 · 단축키"
+                    aria-label="도움말 및 단축키"
+                    onClick={() => setHelp(true)}
+                  >
+                    <CircleHelp size={18} />
+                  </button>
                   <span className="canvas-tip">
                     <MousePointer2 size={12} />
                     {tool === "path"
