@@ -1,3 +1,4 @@
+import { CandleDateRange } from "./CandleDateRange";
 import { readChart, type ChartSpec } from "../lib/chart";
 
 export function SheetInspector({
@@ -13,6 +14,18 @@ export function SheetInspector({
   } catch {
     return null;
   }
+  if (sheet.type === "candlestick")
+    return (
+      <section
+        className="inspector-section sheet-inspector"
+        aria-label="캔들스틱 표시 기간"
+      >
+        <CandleDateRange
+          spec={sheet}
+          onChange={(next) => onChange(JSON.stringify(next))}
+        />
+      </section>
+    );
   if (sheet.type !== "table") return null;
   return (
     <section

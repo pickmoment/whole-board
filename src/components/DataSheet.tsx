@@ -137,10 +137,16 @@ function SheetCell({
 export function DataSheet({
   spec,
   onChange,
+  ink = "#344b3c",
 }: {
   spec: ChartSpec;
   onChange?: (text: string) => void;
+  ink?: string;
 }) {
+  const dark = ink === "#edf3e7";
+  const muted = dark ? "#bac9ba" : "#87917f";
+  const border = dark ? "#526555" : "#e4e9df";
+  const head = dark ? "#2f483d" : "#f4f6ef";
   const [error, setError] = useState("");
   const root = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -320,8 +326,8 @@ export function DataSheet({
         height: "100%",
         overflow: "hidden",
         borderRadius: "inherit",
-        background: "white",
-        color: "#344b3c",
+        background: "transparent",
+        color: ink,
         font: "13px/1.5 sans-serif",
       }}
     >
@@ -329,7 +335,7 @@ export function DataSheet({
         style={{
           padding: "12px 16px",
           flexShrink: 0,
-          borderBottom: "1px solid #dce3d7",
+          borderBottom: `1px solid ${border}`,
         }}
       >
         <h3
@@ -344,7 +350,7 @@ export function DataSheet({
         >
           {spec.title || "데이터 시트"}
         </h3>
-        <div style={{ color: "#87917f", fontSize: 10 }}>
+        <div style={{ color: muted, fontSize: 10 }}>
           {spec.data.length - 1}행 × {spec.data[0].length}열
         </div>
         {error && (
@@ -399,14 +405,14 @@ export function DataSheet({
                 <th
                   data-sheet-row={0}
                   style={{
-                    background: "#f4f6ef",
+                    background: head,
                     position: "sticky",
                     top: 0,
                     zIndex: 1,
                     minWidth: 32,
                     fontSize: 10,
                     fontWeight: 400,
-                    borderBottom: "1px solid #dce3d7",
+                    borderBottom: `1px solid ${border}`,
                   }}
                 >
                   #
@@ -424,9 +430,9 @@ export function DataSheet({
                     zIndex: 1,
                     textAlign: "left",
                     padding: 0,
-                    background: "#f4f6ef",
-                    borderBottom: "1px solid #dce3d7",
-                    borderLeft: "1px solid #e4e9df",
+                    background: head,
+                    borderBottom: `1px solid ${border}`,
+                    borderLeft: `1px solid ${border}`,
                   }}
                 >
                   {onChange ? (
@@ -466,11 +472,11 @@ export function DataSheet({
                     style={{
                       padding: "8px 6px",
                       verticalAlign: "top",
-                      background: "#fafbf7",
-                      borderBottom: "1px solid #e4e9df",
+                      background: dark ? "#2b4137" : "#fafbf7",
+                      borderBottom: `1px solid ${border}`,
                       fontSize: 10,
                       fontWeight: 400,
-                      color: "#87917f",
+                      color: muted,
                     }}
                   >
                     {index + 1}
@@ -484,8 +490,8 @@ export function DataSheet({
                     style={{
                       padding: 0,
                       verticalAlign: "top",
-                      borderBottom: "1px solid #e4e9df",
-                      borderLeft: "1px solid #e4e9df",
+                      borderBottom: `1px solid ${border}`,
+                      borderLeft: `1px solid ${border}`,
                     }}
                   >
                     {onChange ? (

@@ -221,9 +221,15 @@ test("all chart types render and invalid OHLC values block apply", async ({
   await expect(dialog.locator(".chart-candle")).toHaveCount(90);
   await expect(dialog.locator(".chart-volume")).toHaveCount(90);
   await expect(dialog.locator(".chart-indicator")).toHaveCount(6);
-  await expect(
-    dialog.locator('.chart-indicator[data-label="SMA 60"] circle'),
-  ).toHaveCount(31);
+  await expect(dialog.locator(".chart-indicator circle")).toHaveCount(0);
+  expect(
+    (await dialog
+      .locator('.chart-indicator[data-label="SMA 60"] path')
+      .getAttribute("d"))!.match(/C/g),
+  ).toHaveLength(30);
+  expect(
+    await dialog.locator(".chart-legend text > title").allTextContents(),
+  ).not.toEqual(expect.arrayContaining(["상승", "하락"]));
   await dialog
     .getByRole("textbox", { name: "2행 3열", exact: true })
     .fill("90");

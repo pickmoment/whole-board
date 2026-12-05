@@ -1,3 +1,4 @@
+import { CandleDateRange } from "./CandleDateRange";
 import { CANDLE_EXAMPLE } from "../lib/chart-examples";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
@@ -18,10 +19,14 @@ import { CandleIndicatorSettings } from "./CandleIndicatorSettings";
 
 export function ChartEditor({
   text,
+  background = "#ffffff",
+  ink,
   onApply,
   onClose,
 }: {
   text?: string;
+  background?: string;
+  ink?: string;
   onApply: (text: string) => void;
   onClose: () => void;
 }) {
@@ -228,6 +233,9 @@ export function ChartEditor({
                 spec.type === "candlestick" ? "날짜 열" : "가로축·항목 열",
                 "x",
               )}
+            {spec.type === "candlestick" && (
+              <CandleDateRange spec={spec} onChange={setSpec} immediate />
+            )}
             {spec.type === "candlestick" ? (
               <div className="chart-ohlc">
                 {columnSelect("시가 열", "open")}
@@ -353,8 +361,12 @@ export function ChartEditor({
             </div>
           </div>
           <div className="chart-workspace">
-            <div className="chart-live-preview" aria-label="차트 미리보기">
-              <DataChart spec={spec} />
+            <div
+              className="chart-live-preview"
+              aria-label="차트 미리보기"
+              style={{ background }}
+            >
+              <DataChart spec={spec} ink={ink} />
             </div>
             <div className="chart-sheet-heading">
               <div role="tablist" aria-label="시트 데이터 입력 방식">

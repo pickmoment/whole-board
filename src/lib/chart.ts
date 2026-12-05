@@ -1,3 +1,4 @@
+import { candleDateRangeError, validDateRange } from "./chart-date-range";
 export const CHART_TYPES = {
   table: "데이터 시트 (차트 없음)",
   bar: "막대 차트",
@@ -28,6 +29,7 @@ export type ChartSpec = {
   close: number;
   indicators?: ChartIndicator[];
   volume?: number;
+  dateRange?: { from?: string; to?: string };
   showLegend?: boolean;
   showRowNumbers?: boolean;
   lastChartType?: Exclude<ChartType, "table">;
@@ -178,6 +180,7 @@ export function readChart(text: string): ChartSpec {
       (c.lastChartType === ("table" as ChartType) ||
         !Object.hasOwn(CHART_TYPES, c.lastChartType))) ||
     (c.showRowNumbers !== undefined && typeof c.showRowNumbers !== "boolean") ||
+    !validDateRange(c.dateRange) ||
     !validIndicators(c.indicators) ||
     !Array.isArray(c.series) ||
     (c.type !== "table" && !c.series.length) ||
@@ -247,6 +250,10 @@ export function chartError(c: ChartSpec): string | null {
       if (h < Math.max(o, close) || l > Math.min(o, close) || h < l)
         return `${r + 1}행: 고가는 시가·종가 이상, 저가는 시가·종가 이하여야 해요.`;
     }
+  }
+  if (c.type === "candlestick") {
+    const error = candleDateRangeError(c);
+    if (error) return error;
   }
   if (
     ["pie", "donut"].includes(c.type) &&

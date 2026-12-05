@@ -1,4 +1,5 @@
 import { readChart, chartError, type ChartSpec } from "./lib/chart";
+import { installTextDateShortcuts } from "./lib/text-date-shortcuts";
 import { SheetInspector } from "./components/SheetInspector";
 import { DataChart } from "./components/DataChart";
 import { ChartEditor } from "./components/ChartEditor";
@@ -552,10 +553,12 @@ function NodeContent({
   onSheetChange,
   defaultFont,
   defaultFontSize,
+  boardColor,
 }: {
   node: Item;
   defaultFont?: string;
   defaultFontSize?: number;
+  boardColor?: string;
   onTaskToggle: (id: string, offset: number, checked: boolean) => void;
   onTreeChange?: (id: string, text: string) => void;
   onTreeEditStart?: () => void;
@@ -572,6 +575,7 @@ function NodeContent({
     return (
       <DataChart
         text={n.text}
+        ink={textBackgroundInk({ ...n, textBackground: true }, boardColor)}
         onChange={
           onSheetChange ? (text) => onSheetChange(n.id, text) : undefined
         }
@@ -989,6 +993,7 @@ function templateDoc(
 }
 
 function App() {
+  useEffect(installTextDateShortcuts, []);
   const { modifier: linkModifier, ...textLinkHandlers } =
     useModifiedTextLinks();
   const [aiEnabled, setAiEnabled] = useState(
@@ -3495,6 +3500,7 @@ function App() {
                 el.style.overflow = "hidden";
               });
             clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+            clone.style.background = paintColor(n.color, n.opacity);
             clone.style.width = `${w}px`;
             clone.style.height = `${h}px`;
             return `<g transform="${transform}"><foreignObject width="${w}" height="${h}">${new XMLSerializer().serializeToString(clone)}</foreignObject></g>`;
@@ -3502,7 +3508,7 @@ function App() {
           const svg = document
             .getElementById("node-" + n.id)
             ?.querySelector("svg.data-chart");
-          return `<g transform="${transform}">${svg ? `<svg width="${w}" height="${h}" viewBox="${esc(svg.getAttribute("viewBox") || "0 0 720 430")}" font-family="sans-serif">${svg.innerHTML}</svg>` : ""}</g>`;
+          return `<g transform="${transform}"><rect width="${w}" height="${h}" rx="12" fill="${esc(paintColor(n.color, n.opacity))}"/>${svg ? `<svg width="${w}" height="${h}" viewBox="${esc(svg.getAttribute("viewBox") || "0 0 720 430")}" font-family="sans-serif">${svg.innerHTML}</svg>` : ""}</g>`;
         }
         if (n.type === "mindmap") {
           const svg = document
@@ -4806,6 +4812,7 @@ function App() {
                       }
                       defaultFont={doc.font}
                       defaultFontSize={doc.fontSize}
+                      boardColor={doc.background?.color}
                       onTreeEditStart={() => {
                         record();
                         setTool("select");
@@ -5375,6 +5382,7 @@ function App() {
                         node={node}
                         defaultFont={doc.font}
                         defaultFontSize={doc.fontSize}
+                        boardColor={doc.background?.color}
                         onTaskToggle={() => {}}
                       />
                     )}
@@ -5498,6 +5506,7 @@ function App() {
                         node={node}
                         defaultFont={doc.font}
                         defaultFontSize={doc.fontSize}
+                        boardColor={doc.background?.color}
                         onTaskToggle={() => {}}
                       />
                     )}
@@ -6772,6 +6781,7 @@ function App() {
                     node={node}
                     defaultFont={doc.font}
                     defaultFontSize={doc.fontSize}
+                    boardColor={doc.background?.color}
                     onTaskToggle={() => {}}
                   />
                 )}
@@ -6827,6 +6837,7 @@ function App() {
                   node={node}
                   defaultFont={doc.font}
                   defaultFontSize={doc.fontSize}
+                  boardColor={doc.background?.color}
                   onTaskToggle={() => {}}
                 />
               )}
@@ -6877,6 +6888,9 @@ function App() {
                 ["전체 보드 맞춤", "Shift + 0"],
                 ["확대 / 축소", "⌘ / Ctrl + 스크롤"],
                 ["선택 해제 / 닫기", "Esc"],
+                ["현재 날짜 입력", "!날짜 + 공백 / Enter / Tab"],
+                ["현재 시간 입력", "!시간 + 공백 / Enter / Tab"],
+                ["현재 날짜와 시간 입력", "!현재 + 공백 / Enter / Tab"],
               ].map(([label, key]) => (
                 <div key={label}>
                   <span>{label}</span>
@@ -7062,6 +7076,19 @@ function App() {
         <ChartEditor
           key={newChart ? "new-chart" : editingNode!.id}
           text={newChart ? undefined : editingNode!.text}
+          background={
+            newChart
+              ? "#ffffff"
+              : paintColor(editingNode!.color, editingNode!.opacity)
+          }
+          ink={
+            newChart
+              ? undefined
+              : textBackgroundInk(
+                  { ...editingNode!, textBackground: true },
+                  doc.background?.color,
+                )
+          }
           onClose={() => {
             setNewChart(false);
             setEditing(null);

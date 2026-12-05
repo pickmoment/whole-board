@@ -1,5 +1,7 @@
+import { candleVisibleIndices } from "../lib/chart-date-range";
+import { chartCurvePath } from "../lib/chart-line";
 import { DataSheet } from "./DataSheet";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   boxSummary,
   candleIndicators,
@@ -30,10 +32,12 @@ export function DataChart({
   text,
   spec,
   onChange,
+  ink = "#304c3e",
 }: {
   text?: string;
   spec?: ChartSpec;
   onChange?: (text: string) => void;
+  ink?: string;
 }) {
   const result = useMemo(() => {
     try {
@@ -52,12 +56,17 @@ export function DataChart({
       </div>
     );
   return result.chart.type === "table" ? (
-    <DataSheet spec={result.chart} onChange={onChange} />
+    <DataSheet spec={result.chart} onChange={onChange} ink={ink} />
   ) : (
-    <ChartSvg spec={result.chart} />
+    <ChartSvg spec={result.chart} ink={ink} />
   );
 }
-function ChartSvg({ spec: c }: { spec: ChartSpec }) {
+function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
+  const donutMask = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const dark = ink === "#edf3e7";
+  const muted = dark ? "#bac9ba" : "#788477";
+  const grid = dark ? "#526555" : "#e6ebe5";
+  const axis = dark ? "#78907a" : "#bcc8ba";
   const svgRef = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ w: 720, h: 430 });
   useLayoutEffect(() => {
@@ -73,16 +82,24 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
     observer.observe(svg);
     return () => observer.disconnect();
   }, []);
-  const rows = c.data.slice(1),
+  const sourceRows = c.data.slice(1);
+  const visible =
+    c.type === "candlestick"
+      ? candleVisibleIndices(c)
+      : sourceRows.map((_, i) => i);
+  const rows = visible.map((i) => sourceRows[i]),
     headers = c.data[0];
   const single = ["pie", "donut", "histogram", "scatter"].includes(c.type);
   const series = single ? c.series.slice(0, 1) : c.series;
   const values = (col: number) => rows.map((r) => chartNumber(r[col])!);
   const hasVolume = c.type === "candlestick" && c.volume !== undefined;
-  const indicators = candleIndicators(c);
+  const indicators = candleIndicators(c).map((line) => ({
+    ...line,
+    values: visible.map((i) => line.values[i]),
+  }));
   const legend =
     c.type === "candlestick"
-      ? ["상승", "하락", ...indicators.map((line) => line.label)]
+      ? indicators.map((line) => line.label)
       : c.type === "pie" || c.type === "donut"
         ? rows.map((r) => r[c.x])
         : series.map((i) => headers[i]);
@@ -90,7 +107,7 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
     1,
     Math.min(6, Math.floor((size.w - 40) / 110)),
   );
-  const showLegend = c.showLegend !== false;
+  const showLegend = c.showLegend !== false && legend.length > 0;
   const legendRows = showLegend
     ? Math.ceil(Math.min(12, legend.length) / legendColumns)
     : 0;
@@ -146,12 +163,12 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
           yy = y(value);
         return (
           <g key={i}>
-            <line x1={left} x2={right} y1={yy} y2={yy} stroke="#e6ebe5" />
+            <line x1={left} x2={right} y1={yy} y2={yy} stroke={grid} />
             <text
               x={left - 10}
               y={yy + 4}
               textAnchor="end"
-              fill="#788477"
+              fill={muted}
               fontSize="11"
             >
               {format(value)}
@@ -159,7 +176,7 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
           </g>
         );
       })}
-      <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#bcc8ba" />
+      <line x1={left} x2={right} y1={bottom} y2={bottom} stroke={axis} />
     </g>
   );
   const labels = (items: string[]) =>
@@ -171,7 +188,7 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
             x={x(i, items.length)}
             y={labelY}
             textAnchor="middle"
-            fill="#788477"
+            fill={muted}
             fontSize="11"
           >
             <title>{label}</title>
@@ -189,50 +206,59 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
     let angle = -Math.PI / 2;
     plot = (
       <g>
-        {vs.map((v, i) => {
-          const start = angle;
-          angle += (v / total) * Math.PI * 2;
-          const title = `${rows[i][c.x]}: ${format(v)} (${format((v / total) * 100)}%)`;
-          if (!v) return null;
-          return (
-            <g key={i}>
-              {v === total ? (
-                <circle cx={cx} cy={cy} r={radius} fill={color(i)}>
-                  <title>{title}</title>
-                </circle>
-              ) : (
-                <path
-                  d={`M${cx},${cy} L${cx + radius * Math.cos(start)},${cy + radius * Math.sin(start)} A${radius},${radius} 0 ${angle - start > Math.PI ? 1 : 0} 1 ${cx + radius * Math.cos(angle)},${cy + radius * Math.sin(angle)} Z`}
-                  fill={color(i)}
-                  stroke="white"
-                  strokeWidth="2"
-                >
-                  <title>{title}</title>
-                </path>
-              )}
-              {v / total > 0.045 && (
-                <text
-                  x={cx + radius * 0.78 * Math.cos((start + angle) / 2)}
-                  y={cy + radius * 0.78 * Math.sin((start + angle) / 2) + 4}
-                  textAnchor="middle"
-                  fill="white"
-                  fontSize="12"
-                >
-                  {Math.round((v / total) * 100)}%
-                </text>
-              )}
-            </g>
-          );
-        })}
+        {c.type === "donut" && (
+          <defs>
+            <mask id={donutMask}>
+              <rect width={size.w} height={size.h} fill="white" />
+              <circle cx={cx} cy={cy} r={radius * 0.58} fill="black" />
+            </mask>
+          </defs>
+        )}
+        <g mask={c.type === "donut" ? `url(#${donutMask})` : undefined}>
+          {vs.map((v, i) => {
+            const start = angle;
+            angle += (v / total) * Math.PI * 2;
+            const title = `${rows[i][c.x]}: ${format(v)} (${format((v / total) * 100)}%)`;
+            if (!v) return null;
+            return (
+              <g key={i}>
+                {v === total ? (
+                  <circle cx={cx} cy={cy} r={radius} fill={color(i)}>
+                    <title>{title}</title>
+                  </circle>
+                ) : (
+                  <path
+                    d={`M${cx},${cy} L${cx + radius * Math.cos(start)},${cy + radius * Math.sin(start)} A${radius},${radius} 0 ${angle - start > Math.PI ? 1 : 0} 1 ${cx + radius * Math.cos(angle)},${cy + radius * Math.sin(angle)} Z`}
+                    fill={color(i)}
+                    stroke="white"
+                    strokeWidth="2"
+                  >
+                    <title>{title}</title>
+                  </path>
+                )}
+                {v / total > 0.045 && (
+                  <text
+                    x={cx + radius * 0.78 * Math.cos((start + angle) / 2)}
+                    y={cy + radius * 0.78 * Math.sin((start + angle) / 2) + 4}
+                    textAnchor="middle"
+                    fill="white"
+                    fontSize="12"
+                  >
+                    {Math.round((v / total) * 100)}%
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </g>
         {c.type === "donut" && (
           <g>
-            <circle cx={cx} cy={cy} r={radius * 0.58} fill="white" />
             <text
               x={cx}
               y={cy - 4}
               textAnchor="middle"
               fontSize="12"
-              fill="#788477"
+              fill={muted}
             >
               합계
             </text>
@@ -242,7 +268,7 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
               textAnchor="middle"
               fontSize="24"
               fontWeight="700"
-              fill="#304c3e"
+              fill={ink}
             >
               {format(total)}
             </text>
@@ -289,11 +315,11 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
               x2={right}
               y1={volumeTop}
               y2={volumeTop}
-              stroke="#e6ebe5"
+              stroke={grid}
             />
             {showVolumeLabels && (
               <>
-                <text x={left} y={volumeTop + 11} fontSize="10" fill="#788477">
+                <text x={left} y={volumeTop + 11} fontSize="10" fill={muted}>
                   거래량
                 </text>
                 <text
@@ -301,7 +327,7 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
                   y={volumeBarTop + 4}
                   textAnchor="end"
                   fontSize="10"
-                  fill="#788477"
+                  fill={muted}
                 >
                   {format(maxVolume)}
                 </text>
@@ -310,7 +336,7 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
                   y={plotBottom}
                   textAnchor="end"
                   fontSize="10"
-                  fill="#788477"
+                  fill={muted}
                 >
                   0
                 </text>
@@ -345,23 +371,16 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
               x2={right}
               y1={plotBottom}
               y2={plotBottom}
-              stroke="#bcc8ba"
+              stroke={axis}
             />
           </g>
         )}
         {indicators.map((line, index) => {
-          let connected = false;
-          const d = line.values
-            .map((value, i) => {
-              if (value === null) {
-                connected = false;
-                return "";
-              }
-              const command = connected ? "L" : "M";
-              connected = true;
-              return `${command}${x(i)},${y(value)}`;
-            })
-            .join(" ");
+          const d = chartCurvePath(
+            line.values.map((value, i) =>
+              value === null ? null : [x(i), y(value)],
+            ),
+          );
           return (
             <g key={index} className="chart-indicator" data-label={line.label}>
               <path
@@ -374,20 +393,6 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
               >
                 <title>{line.label}</title>
               </path>
-              {line.values.map(
-                (value, i) =>
-                  value !== null && (
-                    <circle
-                      key={i}
-                      cx={x(i)}
-                      cy={y(value)}
-                      r={rows.length > 100 ? 1.5 : 2.5}
-                      fill={line.color}
-                    >
-                      <title>{`${rows[i][c.x]} · ${line.label}: ${format(value)}`}</title>
-                    </circle>
-                  ),
-              )}
             </g>
           );
         })}
@@ -490,7 +495,7 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
             y={labelY}
             textAnchor="middle"
             fontSize="11"
-            fill="#788477"
+            fill={muted}
           >
             {format(lo + ((hi - lo) * i) / 4)}
           </text>
@@ -571,8 +576,14 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
         fontFamily: "sans-serif",
       }}
     >
-      <rect width={size.w} height={size.h} rx="12" fill="white" />
-      <text x="22" y="30" fontSize="20" fontWeight="700" fill="#304c3e">
+      <rect
+        className="chart-background"
+        width={size.w}
+        height={size.h}
+        rx="12"
+        fill="transparent"
+      />
+      <text x="22" y="30" fontSize="20" fontWeight="700" fill={ink}>
         <title>{c.title}</title>
         {short(
           c.title || CHART_TYPES[c.type],
@@ -580,8 +591,12 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
         )}
       </text>
       {top >= 70 && (
-        <text x="22" y="50" fontSize="11" fill="#87917f">
-          {CHART_TYPES[c.type]} · {rows.length}개 데이터
+        <text x="22" y="50" fontSize="11" fill={muted}>
+          {CHART_TYPES[c.type]} ·{" "}
+          {rows.length === sourceRows.length
+            ? rows.length
+            : `${rows.length}/${sourceRows.length}`}
+          개 데이터
         </text>
       )}
       {plot}
@@ -596,17 +611,9 @@ function ChartSvg({ spec: c }: { spec: ChartSpec }) {
                 width="9"
                 height="9"
                 rx="2"
-                fill={
-                  c.type === "candlestick"
-                    ? i === 0
-                      ? "#d6665b"
-                      : i === 1
-                        ? "#527fb4"
-                        : indicators[i - 2].color
-                    : color(i)
-                }
+                fill={c.type === "candlestick" ? indicators[i].color : color(i)}
               />
-              <text x="14" y="9" fontSize="10" fill="#62715f">
+              <text x="14" y="9" fontSize="10" fill={muted}>
                 <title>{label}</title>
                 {short(
                   label,

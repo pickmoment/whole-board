@@ -124,6 +124,7 @@ for (const width of [1440, 390])
     await dialog
       .getByRole("combobox", { name: "거래량 열", exact: true })
       .selectOption("6");
+    await expect(dialog.locator(".chart-legend")).toHaveCount(0);
     await dialog
       .getByRole("button", { name: "지표 추가", exact: true })
       .click();
@@ -151,24 +152,39 @@ for (const width of [1440, 390])
       .selectOption("5");
     await dialog.getByLabel("지표 3 색상", { exact: true }).fill("#123abc");
     const chart = dialog.locator("svg.data-chart");
-    await expect(
-      chart.locator('.chart-indicator[data-label="SMA 2"] circle'),
-    ).toHaveCount(4);
-    await expect(
-      chart.locator('.chart-indicator[data-label="EMA 3"] circle'),
-    ).toHaveCount(3);
+    await expect(chart.locator(".chart-indicator circle")).toHaveCount(0);
+    expect(
+      (await chart
+        .locator('.chart-indicator[data-label="SMA 2"] path')
+        .getAttribute("d"))!.match(/C/g),
+    ).toHaveLength(3);
+    expect(
+      (await chart
+        .locator('.chart-indicator[data-label="EMA 3"] path')
+        .getAttribute("d"))!.match(/C/g),
+    ).toHaveLength(2);
+    expect(
+      await chart.locator(".chart-legend text > title").allTextContents(),
+    ).toEqual(["SMA 2", "EMA 3", "기준선"]);
+    expect(
+      await chart
+        .locator(".chart-legend rect")
+        .evaluateAll((rects) => rects.map((rect) => rect.getAttribute("fill"))),
+    ).toEqual(["#d69a4d", "#775caa", "#123abc"]);
     const custom = chart.locator('.chart-indicator[data-label="기준선"]');
     expect(
       (await custom.locator("path").getAttribute("d"))!.match(/M/g),
     ).toHaveLength(2);
     await expect(custom.locator("path")).toHaveAttribute("stroke", "#123abc");
     await expect(chart.locator(".chart-volume")).toHaveCount(5);
-    const positions = await custom
-      .locator("circle")
-      .evaluateAll((els) => els.map((el) => Number(el.getAttribute("cy"))));
+    const bounds = await custom.locator("path").evaluate((el) => {
+      const box = (el as SVGPathElement).getBBox();
+      return { top: box.y, bottom: box.y + box.height };
+    });
     const top = Number(await chart.getAttribute("data-plot-top"));
     const bottom = Number(await chart.getAttribute("data-plot-bottom"));
-    expect(positions.every((y) => y >= top && y <= bottom)).toBe(true);
+    expect(bounds.top).toBeGreaterThanOrEqual(top - 0.001);
+    expect(bounds.bottom).toBeLessThanOrEqual(bottom + 0.001);
     const firstCandle = chart.locator(".chart-candle").first().locator("line");
     const volume = chart.locator(".chart-volume").first();
     expect(await firstCandle.getAttribute("x1")).toBe(
