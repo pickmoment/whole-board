@@ -67,3 +67,66 @@ test("Markdown and formatted links open a separate tab without moving or editing
     await popup.close();
   }
 });
+
+test("named Markdown links and automatic URLs open new tabs with ordinary and modified clicks", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://example.com/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<title>Markdown 문서</title>연결",
+    }),
+  );
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "whole-board-workspace",
+      JSON.stringify({
+        activeId: "md",
+        boards: [
+          {
+            id: "md",
+            view: { x: 0, y: 0, zoom: 1 },
+            doc: {
+              title: "Markdown",
+              edges: [],
+              nodes: [
+                {
+                  id: "md",
+                  type: "text",
+                  x: 100,
+                  y: 150,
+                  w: 600,
+                  h: 150,
+                  color: "#ffffff",
+                  text: "[문서 보기](https://example.com/named)\n\nhttps://example.com/automatic",
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    ),
+  );
+  await page.goto("/");
+  const original = page.url();
+  for (const [name, path] of [
+    ["문서 보기", "named"],
+    ["https://example.com/automatic", "automatic"],
+  ]) {
+    const link = page.getByRole("link", { name, exact: true });
+    await expect(link).toHaveCSS("text-decoration-line", "underline");
+    for (const key of [null, "Meta", "Control"] as const) {
+      const pending = context.waitForEvent("page");
+      await link.click({ modifiers: key ? [key] : [] });
+      const popup = await pending;
+      await popup.waitForLoadState();
+      expect(popup.url()).toBe("https://example.com/" + path);
+      expect(await popup.evaluate(() => window.opener)).toBeNull();
+      expect(context.pages()).toHaveLength(2);
+      expect(page.url()).toBe(original);
+      await popup.close();
+      await page.bringToFront();
+    }
+  }
+});

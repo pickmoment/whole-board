@@ -282,3 +282,35 @@ test("modifier clicks on non-link text and empty space do not open nearby URLs",
   await page.keyboard.up("Meta");
   expect(await opened(page)).toEqual([]);
 });
+
+test("URLs stand out in tree notes, wrapped mind maps and formatted text without changing their source", async ({
+  page,
+}) => {
+  await seed(page);
+  for (const selector of [
+    "#node-tree .text-link",
+    "#node-mind .text-link",
+    "#node-rich .text-link",
+  ]) {
+    const links = page.locator(selector);
+    expect(await links.count()).toBeGreaterThan(0);
+    await expect(links.first()).toHaveCSS("text-decoration-line", "underline");
+    await expect(links.first()).toHaveAttribute("data-text-link-href", url);
+  }
+  const rich = page.locator("#node-rich .text-link");
+  expect(await rich.allTextContents()).toEqual([
+    "https://",
+    "example.com",
+    "/docs?q=1#part",
+  ]);
+  const wrapped = page.locator("#node-mind .text-link");
+  expect((await wrapped.allTextContents()).join("")).toBe(url);
+  // Every wrapped segment retains the complete destination.
+  await modifiedClick(page, wrapped.last(), "Control");
+  expect(await opened(page)).toEqual([url]);
+  await expect(page.locator("#node-tree .text-link").first()).toHaveAttribute(
+    "title",
+    /Cmd\/Ctrl/,
+  );
+  await page.screenshot({ path: "/tmp/whole-board-visible-text-links.png" });
+});

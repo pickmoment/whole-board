@@ -258,3 +258,26 @@ test("mobile review keeps both compare and decision controls on screen", async (
     .click();
   expect(await saved(page)).toEqual(original);
 });
+
+test("AI launcher reopens the draft from board preview in fullscreen", async ({
+  page,
+}) => {
+  await generate(page);
+  await page
+    .getByRole("button", { name: "전체 화면 보기", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "보드에서 미리보기", exact: true })
+    .click();
+  await expect(page.locator(".ai-panel")).toBeHidden();
+  await expect(page.locator(".ai-board-review")).toBeVisible();
+  await page.getByRole("button", { name: "AI 작성·수정", exact: true }).click();
+  await expect(page.locator(".ai-panel")).toBeVisible();
+  await expect(page.locator(".ai-board-review")).toHaveCount(0);
+  await expect(
+    page.getByRole("textbox", { name: "AI 요청", exact: true }),
+  ).toHaveValue("메모를 바꾸고 새 항목을 추가해줘");
+  await expect(page.locator(".ai-proposal")).toContainText(result.summary);
+  expect((await saved(page)).nodes).toEqual(original.nodes);
+  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+});

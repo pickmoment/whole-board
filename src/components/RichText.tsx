@@ -1,11 +1,16 @@
-import { memo, useLayoutEffect, useRef } from "react";
+import { highlightRichLinks } from "../lib/highlight-rich-links";
+import { memo, useLayoutEffect, useRef, useMemo } from "react";
 import { Bold, Italic, Underline, Check } from "lucide-react";
 import { richHtmlToMarkdown, sanitizeRichHtml } from "../lib/rich-text";
 export const RichText = memo(function RichText({ html }: { html: string }) {
+  const linkedHtml = useMemo(
+    () => highlightRichLinks(sanitizeRichHtml(html)),
+    [html],
+  );
   return (
     <div
       className="rich-text-content"
-      dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(html) }}
+      dangerouslySetInnerHTML={{ __html: linkedHtml }}
       onPointerDown={(e) => {
         if ((e.target as Element).closest("a")) e.stopPropagation();
       }}

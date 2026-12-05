@@ -73,3 +73,46 @@ test("fullscreen request failures give feedback without changing the toggle", as
   );
   await expect(button).toHaveAttribute("aria-pressed", "false");
 });
+
+for (const width of [1440, 768, 390]) {
+  test(`AI panel remains available when entering and leaving fullscreen at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/#ai=true");
+    const launcher = page.getByRole("button", {
+      name: "AI 작성·수정",
+      exact: true,
+    });
+    await launcher.click();
+    await expect(page.locator(".ai-panel")).toBeVisible();
+    await page
+      .getByRole("button", { name: "전체 화면 보기", exact: true })
+      .click();
+    await expect
+      .poll(() => page.evaluate(() => !!document.fullscreenElement))
+      .toBe(true);
+    await expect(page.locator(".ai-panel")).toBeVisible();
+    const box = (await page.locator(".ai-panel").boundingBox())!;
+    const viewport = await page.evaluate(() => ({
+      w: innerWidth,
+      h: innerHeight,
+    }));
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.w + 1);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.h + 1);
+    await page
+      .getByRole("button", { name: "AI 패널 닫기", exact: true })
+      .click();
+    await launcher.click();
+    await expect(page.locator(".ai-panel")).toBeVisible();
+    await page.screenshot({
+      path: `/tmp/whole-board-fullscreen-ai-${width}.png`,
+    });
+    await page
+      .getByRole("button", { name: "전체 화면 나가기", exact: true })
+      .click();
+    await expect(page.locator(".ai-panel")).toBeVisible();
+  });
+}

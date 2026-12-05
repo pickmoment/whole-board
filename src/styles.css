@@ -2501,15 +2501,15 @@ kbd {
     font-size: 9px;
     gap: 5px;
   }
-  .board-actions > .export-wrap > .primary-button {
+  .board-actions .export-wrap > .primary-button {
     font-size: 0;
     gap: 7px;
   }
-  .board-actions > .export-wrap > .primary-button > svg {
+  .board-actions .export-wrap > .primary-button > svg {
     width: 15px;
     height: 15px;
   }
-  .board-actions > .export-wrap > .primary-button > svg:last-child {
+  .board-actions .export-wrap > .primary-button > svg:last-child {
     width: 11px;
   }
   .canvas-top-label {
@@ -6764,12 +6764,12 @@ textarea::placeholder {
   .board-actions .board-font-picker > svg:first-child {
     display: block;
   }
-  .board-actions > .export-wrap > .primary-button {
+  .board-actions .export-wrap > .primary-button {
     width: 32px;
     padding: 0;
     gap: 0;
   }
-  .board-actions > .export-wrap > .primary-button > svg:last-child {
+  .board-actions .export-wrap > .primary-button > svg:last-child {
     display: none;
   }
 }
@@ -6931,4 +6931,21 @@ textarea::placeholder {
   height: 28px;
   margin: 0 2px;
   background: #dce4d5;
+}
+
+.board-action-controls {
+  display: contents;
+}
+
+.text-link,
+.markdown-body a,
+.rich-text-content a[href] {
+  color: #356b8c;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+svg .text-link {
+  fill: #356b8c;
 }

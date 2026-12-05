@@ -1,3 +1,4 @@
+import { LinkText } from "./components/LinkText";
 import { useModifiedTextLinks } from "./hooks/useModifiedTextLinks";
 import { shortcutKey } from "./lib/keyboard-shortcuts";
 import { LayersPanel } from "./components/LayersPanel";
@@ -701,14 +702,18 @@ function NodeContent({
             <span className="icon-ray r2" />
           </div>
         )}
-        {n.text.trim() && <span className="icon-caption">{n.text}</span>}
+        {n.text.trim() && (
+          <span className="icon-caption">
+            <LinkText text={n.text} />
+          </span>
+        )}
       </>
     );
   if (n.type === "frame" && n.variant === "column")
     return (
       <div className="column-heading">
         <span className="status-dot" />
-        {n.text}
+        <LinkText text={n.text} />
         <span className="column-guide">THOUGHTS IN MOTION</span>
       </div>
     );
@@ -3894,8 +3899,8 @@ function App() {
       )}
       <main className="main">
         {!presentation && (
-          <section className="board-header" inert={!!aiPreview}>
-            <div className="board-heading">
+          <section className="board-header">
+            <div className="board-heading" inert={!!aiPreview}>
               <div className="board-title-row">
                 <button
                   className="collapse-button"
@@ -3915,162 +3920,165 @@ function App() {
               </div>
             </div>
             <div className="board-actions">
-              <BackgroundSettings
-                value={doc.background}
-                onStart={record}
-                onChange={(background, history = true) => {
-                  if (history) commit((d) => ({ ...d, background }));
-                  else setDoc((d) => ({ ...d, background }));
-                }}
-              />
-              <div className="typography-control">
-                <button
-                  className="board-font-picker"
-                  title="보드 기본 글자 설정"
-                  aria-expanded={typographyOpen}
-                  onClick={() => setTypographyOpen(!typographyOpen)}
-                >
-                  <Type size={14} />
-                  <span>
-                    {
-                      WEB_FONTS.find((f) => f.id === (doc.font || "noto-sans"))
-                        ?.label
-                    }
-                  </span>
-                  <ChevronDown size={11} />
-                </button>
-                {typographyOpen && (
-                  <div className="typography-menu">
-                    <strong>보드 기본 글자</strong>
-                    <label>
-                      글꼴
-                      <select
-                        aria-label="보드 기본 글꼴"
-                        value={doc.font || "noto-sans"}
-                        onChange={(e) =>
-                          commit((d) => ({
-                            ...d,
-                            font: e.target.value as FontId,
-                          }))
-                        }
-                      >
-                        <FontOptions />
-                      </select>
-                    </label>
-                    <div>
-                      <label>
-                        글자 크기
-                        <input
-                          aria-label="보드 기본 글자 크기"
-                          type="number"
-                          min="8"
-                          max="96"
-                          value={doc.fontSize ?? 16}
-                          onFocus={record}
-                          onChange={(e) =>
-                            setDoc((d) => ({
-                              ...d,
-                              fontSize: Math.max(
-                                8,
-                                Math.min(96, Number(e.target.value)),
-                              ),
-                            }))
-                          }
-                        />
-                      </label>
-                      <label>
-                        줄 간격 비율
-                        <input
-                          aria-label="보드 기본 줄 간격"
-                          type="number"
-                          min="1"
-                          max="3"
-                          step="0.1"
-                          value={doc.lineHeight ?? 1.8}
-                          onFocus={record}
-                          onChange={(e) =>
-                            setDoc((d) => ({
-                              ...d,
-                              lineHeight: Math.max(
-                                1,
-                                Math.min(3, Number(e.target.value)),
-                              ),
-                            }))
-                          }
-                        />
-                      </label>
-                    </div>
-                    <p>따로 지정하지 않은 항목에 적용됩니다.</p>
-                  </div>
-                )}
-              </div>
-              <div className="presentation-control">
-                <button
-                  className="secondary-button presentation-button"
-                  onClick={() => startPresentation(false)}
-                >
-                  <Presentation size={15} />
-                  발표 모드
-                </button>
-                <button
-                  className="journey-trigger secondary-button"
-                  title="발표 여정 설계"
-                  aria-label="발표 여정 설계"
-                  data-panel-trigger
-                  onClick={() => openPanel("journey")}
-                >
-                  <ChevronDown size={13} />
-                </button>
-              </div>
-              <div className="export-wrap">
-                <button
-                  className="primary-button"
-                  onClick={() => setExportOpen(!exportOpen)}
-                >
-                  <ArrowDownToLine size={15} />
-                  내보내기
-                  <ChevronDown size={13} />
-                </button>
-                {exportOpen && (
-                  <div className="dropdown export-menu">
-                    <span className="dropdown-label">
-                      아이디어를 간직하세요
+              <div className="board-action-controls" inert={!!aiPreview}>
+                <BackgroundSettings
+                  value={doc.background}
+                  onStart={record}
+                  onChange={(background, history = true) => {
+                    if (history) commit((d) => ({ ...d, background }));
+                    else setDoc((d) => ({ ...d, background }));
+                  }}
+                />
+                <div className="typography-control">
+                  <button
+                    className="board-font-picker"
+                    title="보드 기본 글자 설정"
+                    aria-expanded={typographyOpen}
+                    onClick={() => setTypographyOpen(!typographyOpen)}
+                  >
+                    <Type size={14} />
+                    <span>
+                      {
+                        WEB_FONTS.find(
+                          (f) => f.id === (doc.font || "noto-sans"),
+                        )?.label
+                      }
                     </span>
-                    <button onClick={exportUrl}>
-                      <Link size={16} />
+                    <ChevronDown size={11} />
+                  </button>
+                  {typographyOpen && (
+                    <div className="typography-menu">
+                      <strong>보드 기본 글자</strong>
+                      <label>
+                        글꼴
+                        <select
+                          aria-label="보드 기본 글꼴"
+                          value={doc.font || "noto-sans"}
+                          onChange={(e) =>
+                            commit((d) => ({
+                              ...d,
+                              font: e.target.value as FontId,
+                            }))
+                          }
+                        >
+                          <FontOptions />
+                        </select>
+                      </label>
                       <div>
-                        URL로 내보내기<span>링크로 보드 사본 공유</span>
+                        <label>
+                          글자 크기
+                          <input
+                            aria-label="보드 기본 글자 크기"
+                            type="number"
+                            min="8"
+                            max="96"
+                            value={doc.fontSize ?? 16}
+                            onFocus={record}
+                            onChange={(e) =>
+                              setDoc((d) => ({
+                                ...d,
+                                fontSize: Math.max(
+                                  8,
+                                  Math.min(96, Number(e.target.value)),
+                                ),
+                              }))
+                            }
+                          />
+                        </label>
+                        <label>
+                          줄 간격 비율
+                          <input
+                            aria-label="보드 기본 줄 간격"
+                            type="number"
+                            min="1"
+                            max="3"
+                            step="0.1"
+                            value={doc.lineHeight ?? 1.8}
+                            onFocus={record}
+                            onChange={(e) =>
+                              setDoc((d) => ({
+                                ...d,
+                                lineHeight: Math.max(
+                                  1,
+                                  Math.min(3, Number(e.target.value)),
+                                ),
+                              }))
+                            }
+                          />
+                        </label>
                       </div>
-                      <Copy size={14} />
-                    </button>
-                    <button onClick={exportJson}>
-                      <FileJson size={16} />
-                      <div>
-                        JSON 파일<span>다시 편집할 수 있는 보드 원본</span>
-                      </div>
-                      <Download size={14} />
-                    </button>
-                    <button onClick={exportSvg}>
-                      <Image size={16} />
-                      <div>
-                        SVG 이미지<span>벡터 이미지로 저장</span>
-                      </div>
-                      <Download size={14} />
-                    </button>
-                    <div className="dropdown-separator" />
-                    <button
-                      onClick={() => {
-                        fileRef.current?.click();
-                        setExportOpen(false);
-                      }}
-                    >
-                      <Upload size={16} />
-                      <div>
-                        보드 가져오기<span>JSON 파일에서 복원</span>
-                      </div>
-                    </button>
-                  </div>
-                )}
+                      <p>따로 지정하지 않은 항목에 적용됩니다.</p>
+                    </div>
+                  )}
+                </div>
+                <div className="presentation-control">
+                  <button
+                    className="secondary-button presentation-button"
+                    onClick={() => startPresentation(false)}
+                  >
+                    <Presentation size={15} />
+                    발표 모드
+                  </button>
+                  <button
+                    className="journey-trigger secondary-button"
+                    title="발표 여정 설계"
+                    aria-label="발표 여정 설계"
+                    data-panel-trigger
+                    onClick={() => openPanel("journey")}
+                  >
+                    <ChevronDown size={13} />
+                  </button>
+                </div>
+                <div className="export-wrap">
+                  <button
+                    className="primary-button"
+                    onClick={() => setExportOpen(!exportOpen)}
+                  >
+                    <ArrowDownToLine size={15} />
+                    내보내기
+                    <ChevronDown size={13} />
+                  </button>
+                  {exportOpen && (
+                    <div className="dropdown export-menu">
+                      <span className="dropdown-label">
+                        아이디어를 간직하세요
+                      </span>
+                      <button onClick={exportUrl}>
+                        <Link size={16} />
+                        <div>
+                          URL로 내보내기<span>링크로 보드 사본 공유</span>
+                        </div>
+                        <Copy size={14} />
+                      </button>
+                      <button onClick={exportJson}>
+                        <FileJson size={16} />
+                        <div>
+                          JSON 파일<span>다시 편집할 수 있는 보드 원본</span>
+                        </div>
+                        <Download size={14} />
+                      </button>
+                      <button onClick={exportSvg}>
+                        <Image size={16} />
+                        <div>
+                          SVG 이미지<span>벡터 이미지로 저장</span>
+                        </div>
+                        <Download size={14} />
+                      </button>
+                      <div className="dropdown-separator" />
+                      <button
+                        onClick={() => {
+                          fileRef.current?.click();
+                          setExportOpen(false);
+                        }}
+                      >
+                        <Upload size={16} />
+                        <div>
+                          보드 가져오기<span>JSON 파일에서 복원</span>
+                        </div>
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
               {aiEnabled && (
                 <button
@@ -4078,7 +4086,10 @@ function App() {
                   aria-label="AI 작성·수정"
                   aria-expanded={aiOpen}
                   onClick={() => {
-                    setAiOpen((open) => !open);
+                    if (aiPreview) {
+                      setAiPreview(null);
+                      setAiOpen(true);
+                    } else setAiOpen((open) => !open);
                     setPanel(null);
                   }}
                 >

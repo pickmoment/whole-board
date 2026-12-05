@@ -1,3 +1,4 @@
+import { LinkText } from "./LinkText";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import {
@@ -433,7 +434,7 @@ export function TreeMemo({
                 fontWeight: node.id === parsed.root!.id ? 650 : undefined,
               }}
             >
-              {node.text}
+              <LinkText text={node.text} />
             </span>
           )}
           {folded && (

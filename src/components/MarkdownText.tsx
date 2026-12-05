@@ -87,6 +87,7 @@ const markdownComponents = {
       {...props}
       target="_blank"
       rel="noopener noreferrer"
+      title="새 탭에서 열기 · Cmd/Ctrl+클릭 지원"
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}

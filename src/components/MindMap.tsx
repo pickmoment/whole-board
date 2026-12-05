@@ -1,3 +1,6 @@
+import { LinkText } from "./LinkText";
+import { findTextLinks } from "../lib/text-links";
+import type { MindMapBox } from "../lib/mindmap";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { TextareaHTMLAttributes } from "react";
 import {
@@ -16,6 +19,29 @@ const colors = [
   "#b7818f",
   "#6caaa0",
 ];
+
+function MindMapLabel({ box }: { box: MindMapBox }) {
+  const links = findTextLinks(box.text);
+  let offset = 0;
+  return (
+    <>
+      {box.lines.map((line, index) => {
+        const start = box.text.indexOf(line, offset);
+        offset = start + line.length;
+        return (
+          <tspan
+            key={index}
+            x={box.x}
+            y={box.y - (box.lines.length - 1) * 11 + index * 22}
+            dominantBaseline="central"
+          >
+            <LinkText text={line} svg links={links} offset={start} />
+          </tspan>
+        );
+      })}
+    </>
+  );
+}
 
 export function MindMap({
   text,
@@ -112,16 +138,7 @@ export function MindMap({
             fontFamily="sans-serif"
             fontWeight={box.parent === null ? 650 : 400}
           >
-            {box.lines.map((line, i) => (
-              <tspan
-                key={i}
-                x={box.x}
-                y={box.y - (box.lines.length - 1) * 11 + i * 22}
-                dominantBaseline="central"
-              >
-                {line}
-              </tspan>
-            ))}
+            <MindMapLabel box={box} />
           </text>
         </g>
       ))}

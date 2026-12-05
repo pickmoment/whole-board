@@ -10,7 +10,10 @@ export function safeTextLink(value: string): string | null {
   }
 }
 
-export function textLinkAtOffset(text: string, offset: number): string | null {
+export type TextLink = { start: number; end: number; url: string };
+
+export function findTextLinks(text: string): TextLink[] {
+  const found: TextLink[] = [];
   const links = /(?:https?:\/\/|www\.|mailto:|tel:)[^\s<>"'`]+/gi;
   for (const match of text.matchAll(links)) {
     if (match.index > 0 && /[\w@]/.test(text[match.index - 1])) continue;
@@ -26,10 +29,19 @@ export function textLinkAtOffset(text: string, offset: number): string | null {
       )
         value = value.slice(0, -1);
     }
-    if (offset >= match.index && offset < match.index + value.length)
-      return safeTextLink(value);
+    const url = safeTextLink(value);
+    if (url)
+      found.push({ start: match.index, end: match.index + value.length, url });
   }
-  return null;
+  return found;
+}
+
+export function textLinkAtOffset(text: string, offset: number): string | null {
+  return (
+    findTextLinks(text).find(
+      (link) => offset >= link.start && offset < link.end,
+    )?.url ?? null
+  );
 }
 
 type Point = { clientX: number; clientY: number; target: EventTarget | null };
@@ -143,6 +155,9 @@ export function textLinkAtPoint(point: Point): string | null {
     target instanceof HTMLTextAreaElement
   )
     return formTextLink(target, point);
+  const marked = target.closest("[data-text-link-href]");
+  if (marked)
+    return safeTextLink(marked.getAttribute("data-text-link-href") ?? "");
   const anchor = target.closest("a[href]");
   if (anchor) {
     try {
