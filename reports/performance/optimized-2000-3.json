@@ -1,0 +1,105 @@
+{
+  "label": "optimized",
+  "count": 2000,
+  "run": 3,
+  "timestamp": "2026-12-05T22:55:21.705Z",
+  "environment": {
+    "platform": "darwin",
+    "architecture": "arm64",
+    "cpu": "Apple M5 Pro",
+    "logicalCpus": 15,
+    "memoryBytes": 51539607552,
+    "node": "v24.21.0",
+    "browser": "158.0.8127.108",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "build": "production",
+    "fontNetwork": "blocked"
+  },
+  "fixture": {
+    "nodes": 2000,
+    "edges": 500,
+    "documentBytes": 793540,
+    "historyEdits": 50
+  },
+  "initialRenderMs": 314.01387500000055,
+  "domNodes": 12320,
+  "drag": {
+    "samples": 12,
+    "medianMs": 16.700000002980232,
+    "p95Ms": 22.19999999552965,
+    "valuesMs": [
+      22.19999999552965,
+      19.100000001490116,
+      18.19999999552965,
+      17.299999997019768,
+      16.599999994039536,
+      16.700000002980232,
+      16.5,
+      16.700000002980232,
+      16.5,
+      16.599999994039536,
+      17.299999997019768,
+      16.700000002980232
+    ]
+  },
+  "pan": {
+    "samples": 12,
+    "medianMs": 15.899999998509884,
+    "p95Ms": 17,
+    "valuesMs": [
+      15,
+      15.099999994039536,
+      15.899999998509884,
+      16.600000001490116,
+      16,
+      15.700000002980232,
+      16.700000002980232,
+      15.5,
+      17,
+      15.899999998509884,
+      15.799999997019768,
+      15.699999995529652
+    ]
+  },
+  "zoom": {
+    "samples": 12,
+    "medianMs": 15.5,
+    "p95Ms": 16,
+    "valuesMs": [
+      15.200000002980232,
+      14.700000002980232,
+      14.600000001490116,
+      15.800000004470348,
+      15.899999998509884,
+      16,
+      15,
+      15.5,
+      15.900000005960464,
+      15.700000002980232,
+      15.100000001490116,
+      15.200000002980232
+    ]
+  },
+  "heap": {
+    "initial": {
+      "jsBytes": 10834692,
+      "embedderBytes": 48366056,
+      "backingStorageBytes": 920825
+    },
+    "beforeHistory": {
+      "jsBytes": 16109604,
+      "embedderBytes": 49163024,
+      "backingStorageBytes": 847759
+    },
+    "afterHistory": {
+      "jsBytes": 16752860,
+      "embedderBytes": 49183904,
+      "backingStorageBytes": 849056
+    },
+    "historyGrowthBytes": 643256
+  },
+  "historyEditsMs": 1157.778291999999
+}

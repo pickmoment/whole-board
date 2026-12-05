@@ -60,40 +60,37 @@ test("inclusive and open-ended ranges preserve source rows and indicator warmup 
 test("candle date range applies in properties, persists, undoes, edits and exports the visible period", async ({
   page,
 }) => {
-  await page.addInitScript(
-    (spec) => {
-      if (localStorage.getItem("whole-board-workspace")) return;
-      localStorage.setItem(
-        "whole-board-workspace",
-        JSON.stringify({
-          activeId: "range",
-          boards: [
-            {
-              id: "range",
-              doc: {
-                title: "표시 구간",
-                nodes: [
-                  {
-                    id: "candle",
-                    type: "chart",
-                    x: 180,
-                    y: 140,
-                    w: 620,
-                    h: 400,
-                    text: JSON.stringify(spec),
-                    color: "#ffffff",
-                  },
-                ],
-                edges: [],
-              },
-              view: { x: 0, y: 0, zoom: 1 },
+  await page.addInitScript((spec) => {
+    if (localStorage.getItem("whole-board-workspace")) return;
+    localStorage.setItem(
+      "whole-board-workspace",
+      JSON.stringify({
+        activeId: "range",
+        boards: [
+          {
+            id: "range",
+            doc: {
+              title: "표시 구간",
+              nodes: [
+                {
+                  id: "candle",
+                  type: "chart",
+                  x: 180,
+                  y: 140,
+                  w: 620,
+                  h: 400,
+                  text: JSON.stringify(spec),
+                  color: "#ffffff",
+                },
+              ],
+              edges: [],
             },
-          ],
-        }),
-      );
-    },
-    CANDLE_EXAMPLE,
-  );
+            view: { x: 0, y: 0, zoom: 1 },
+          },
+        ],
+      }),
+    );
+  }, CANDLE_EXAMPLE);
   await page.goto("/");
   const node = page.locator("#node-candle");
   await node.click();
@@ -125,12 +122,13 @@ test("candle date range applies in properties, persists, undoes, edits and expor
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const node = JSON.parse(localStorage.getItem("thoughtspace-board")!)
-          .nodes[0];
-        return JSON.parse(node.text).dateRange?.from;
+        const node = JSON.parse(
+          localStorage.getItem("thoughtspace-board") || "null",
+        )?.nodes[0];
+        return node ? JSON.parse(node.text).dateRange : undefined;
       }),
     )
-    .toBe(from);
+    .toEqual({ from, to });
   await page.reload();
   await expect(node.locator(".chart-candle")).toHaveCount(15);
   await node.click();

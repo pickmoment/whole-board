@@ -335,10 +335,48 @@ test("keyboard navigation scrolls long result lists and also works from a focuse
       .locator(".board-search-results")
       .evaluate((element) => element.scrollTop),
   ).toBeGreaterThan(0);
-  const row = (await last.boundingBox())!;
-  const list = (await panel(page).getByRole("listbox").boundingBox())!;
-  expect(row.y + row.height).toBeLessThanOrEqual(list.y + list.height + 1);
+  await expect
+    .poll(() =>
+      last.evaluate((row) => {
+        const item = row.getBoundingClientRect();
+        const list = row.closest('[role="listbox"]')!.getBoundingClientRect();
+        return item.bottom <= list.bottom + 1;
+      }),
+    )
+    .toBe(true);
   await page.screenshot({ path: "/tmp/whole-board-search-keyboard.png" });
   await query.press("Enter");
   await expect(page.locator("#node-result-34")).toHaveClass(/selected/);
+});
+
+test("the active search result stays visible when rows or the viewport resize", async ({
+  page,
+}) => {
+  await seed(page, {
+    title: "검색 목록 크기 변경",
+    nodes: Array.from({ length: 35 }, (_, index) =>
+      node(`resize-${index}`, "text", `검색 항목 ${index + 1}`),
+    ),
+    edges: [],
+  });
+  await open(page);
+  await panel(page).getByRole("searchbox").fill("검색");
+  const last = results(page).last();
+  await last.focus();
+  await expect(last).toHaveAttribute("aria-selected", "true");
+  await panel(page).getByRole("searchbox").focus();
+  // Model a font/layout change while focus remains in the query input.
+  await page.addStyleTag({
+    content:
+      ".board-search-results{overflow-anchor:none}.board-search .board-search-result{padding-top:30px;padding-bottom:30px}",
+  });
+  const visible = () =>
+    last.evaluate((row) => {
+      const item = row.getBoundingClientRect();
+      const list = row.closest('[role="listbox"]')!.getBoundingClientRect();
+      return item.top >= list.top - 1 && item.bottom <= list.bottom + 1;
+    });
+  await expect.poll(visible).toBe(true);
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await expect.poll(visible).toBe(true);
 });

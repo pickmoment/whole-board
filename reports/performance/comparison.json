@@ -1,0 +1,74 @@
+{
+  "beforeLabel": "baseline",
+  "afterLabel": "optimized",
+  "comparisons": [
+    {
+      "count": 1000,
+      "runs": 3,
+      "phases": {
+        "drag": {
+          "beforeP95Ms": 67.19999999552965,
+          "afterP95Ms": 17.5
+        },
+        "pan": {
+          "beforeP95Ms": 61.79999999701977,
+          "afterP95Ms": 17.100000001490116
+        },
+        "zoom": {
+          "beforeP95Ms": 57.70000000298023,
+          "afterP95Ms": 16.899999998509884
+        }
+      },
+      "initialRenderMs": {
+        "before": 233.64637499999992,
+        "after": 219.58999999999992
+      },
+      "initialHeapBytes": {
+        "before": 7883920,
+        "after": 7780868
+      },
+      "historyGrowthBytes": {
+        "before": 21877260,
+        "after": 666880
+      },
+      "historyEditsMs": {
+        "before": 6074.775207999999,
+        "after": 642.4214580000003
+      }
+    },
+    {
+      "count": 2000,
+      "runs": 3,
+      "phases": {
+        "drag": {
+          "beforeP95Ms": 129.39999999850988,
+          "afterP95Ms": 21.5
+        },
+        "pan": {
+          "beforeP95Ms": 111.5,
+          "afterP95Ms": 16.700000002980232
+        },
+        "zoom": {
+          "beforeP95Ms": 115.10000000149012,
+          "afterP95Ms": 16
+        }
+      },
+      "initialRenderMs": {
+        "before": 321.75708400000076,
+        "after": 314.01387500000055
+      },
+      "initialHeapBytes": {
+        "before": 11051392,
+        "after": 10835628
+      },
+      "historyGrowthBytes": {
+        "before": 43373760,
+        "after": 651120
+      },
+      "historyEditsMs": {
+        "before": 11691.362916999999,
+        "after": 1141.1790419999998
+      }
+    }
+  ]
+}

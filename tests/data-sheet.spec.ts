@@ -98,8 +98,8 @@ test("new sheets support inline edits, cancel, undo, range paste, reload and saf
     .poll(() =>
       page.evaluate(() => {
         const n = JSON.parse(
-          localStorage.getItem("thoughtspace-board")!,
-        ).nodes.find((n: { type: string }) => n.type === "chart");
+          localStorage.getItem("thoughtspace-board") || "null",
+        )?.nodes.find((n: { type: string }) => n.type === "chart");
         return n ? JSON.parse(n.text).data[3]?.[1] : null;
       }),
     )
@@ -366,8 +366,8 @@ test("row numbers are configurable in the inspector, persist and export without 
     .poll(() =>
       page.evaluate(() => {
         const node = JSON.parse(
-          localStorage.getItem("thoughtspace-board")!,
-        ).nodes.find((node: { type: string }) => node.type === "chart");
+          localStorage.getItem("thoughtspace-board") || "null",
+        )?.nodes.find((node: { type: string }) => node.type === "chart");
         return node ? JSON.parse(node.text).showRowNumbers : null;
       }),
     )
@@ -564,8 +564,8 @@ test("sheet arrow, Enter and Tab navigation commits values without moving the bo
     .poll(() =>
       page.evaluate(() => {
         const node = JSON.parse(
-          localStorage.getItem("thoughtspace-board")!,
-        ).nodes.find((node: { type: string }) => node.type === "chart");
+          localStorage.getItem("thoughtspace-board") || "null",
+        )?.nodes.find((node: { type: string }) => node.type === "chart");
         return node ? JSON.parse(node.text).data[1][1] : null;
       }),
     )

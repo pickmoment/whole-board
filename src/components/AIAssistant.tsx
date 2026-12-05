@@ -1,32 +1,32 @@
-import { itemLineHeight } from "../lib/typography";
-import { AIToolError, validateAIMermaid } from "../lib/ai-tools";
-import { mergeAIProposal } from "../lib/ai-merge";
-import { ArrowMarker } from "./ArrowMarker";
-import { edgeDash } from "../lib/edge-style";
-import { useEffect, useRef, useState, useLayoutEffect } from "react";
-import type { ReactNode, CSSProperties } from "react";
-import { Sparkles, X, Settings, Check, Square, Plus } from "lucide-react";
-import type { Doc, Item } from "../lib/board-types";
+import { Check, Plus, Settings, Sparkles, Square, X } from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { AIMode, AIProposal } from "../lib/ai";
 import {
   AI_EFFORTS,
-  DEFAULT_AI_SETTINGS,
   AI_SETTINGS_KEY,
   aiContext,
+  DEFAULT_AI_SETTINGS,
   generateAI,
   loadAIModels,
   loadAISettings,
-  prepareAIProposal,
   placeAIAddition,
+  prepareAIProposal,
   validateAISettings,
 } from "../lib/ai";
-import type { AIMode, AIProposal } from "../lib/ai";
-import { selectionBounds, connectionPoint } from "../lib/selection-geometry";
-import { fontFamily } from "../lib/fonts";
+import { mergeAIProposal } from "../lib/ai-merge";
+import { AIToolError, validateAIMermaid } from "../lib/ai-tools";
 import {
-  paintColor,
-  textBackgroundColor,
-  textBackgroundInk,
-} from "../lib/colors";
+  createBoardIndex,
+  edgeZIndex,
+  isItemVisible,
+  layerOpacity,
+  orderedLayerItems,
+} from "../lib/board-layers";
+import { boardItemStyle, edgeGeometry } from "../lib/board-rendering";
+import type { Doc, Item } from "../lib/board-types";
+import { selectionBounds } from "../lib/selection-geometry";
+import { EdgePath } from "./EdgePath";
 
 export function AIAssistant({
   doc,
@@ -162,8 +162,18 @@ export function AIAssistant({
       setBusy(false);
     }
   };
+  const previewIndex = useMemo(
+    () => (proposal ? createBoardIndex(proposal.doc) : null),
+    [proposal],
+  );
   const previewNodes =
-    proposal?.doc.nodes.filter((n) => proposal.ids.includes(n.id)) || [];
+    proposal && previewIndex
+      ? orderedLayerItems(proposal.doc, previewIndex).filter(
+          (node) =>
+            proposal.ids.includes(node.id) &&
+            isItemVisible(proposal.doc, node, previewIndex),
+        )
+      : [];
   const bounds = selectionBounds(previewNodes),
     scale = bounds
       ? Math.min(
@@ -513,58 +523,42 @@ export function AIAssistant({
                       transform: `translate(${Math.max(12, (previewWidth - bounds.w * scale) / 2)}px,12px) scale(${scale})`,
                     }}
                   >
-                    <svg className="edges" width="1" height="1">
-                      {proposal.doc.edges
-                        .filter(
-                          (e) =>
-                            proposal.ids.includes(e.from) &&
-                            proposal.ids.includes(e.to),
-                        )
-                        .map((e) => {
-                          const a = previewNodes.find((n) => n.id === e.from)!,
-                            b = previewNodes.find((n) => n.id === e.to)!,
-                            start = connectionPoint(a, e.fromPort ?? true),
-                            end = connectionPoint(b, e.toPort ?? false);
-                          return (
-                            <g key={e.id}>
-                              <defs>
-                                <ArrowMarker
-                                  id={`ai-${e.id}-start`}
-                                  type={e.startArrow ?? "none"}
-                                  color={e.color}
-                                  width={e.strokeWidth ?? 1.5}
-                                />
-                                <ArrowMarker
-                                  id={`ai-${e.id}-end`}
-                                  type={e.endArrow ?? "open"}
-                                  color={e.color}
-                                  width={e.strokeWidth ?? 1.5}
-                                />
-                              </defs>
-                              <line
-                                x1={start.x - bounds.x}
-                                y1={start.y - bounds.y}
-                                x2={end.x - bounds.x}
-                                y2={end.y - bounds.y}
-                                stroke={e.color}
-                                strokeWidth={e.strokeWidth ?? 1.5}
-                                strokeDasharray={edgeDash(e)}
-                                strokeLinecap="round"
-                                markerStart={
-                                  (e.startArrow ?? "none") === "none"
-                                    ? undefined
-                                    : `url(#ai-${e.id}-start)`
-                                }
-                                markerEnd={
-                                  (e.endArrow ?? "open") === "none"
-                                    ? undefined
-                                    : `url(#ai-${e.id}-end)`
-                                }
-                              />
-                            </g>
-                          );
-                        })}
-                    </svg>
+                    {proposal.doc.edges
+                      .filter(
+                        (edge) =>
+                          previewNodes.some((node) => node.id === edge.from) &&
+                          previewNodes.some((node) => node.id === edge.to),
+                      )
+                      .map((edge) => {
+                        const from = previewIndex!.nodesById.get(edge.from)!;
+                        const to = previewIndex!.nodesById.get(edge.to)!;
+                        return (
+                          <svg
+                            className="edges"
+                            width="1"
+                            height="1"
+                            key={edge.id}
+                            style={{
+                              zIndex: edgeZIndex(
+                                proposal.doc,
+                                from,
+                                to,
+                                previewIndex!,
+                              ),
+                            }}
+                          >
+                            <EdgePath
+                              edge={edge}
+                              d={edgeGeometry(edge, from, to, bounds).path}
+                              markerId={`ai-${edge.id}`}
+                              opacity={Math.min(
+                                layerOpacity(proposal.doc, from, previewIndex!),
+                                layerOpacity(proposal.doc, to, previewIndex!),
+                              )}
+                            />
+                          </svg>
+                        );
+                      })}
                     {previewNodes.map((n) => (
                       <div
                         key={n.id}
@@ -572,49 +566,12 @@ export function AIAssistant({
                         data-auto-fit={n.autoFit}
                         style={
                           {
-                            left: n.x - bounds.x,
-                            top: n.y - bounds.y,
-                            width: n.w / (n.scale ?? 1),
-                            height: n.h / (n.scale ?? 1),
-                            transform: `rotate(${n.rotation ?? 0}deg) scale(${n.scale ?? 1})`,
-                            transformOrigin: "top left",
-                            color:
-                              n.type === "text"
-                                ? textBackgroundInk(
-                                    n,
-                                    proposal.doc.background?.color,
-                                  )
-                                : undefined,
-                            background:
-                              n.type === "text"
-                                ? textBackgroundColor(n)
-                                : [
-                                      "pen",
-                                      "path",
-                                      "diamond",
-                                      "mindmap",
-                                    ].includes(n.type)
-                                  ? "transparent"
-                                  : paintColor(n.color, n.opacity),
-                            "--node-color": paintColor(n.color, n.opacity),
-                            "--item-text-align": n.textAlign,
-                            "--item-vertical-align":
-                              n.verticalAlign === "top"
-                                ? "flex-start"
-                                : n.verticalAlign === "bottom"
-                                  ? "flex-end"
-                                  : n.verticalAlign === "middle"
-                                    ? "center"
-                                    : undefined,
-                            "--item-font": fontFamily(
-                              n.font || proposal.doc.font,
-                            ),
-                            "--item-font-size": `${n.fontSize ?? proposal.doc.fontSize ?? 16}px`,
-                            "--item-line-height": itemLineHeight(
-                              n,
+                            ...boardItemStyle(
                               proposal.doc,
+                              n,
+                              bounds,
+                              previewIndex!,
                             ),
-                            fontFamily: fontFamily(n.font || proposal.doc.font),
                           } as CSSProperties
                         }
                       >

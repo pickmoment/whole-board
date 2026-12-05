@@ -281,3 +281,58 @@ test("AI launcher reopens the draft from board preview in fullscreen", async ({
   expect((await saved(page)).nodes).toEqual(original.nodes);
   expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(true);
 });
+
+test("AI review preserves layer visibility, opacity and stacking in both versions", async ({
+  page,
+}) => {
+  const layered: Doc = {
+    ...original,
+    layers: [
+      { id: "default", name: "기본", visibility: "visible", locked: false },
+      {
+        id: "upper",
+        name: "위",
+        visibility: "dimmed",
+        opacity: 0.4,
+        locked: false,
+      },
+      { id: "hidden", name: "숨김", visibility: "hidden", locked: false },
+    ],
+    nodes: original.nodes.map((node, index) => ({
+      ...node,
+      layerId: index === 0 ? "upper" : index === 1 ? "hidden" : "default",
+    })),
+  };
+  await page.addInitScript(
+    (doc) => localStorage.setItem("thoughtspace-board", JSON.stringify(doc)),
+    layered,
+  );
+  await generate(page);
+  await page
+    .getByRole("button", { name: "보드에서 미리보기", exact: true })
+    .click();
+  const preview = page.getByRole("region", {
+    name: "AI 보드 변경 미리보기",
+    exact: true,
+  });
+  const changed = preview.locator('[data-review-node-id="changed"]');
+  const kept = preview.locator('[data-review-node-id="kept"]');
+  await expect(changed).toHaveCSS("opacity", "0.4");
+  await expect(changed).toHaveCSS("z-index", "5");
+  await expect(kept).toHaveCSS("z-index", "2");
+  await expect(preview.locator('[data-review-node-id="deleted"]')).toHaveCount(
+    0,
+  );
+  await expect(preview.locator('[data-review-edge-id="old-edge"]')).toHaveCount(
+    0,
+  );
+  await expect(
+    preview.locator('[data-review-edge-id][data-change="added"]'),
+  ).toHaveAttribute("opacity", "0.4");
+  await preview.getByRole("button", { name: "원본 보기", exact: true }).click();
+  await expect(changed).toHaveCSS("opacity", "0.4");
+  await expect(changed).toHaveCSS("z-index", "5");
+  await expect(preview.locator('[data-review-node-id="deleted"]')).toHaveCount(
+    0,
+  );
+});

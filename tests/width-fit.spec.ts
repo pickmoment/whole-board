@@ -1,3 +1,4 @@
+import { waitForTextFonts } from "./helpers/fonts";
 import { editItemContent } from "./helpers/content-editor";
 import { expect, test } from "@playwright/test";
 
@@ -31,7 +32,7 @@ test("fitting both dimensions keeps long Markdown lines wider than 640px", async
     );
   });
   await page.goto("/");
-  await page.evaluate(() => document.fonts.ready);
+  await waitForTextFonts(page.locator("#node-fit .markdown-body"));
   await page.locator("#node-fit").click();
   await page
     .getByRole("button", { name: "가로·높이 맞춤", exact: true })
@@ -86,7 +87,7 @@ for (const type of ["text", "rect", "sticky", "ellipse", "diamond"]) {
       );
     }, type);
     await page.goto("/");
-    await page.evaluate(() => document.fonts.ready);
+    await waitForTextFonts(page.locator("#node-fit .markdown-body"));
     await page.locator("#node-fit").click();
     await page.getByRole("button", { name: "가로 맞춤", exact: true }).click();
     const metrics = await page.locator("#node-fit").evaluate((el) => {
@@ -164,7 +165,7 @@ test("width fit preserves one line across fonts, inline formatting and intrinsic
       await page
         .getByRole("combobox", { name: "항목 글꼴" })
         .selectOption(font);
-      await page.evaluate(() => document.fonts.ready);
+      await waitForTextFonts(page.locator("#node-fit .markdown-body"));
       for (const text of [
         "가로 맞춤을 누르면 한 줄이 아래로 내려갑니다.",
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789",
@@ -228,7 +229,7 @@ test("width fit preserves explicit line breaks while rich text and table cells s
     );
   });
   await page.goto("/");
-  await page.evaluate(() => document.fonts.ready);
+  await waitForTextFonts(page.locator("#node-plain .markdown-body"));
   await page.locator("#node-plain").click();
   await page.getByRole("button", { name: "가로 맞춤", exact: true }).click();
   await expect(page.locator("#node-plain .markdown-body br")).toHaveCount(1);

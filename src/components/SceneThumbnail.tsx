@@ -1,26 +1,24 @@
+import type { CSSProperties, ReactNode } from "react";
 import {
-  itemZIndex,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { backgroundStyle } from "../lib/board-background";
+import {
+  createBoardIndex,
   edgeZIndex,
   isItemVisible,
   layerOpacity,
   orderedLayerItems,
 } from "../lib/board-layers";
-import { EdgePath } from "./EdgePath";
-import { useEffect, useLayoutEffect, useRef, useState, useId } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import { boardItemStyle, edgeGeometry } from "../lib/board-rendering";
 import type { BoardScene, Doc, Item } from "../lib/board-types";
-import { backgroundStyle } from "../lib/board-background";
-import {
-  connectionPoint,
-  itemBounds,
-  itemRotation,
-} from "../lib/selection-geometry";
-import { fontFamily } from "../lib/fonts";
-import {
-  paintColor,
-  textBackgroundColor,
-  textBackgroundInk,
-} from "../lib/colors";
+import { itemBounds } from "../lib/selection-geometry";
+import { EdgePath } from "./EdgePath";
 export function SceneThumbnail({
   scene,
   doc,
@@ -57,11 +55,12 @@ export function SceneThumbnail({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+  const docIndex = useMemo(() => createBoardIndex(doc), [doc]);
   const scale = Math.min(size.w / scene.w, size.h / scene.h),
-    nodes = orderedLayerItems(doc).filter((n) => {
+    nodes = orderedLayerItems(doc, docIndex).filter((n) => {
       const b = itemBounds(n);
       return (
-        isItemVisible(doc, n) &&
+        isItemVisible(doc, n, docIndex) &&
         b.x < scene.x + scene.w &&
         b.x + b.w > scene.x &&
         b.y < scene.y + scene.h &&
@@ -116,30 +115,32 @@ export function SceneThumbnail({
             </defs>
           </svg>
           {doc.edges.map((e) => {
-            const a = doc.nodes.find((n) => n.id === e.from),
-              b = doc.nodes.find((n) => n.id === e.to);
-            if (!a || !b || !isItemVisible(doc, a) || !isItemVisible(doc, b))
+            const a = docIndex.nodesById.get(e.from),
+              b = docIndex.nodesById.get(e.to);
+            if (
+              !a ||
+              !b ||
+              !isItemVisible(doc, a, docIndex) ||
+              !isItemVisible(doc, b, docIndex)
+            )
               return null;
-            const right = b.x + b.w / 2 >= a.x + a.w / 2,
-              start = connectionPoint(a, e.fromPort ?? right),
-              end = connectionPoint(b, e.toPort ?? !right),
-              length = Math.max(
-                45,
-                Math.hypot(end.x - start.x, end.y - start.y) / 2,
-              );
+            const { path } = edgeGeometry(e, a, b, scene);
             return (
               <svg
                 className="edges"
                 width="1"
                 height="1"
                 key={e.id}
-                style={{ zIndex: edgeZIndex(doc, a, b) }}
+                style={{ zIndex: edgeZIndex(doc, a, b, docIndex) }}
               >
                 <EdgePath
                   edge={e}
-                  opacity={Math.min(layerOpacity(doc, a), layerOpacity(doc, b))}
+                  opacity={Math.min(
+                    layerOpacity(doc, a, docIndex),
+                    layerOpacity(doc, b, docIndex),
+                  )}
                   markerId={`${marker}-${e.id}`}
-                  d={`M${start.x - scene.x} ${start.y - scene.y} C${start.x + start.dx * length - scene.x} ${start.y + start.dy * length - scene.y},${end.x + end.dx * length - scene.x} ${end.y + end.dy * length - scene.y},${end.x - scene.x} ${end.y - scene.y}`}
+                  d={path}
                 />
               </svg>
             );
@@ -151,42 +152,7 @@ export function SceneThumbnail({
               data-auto-fit={n.autoFit}
               style={
                 {
-                  opacity: layerOpacity(doc, n),
-                  left: n.x - scene.x,
-                  top: n.y - scene.y,
-                  width: n.w / (n.scale ?? 1),
-                  height: n.h / (n.scale ?? 1),
-                  transform: `translate(${n.w / 2}px,${n.h / 2}px) rotate(${itemRotation(n)}deg) translate(${-n.w / 2}px,${-n.h / 2}px) scale(${n.scale ?? 1})`,
-                  transformOrigin: "0 0",
-                  background:
-                    n.type === "text"
-                      ? textBackgroundColor(n)
-                      : ["pen", "path", "diamond", "image", "mindmap"].includes(
-                            n.type,
-                          )
-                        ? "transparent"
-                        : paintColor(n.color, n.opacity),
-                  "--node-color": paintColor(n.color, n.opacity),
-                  "--item-font": fontFamily(n.font || doc.font),
-                  "--item-font-size": `${n.fontSize ?? doc.fontSize ?? 16}px`,
-                  "--item-line-height": n.lineHeight ?? doc.lineHeight ?? 1.8,
-                  "--item-text-align": n.textAlign,
-                  "--item-vertical-align":
-                    n.verticalAlign === "top"
-                      ? "flex-start"
-                      : n.verticalAlign === "bottom"
-                        ? "flex-end"
-                        : n.verticalAlign === "middle"
-                          ? "center"
-                          : undefined,
-                  fontFamily: fontFamily(n.font || doc.font),
-                  color:
-                    n.type === "text"
-                      ? textBackgroundInk(n, doc.background?.color)
-                      : n.color === "#243e35" && (n.opacity ?? 1) > 0.6
-                        ? "#fff"
-                        : undefined,
-                  zIndex: itemZIndex(doc, n),
+                  ...boardItemStyle(doc, n, scene, docIndex),
                 } as CSSProperties
               }
             >

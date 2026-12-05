@@ -1,0 +1,594 @@
+/* The selection tool reserves background dragging for marquee selection. */
+.selection-marquee {
+  position: absolute;
+  pointer-events: none !important;
+  z-index: 8;
+  border: 1px solid #6f9362;
+  background: #8da87720;
+  box-sizing: border-box;
+}
+.tool-select .canvas-tip {
+  letter-spacing: 0;
+}
+.tool-hand:active {
+  cursor: grabbing;
+}
+/* Render Markdown inside movable canvas elements without inheriting flex/pre-wrap. */
+.markdown-body {
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: inherit;
+  font-weight: inherit;
+  text-align: inherit;
+}
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+.markdown-body > :last-child {
+  margin-bottom: 0;
+}
+.markdown-body p {
+  margin: 0.5em 0;
+}
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  line-height: 1.35;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  margin: 0.55em 0 0.35em;
+}
+.markdown-body h1 {
+  font-size: 1.8em;
+}
+.markdown-body h2 {
+  font-size: 1.5em;
+}
+.markdown-body h3 {
+  font-size: 1.25em;
+}
+.markdown-body h4 {
+  font-size: 1.1em;
+}
+.markdown-body strong {
+  font-weight: 750;
+}
+.markdown-body em {
+  font-style: italic;
+}
+.markdown-body ul,
+.markdown-body ol {
+  text-align: left;
+  padding-left: 1.5em;
+  margin: 0.45em 0;
+}
+.markdown-body li {
+  margin: 0.1em 0;
+}
+.markdown-body li > p {
+  margin: 0;
+}
+.markdown-body ul.contains-task-list {
+  list-style: none;
+  padding-left: 0.15em;
+}
+.markdown-body input[type="checkbox"] {
+  margin-right: 0.5em;
+  accent-color: #6d895a;
+  vertical-align: middle;
+}
+.markdown-body code {
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.85em;
+  background: #536d4712;
+  border: 1px solid #536d4712;
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+  white-space: pre-wrap;
+}
+.markdown-body pre {
+  margin: 0.7em 0;
+  background: #31412c0b;
+  border: 1px solid #758a631a;
+  border-radius: 6px;
+  padding: 0.65em 0.8em;
+  text-align: left;
+  white-space: pre-wrap;
+  tab-size: 2;
+  font-size: 0.85em;
+  line-height: 1.6;
+}
+.markdown-body pre code {
+  font-size: 1em;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.markdown-body blockquote {
+  border-left: 3px solid #9eae8d;
+  margin: 0.6em 0;
+  padding: 0.1em 0.8em;
+  color: #829073;
+  text-align: left;
+}
+.markdown-body a {
+  color: #587d4b;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.85em;
+  margin: 0.6em 0;
+}
+.markdown-body th,
+.markdown-body td {
+  padding: 0.25em 0.55em;
+  border: 1px solid #87977345;
+  min-width: 35px;
+}
+.markdown-body th {
+  background: #7b906014;
+  font-weight: 650;
+}
+.markdown-body hr {
+  border: 0;
+  border-top: 1px solid #87977355;
+  margin: 0.8em 0;
+}
+.markdown-body img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+  border-radius: 4px;
+}
+.node-text:has(> .markdown-body) {
+  overflow: hidden;
+}
+.node-text.node-text:has(> .markdown-body) {
+  display: flex;
+}
+.node-text > .markdown-body {
+  max-height: 100%;
+  overflow: hidden;
+}
+.node-text.node-text .node-text > .markdown-body {
+  text-align: left;
+}
+.node-sticky .markdown-body h1 {
+  font-size: 1.5em;
+}
+.node-sticky .markdown-body h2 {
+  font-size: 1.3em;
+}
+.frame-title .markdown-body {
+  font-size: inherit;
+}
+.markdown-help {
+  font-size: 9px;
+  color: #91a080;
+  margin-top: 9px;
+}
+.markdown-help summary {
+  cursor: pointer;
+  user-select: none;
+  padding: 4px 0;
+  color: #7f956b;
+}
+.markdown-help > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px 6px;
+  padding: 11px 0;
+  border-bottom: 1px solid #e9eedf;
+}
+.markdown-help code {
+  font:
+    8px/1.6 "SFMono-Regular",
+    monospace;
+  white-space: normal;
+  color: #778e64;
+}
+.markdown-help > div > span {
+  font-size: 8px;
+  color: #a1ae94;
+}
+.markdown-help p {
+  font-size: 8px;
+  line-height: 1.8;
+  color: #a4af98;
+}
+.node-sticky .inline-editor {
+  font:
+    13px/1.9 "SFMono-Regular",
+    Consolas,
+    monospace !important;
+  text-align: left;
+}
+.node-text .inline-editor {
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 13px !important;
+}
+/* Formula completion and searchable unit/function reference. */
+.formula-input-wrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.formula-input-wrap input[role="combobox"] {
+  width: 100%;
+}
+.formula-typing-hint {
+  display: block;
+  font-size: 8px;
+  color: #a3b092;
+  margin-top: 8px;
+  line-height: 1.8;
+}
+.formula-suggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background: #fff;
+  border: 1px solid #dce5d1;
+  box-shadow: 0 10px 35px #34452b21;
+  border-radius: 8px;
+  overflow: hidden;
+  text-align: left;
+  min-width: 185px;
+  animation: panel-in 0.1s ease;
+}
+.suggestion-caption {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 9px;
+  font-size: 8px;
+  letter-spacing: 0.2px;
+  color: #91a47f;
+  background: #fafcf7;
+  border-bottom: 1px solid #edf1e6;
+}
+.suggestion-caption > span {
+  margin-left: auto;
+  font-size: 7px;
+  color: #adb99d;
+}
+.formula-suggestions > button {
+  display: flex;
+  width: 100%;
+  padding: 6px 9px;
+  gap: 9px;
+  text-align: left;
+  justify-content: flex-start;
+  border-bottom: 1px solid #f1f4ec;
+  min-height: 37px;
+  align-items: center;
+}
+.formula-suggestions > button.active {
+  background: #edf3e6;
+}
+.formula-suggestions code {
+  min-width: 49px;
+  font:
+    11px/1.4 "SFMono-Regular",
+    Consolas,
+    monospace;
+  color: #5c794b;
+  max-width: 80px;
+  overflow-wrap: anywhere;
+}
+.formula-suggestions button > span:not(.suggestion-type) {
+  font-size: 10px;
+  color: #7f9270;
+  flex: 1;
+  min-width: 0;
+}
+.formula-suggestions small {
+  display: block;
+  font-size: 8px;
+  color: #a3b194;
+  margin-top: 2px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.formula-suggestions .suggestion-type {
+  font-size: 7px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: #e7eddf;
+  color: #9aaa8b;
+  flex-shrink: 0;
+}
+.suggestion-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  background: #fafcf7;
+  font-size: 7px;
+  color: #a7b29a;
+}
+.suggestion-help > span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.suggestion-help kbd {
+  font-size: 7px;
+  padding: 1px 3px;
+  border-color: #e0e7d6;
+  background: #fff;
+  color: #95a683;
+}
+.math-reference {
+  margin-top: 12px;
+  border: 1px solid #e2e9d8;
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+.reference-toggle {
+  width: 100%;
+  padding: 10px;
+  justify-content: flex-start;
+  gap: 8px;
+  text-align: left;
+  background: #f7faf2;
+  color: #81956d;
+}
+.reference-toggle > span {
+  font-size: 11px;
+  font-weight: 550;
+  flex: 1;
+}
+.reference-toggle small {
+  display: block;
+  font-size: 8px;
+  font-weight: 400;
+  color: #a2b091;
+  margin-top: 4px;
+}
+.reference-toggle > svg:last-child {
+  transition: transform 0.2s;
+}
+.reference-toggle .rotated {
+  transform: rotate(180deg);
+}
+.reference-body {
+  padding: 0 10px 10px;
+}
+.reference-tabs {
+  display: flex;
+  gap: 3px;
+  border-bottom: 1px solid #e8eedf;
+  margin: 0 0 9px;
+  padding-top: 5px;
+}
+.reference-tabs button {
+  font-size: 9px;
+  color: #a2af95;
+  padding: 7px 8px;
+  border-bottom: 2px solid transparent;
+  border-radius: 3px 3px 0 0;
+  flex: 1;
+  white-space: nowrap;
+}
+.reference-tabs button[aria-selected="true"] {
+  color: #6c8957;
+  border-bottom-color: #8ba773;
+  background: #f7f9f3;
+}
+.reference-search-row {
+  display: flex;
+  gap: 6px;
+}
+.reference-search-row > .search-box {
+  padding: 8px;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+.reference-search-row > .search-box input {
+  font-size: 9px;
+}
+.reference-search-row select {
+  font-size: 9px;
+  border: 1px solid #e3e9d9;
+  border-radius: 5px;
+  color: #8b9b7d;
+  background: #f9fbf5;
+  padding: 5px;
+  width: 93px;
+  outline: none;
+}
+.reference-count {
+  font-size: 8px;
+  color: #96a787;
+  padding: 12px 1px 8px;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.reference-count > span {
+  font-size: 7px;
+  color: #b1bda4;
+}
+.reference-list {
+  max-height: 180px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d5e0c8 transparent;
+}
+.reference-list > button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+  border-bottom: 1px solid #eff3e9;
+  padding: 6px 4px;
+  text-align: left;
+  min-height: 39px;
+  border-radius: 3px;
+}
+.reference-list > button:hover {
+  background: #f2f6eb;
+}
+.reference-list > button > code {
+  font:
+    11px/1.4 "SFMono-Regular",
+    monospace;
+  color: #6e885c;
+  min-width: 48px;
+  max-width: 100px;
+  overflow-wrap: anywhere;
+}
+.reference-list > button > span {
+  flex: 1;
+  min-width: 0;
+}
+.reference-list strong {
+  font-size: 10px;
+  font-weight: 500;
+  color: #81966e;
+}
+.reference-list small {
+  font:
+    8px/1.5 "SFMono-Regular",
+    monospace;
+  color: #adb99f;
+  display: block;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+  font-size: 9px;
+}
+.reference-list svg {
+  color: #b4c0a6;
+}
+.reference-note {
+  font-size: 9px;
+  color: #a5b199;
+  line-height: 1.9;
+  padding-top: 9px;
+  border-top: 1px solid #edf1e6;
+  margin: 9px 0 0;
+}
+.reference-note code {
+  color: #81996b;
+  background: #f3f7ec;
+  padding: 1px 3px;
+  border-radius: 2px;
+  font-size: 8px;
+}
+.reference-empty {
+  font-size: 10px;
+  color: #a1b08f;
+  padding: 20px 5px;
+  text-align: center;
+}
+.syntax-reference {
+  display: grid;
+  gap: 6px;
+}
+.syntax-reference > button {
+  display: grid;
+  gap: 5px;
+  border: 1px solid #e8eedf;
+  border-radius: 5px;
+  text-align: left;
+  justify-content: stretch;
+  padding: 10px;
+  background: #fcfdf9;
+}
+.syntax-reference strong {
+  font-size: 9px;
+  font-weight: 500;
+  color: #82986e;
+}
+.syntax-reference code {
+  font-size: 10px;
+  color: #6c8858;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.syntax-reference span {
+  font-size: 8px;
+  color: #a7b49a;
+}
+.math-edit-input {
+  margin-top: 20px;
+}
+.inspector .formula-input {
+  font-size: 13px;
+  padding: 10px;
+}
+.inspector .formula-suggestions > button {
+  padding: 7px;
+  gap: 6px;
+}
+.inspector .formula-suggestions small {
+  display: none;
+}
+.inspector .suggestion-help {
+  gap: 5px;
+}
+.inspector .formula-suggestions code {
+  font-size: 10px;
+  min-width: 45px;
+}
+@media (max-width: 900px) {
+  .reference-tabs button {
+    font-size: 9px;
+    padding: 7px 8px;
+  }
+  .reference-search-row {
+    flex-wrap: wrap;
+  }
+  .reference-search-row select {
+    font-size: 8px;
+    width: 87px;
+  }
+  .formula-suggestions > button {
+    padding: 6px 9px;
+    min-height: 37px;
+  }
+  .formula-suggestions code {
+    min-width: 44px;
+  }
+  .formula-suggestions small {
+    font-size: 7px;
+  }
+  .reference-list {
+    max-height: 180px;
+  }
+}
+.formula-input-help {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.formula-input-help .formula-typing-hint {
+  margin: 0;
+  font-size: 7px;
+}
+.formula-input-help > button {
+  padding: 3px;
+  font-size: 8px;
+  color: #819b6b;
+  white-space: nowrap;
+  border-radius: 3px;
+}

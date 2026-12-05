@@ -102,9 +102,9 @@ test("iframe items support URL editing, interaction, resizing, undo and reload",
     .poll(() =>
       page.evaluate(
         () =>
-          JSON.parse(localStorage.getItem("thoughtspace-board")!).nodes.find(
-            (n: { type: string }) => n.type === "embed",
-          )?.text,
+          JSON.parse(
+            localStorage.getItem("thoughtspace-board") || "null",
+          )?.nodes.find((n: { type: string }) => n.type === "embed")?.text,
       ),
     )
     .toBe(source);
@@ -257,9 +257,9 @@ test("pasted iframe markup extracts src, preserves player options and survives r
     .poll(() =>
       page.evaluate(
         () =>
-          JSON.parse(localStorage.getItem("thoughtspace-board")!).nodes.find(
-            (n: { type: string }) => n.type === "embed",
-          )?.text,
+          JSON.parse(
+            localStorage.getItem("thoughtspace-board") || "null",
+          )?.nodes.find((n: { type: string }) => n.type === "embed")?.text,
       ),
     )
     .toBe(code);

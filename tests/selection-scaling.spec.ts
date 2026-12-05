@@ -1,3 +1,4 @@
+import { waitForTextFonts } from "./helpers/fonts";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { scaleSelection, selectionBounds } from "../src/lib/selection-geometry";
@@ -110,7 +111,7 @@ async function setup(page: Page) {
     );
   }, nodes);
   await page.goto("/");
-  await page.evaluate(() => document.fonts.ready);
+  await waitForTextFonts(page.locator("#node-text strong"));
   const canvas = (await page.locator(".canvas").boundingBox())!;
   await page.mouse.move(canvas.x + 90, canvas.y + 110);
   await page.mouse.down();

@@ -1,0 +1,315 @@
+/* Code editors keep the draft and preview in independent, bounded panes. */
+.code-item-backdrop {
+  padding: 20px;
+}
+.edit-code-modal.code-item-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(1240px, 100%);
+  height: min(820px, 100%);
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 20px;
+}
+.edit-code-modal.code-item-dialog.is-expanded {
+  width: 100%;
+  height: 100%;
+}
+.code-item-dialog > .panel-header {
+  margin: 0;
+  padding: 0;
+  flex: none;
+}
+.code-item-title,
+.code-item-header-actions,
+.code-item-toolbar,
+.code-item-indent-tools,
+.code-item-footer,
+.code-item-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.code-item-title > svg {
+  color: #789467;
+  flex: none;
+}
+.code-item-title h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.code-item-title p {
+  font-size: 11px;
+  color: #78836e;
+  margin: 4px 0 0;
+}
+.code-item-header-actions {
+  gap: 4px;
+}
+.code-item-toolbar {
+  flex: none;
+  gap: 12px;
+}
+.code-item-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: #67775c;
+  font-size: 11px;
+}
+.code-item-toolbar input {
+  accent-color: #6b8d56;
+}
+.code-item-toolbar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid #dfe6d8;
+  border-radius: 5px;
+  padding: 6px 10px;
+  color: #557149;
+  font-size: 11px;
+  background: #f4f7ef;
+}
+.code-item-indent-tools {
+  gap: 4px;
+}
+.code-item-indent-tools button {
+  font-size: 17px;
+  padding: 2px 10px;
+}
+.code-item-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+}
+.code-item-source,
+.code-item-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #dfe6d8;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #fff;
+}
+.code-item-pane-heading {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-bottom: 1px solid #e5eadd;
+  background: #f7f9f3;
+  font-size: 11px;
+  color: #637656;
+}
+.code-item-pane-heading > span + span {
+  color: #8a9581;
+  font-size: 10px;
+}
+.code-item-input {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #fafbf8;
+}
+.code-item-line-numbers {
+  flex: none;
+  min-width: 42px;
+  padding: 14px 9px;
+  overflow: hidden;
+  text-align: right;
+  user-select: none;
+  color: #9aa690;
+  background: #f1f5eb;
+  border-right: 1px solid #e4eadc;
+}
+.code-item-line-numbers,
+.edit-code-modal.code-item-dialog .code-editor {
+  font:
+    13px/1.75 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+}
+.edit-code-modal.code-item-dialog .code-editor {
+  flex: 1;
+  width: 0;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  resize: none;
+  white-space: pre;
+  overflow: auto;
+  tab-size: 2;
+  background: transparent;
+  color: #324532;
+}
+.code-item-source:focus-within {
+  border-color: #91a97b;
+  box-shadow: 0 0 0 1px #91a97b;
+}
+.code-item-rendered {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  overflow: auto;
+  background: #fff;
+}
+.code-item-rendered-mermaid {
+  padding: 16px;
+}
+.code-item-rendered-mermaid .mermaid-content {
+  min-height: 100%;
+  height: auto;
+}
+.edit-code-modal.code-item-dialog .javascript-canvas-content {
+  min-height: 0;
+}
+.code-item-rendered-canvas {
+  overflow: hidden;
+  padding-top: 36px;
+  background: #f9fbf6;
+}
+.code-item-rendered-canvas .canvas-runtime-controls {
+  opacity: 1;
+  pointer-events: auto;
+  right: 6px;
+}
+.code-item-footer {
+  flex: none;
+  position: relative;
+  justify-content: space-between;
+}
+.code-item-footer-actions {
+  margin-left: auto;
+}
+.code-item-footer .primary-button,
+.code-item-footer .secondary-button {
+  padding: 8px 16px;
+}
+.code-item-help summary {
+  color: #728365;
+  font-size: 11px;
+  cursor: pointer;
+}
+.code-item-help > div {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  z-index: 5;
+  width: min(440px, 100%);
+  max-height: min(360px, 55dvh);
+  overflow: auto;
+  background: #fffefa;
+  border: 1px solid #dce5d3;
+  padding: 14px;
+  border-radius: 7px;
+  box-shadow: 0 8px 24px #243e3520;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #596d4e;
+}
+.code-item-help p {
+  margin: 0 0 10px;
+}
+.code-item-help p:last-child {
+  margin-bottom: 0;
+}
+.code-item-help code,
+.code-item-help pre {
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.code-item-mobile-tabs {
+  display: none;
+}
+@media (max-width: 760px) {
+  .code-item-backdrop {
+    padding: 8px;
+  }
+  .edit-code-modal.code-item-dialog {
+    width: 100%;
+    height: 100%;
+    padding: 12px;
+    gap: 10px;
+  }
+  .code-item-title h2 {
+    font-size: 15px;
+  }
+  .code-item-title p,
+  .code-item-expand {
+    display: none;
+  }
+  .code-item-toolbar {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .code-item-toolbar label {
+    font-size: 10px;
+  }
+  .code-item-toolbar button {
+    padding: 5px 7px;
+  }
+  .code-item-mobile-tabs {
+    display: flex;
+    gap: 3px;
+  }
+  .code-item-mobile-tabs button[aria-selected="true"] {
+    background: #e4eddc;
+    border-color: #a5b994;
+    color: #3e5b34;
+  }
+  .code-item-indent-tools {
+    margin-left: auto;
+  }
+  .code-item-toolbar label {
+    margin-left: 0;
+  }
+  .code-item-panes {
+    display: flex;
+    gap: 0;
+  }
+  .code-item-source,
+  .code-item-preview {
+    flex: 1;
+  }
+  .code-item-dialog[data-mobile-view="edit"] .code-item-preview,
+  .code-item-dialog[data-mobile-view="preview"] .code-item-source {
+    display: none;
+  }
+  .code-item-line-numbers {
+    min-width: 32px;
+    padding: 12px 6px;
+  }
+  .code-item-line-numbers,
+  .edit-code-modal.code-item-dialog .code-editor {
+    font-size: 16px;
+  }
+  .edit-code-modal.code-item-dialog .code-editor {
+    padding: 12px 10px;
+  }
+  .code-item-footer .primary-button,
+  .code-item-footer .secondary-button {
+    padding: 7px 13px;
+  }
+}

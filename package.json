@@ -7,7 +7,9 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "playwright test"
+    "test": "playwright test",
+    "benchmark": "npm run build && playwright test --config=playwright.perf.config.ts",
+    "benchmark:report": "node scripts/performance-report.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",

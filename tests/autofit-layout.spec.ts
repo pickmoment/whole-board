@@ -1,3 +1,4 @@
+import { waitForTextFonts } from "./helpers/fonts";
 import { editItemContent } from "./helpers/content-editor";
 import { expect, test } from "@playwright/test";
 async function saved(page: any) {
@@ -32,7 +33,7 @@ test.beforeEach(async ({ page }) => {
     );
   });
   await page.goto("/");
-  await page.evaluate(() => document.fonts.ready);
+  await waitForTextFonts(page.locator("#node-note .markdown-body"));
   await page.locator("#node-note").click();
 });
 test("continuous content fitting follows text changes and manual size changes disable it", async ({
@@ -144,11 +145,28 @@ test("width fit keeps height and position, persists and toggles off without resi
   await expect
     .poll(async () => (await page.locator("#node-note").boundingBox())!.width)
     .toBeGreaterThan(before.width + 30);
+  // New characters can load another web-font subset and trigger a final fit.
+  // Wait for the edited content and its current on-screen width to be saved.
+  await waitForTextFonts(page.locator("#node-note .markdown-body"));
+  await expect
+    .poll(async () => {
+      const node = await saved(page);
+      const box = await page.locator("#node-note").boundingBox();
+      return {
+        text: node?.text,
+        autoFit: node?.autoFit,
+        widthMatches: node?.w === box?.width,
+      };
+    })
+    .toEqual({
+      text: "가로로 길어지는 메모입니다. 높이는 유지하면서 내용을 한 줄에 표시합니다.",
+      autoFit: "width",
+      widthMatches: true,
+    });
   const after = (await page.locator("#node-note").boundingBox())!;
   expect(after.height).toBeCloseTo(before.height);
   expect(after.x).toBeCloseTo(before.x);
   expect(after.y).toBeCloseTo(before.y);
-  await expect.poll(async () => (await saved(page))?.autoFit).toBe("width");
   await page.reload();
   await page.locator("#node-note").click();
   await expect(

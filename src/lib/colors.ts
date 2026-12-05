@@ -56,3 +56,14 @@ export function textBackgroundInk(
       .join("");
   return boardInk(blended);
 }
+
+export const boardPalette = [
+  "#ffffff",
+  "#f5e7a4",
+  "#e1ebdd",
+  "#e8e2f2",
+  "#f5daca",
+  "#dce9f4",
+  "#f2dce4",
+  "#243e35",
+];

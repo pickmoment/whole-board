@@ -1,22 +1,18 @@
-import { itemLineHeight } from "../lib/typography";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Maximize, Minus, Plus } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Minus, Plus, Maximize } from "lucide-react";
-import type { Doc, Item, View } from "../lib/board-types";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { backgroundStyle } from "../lib/board-background";
 import {
-  itemBounds,
-  itemRotation,
-  selectionBounds,
-  connectionPoint,
-} from "../lib/selection-geometry";
+  createBoardIndex,
+  edgeZIndex,
+  isItemVisible,
+  layerOpacity,
+  orderedLayerItems,
+} from "../lib/board-layers";
+import { boardItemStyle, edgeGeometry } from "../lib/board-rendering";
+import type { Doc, Item, View } from "../lib/board-types";
 import type { Bounds } from "../lib/selection-geometry";
-import { fontFamily } from "../lib/fonts";
-import {
-  paintColor,
-  textBackgroundColor,
-  textBackgroundInk,
-} from "../lib/colors";
+import { itemBounds, selectionBounds } from "../lib/selection-geometry";
 import { EdgePath } from "./EdgePath";
 
 type ChangeKind = "added" | "modified" | "removed";
@@ -94,6 +90,9 @@ export function AIBoardPreview({
     }
     return entries;
   }, [before, after, nodeChanges, edgeChanges]);
+  const beforeIndex = useMemo(() => createBoardIndex(before), [before]);
+  const afterIndex = useMemo(() => createBoardIndex(after), [after]);
+  const docIndex = mode === "before" ? beforeIndex : afterIndex;
   const doc = mode === "before" ? before : after;
   const removedNodes =
     mode === "after"
@@ -335,30 +334,45 @@ export function AIBoardPreview({
           transform: `translate(${view.x}px,${view.y}px) scale(${view.zoom})`,
         }}
       >
-        <svg className="edges" width="1" height="1">
-          {edges.map((edge) => {
-            const a =
-              doc.nodes.find((node) => node.id === edge.from) ||
-              before.nodes.find((node) => node.id === edge.from);
-            const b =
-              doc.nodes.find((node) => node.id === edge.to) ||
-              before.nodes.find((node) => node.id === edge.to);
-            if (!a || !b) return null;
-            const right = b.x + b.w / 2 >= a.x + a.w / 2;
-            const start = connectionPoint(a, edge.fromPort ?? right),
-              end = connectionPoint(b, edge.toPort ?? !right);
-            const length = Math.max(
-              45,
-              Math.hypot(end.x - start.x, end.y - start.y) / 2,
-            );
-            const d = `M${start.x} ${start.y} C${start.x + start.dx * length} ${start.y + start.dy * length},${end.x + end.dx * length} ${end.y + end.dy * length},${end.x} ${end.y}`;
-            const kind = edgeChanges.get(edge.id);
-            return (
+        {edges.map((edge) => {
+          const a =
+            docIndex.nodesById.get(edge.from) ||
+            beforeIndex.nodesById.get(edge.from);
+          const b =
+            docIndex.nodesById.get(edge.to) ||
+            beforeIndex.nodesById.get(edge.to);
+          if (
+            !a ||
+            !b ||
+            !isItemVisible(docIndex.nodesById.has(a.id) ? doc : before, a) ||
+            !isItemVisible(docIndex.nodesById.has(b.id) ? doc : before, b)
+          )
+            return null;
+          const { path: d } = edgeGeometry(edge, a, b);
+          const kind = edgeChanges.get(edge.id);
+          return (
+            <svg
+              className="edges"
+              width="1"
+              height="1"
+              key={edge.id}
+              style={{ zIndex: edgeZIndex(doc, a, b, docIndex) }}
+            >
               <g
-                key={edge.id}
                 data-review-edge-id={edge.id}
                 data-change={kind}
-                opacity={kind === "removed" && mode === "after" ? 0.35 : 1}
+                opacity={
+                  Math.min(
+                    layerOpacity(
+                      docIndex.nodesById.has(a.id) ? doc : before,
+                      a,
+                    ),
+                    layerOpacity(
+                      docIndex.nodesById.has(b.id) ? doc : before,
+                      b,
+                    ),
+                  ) * (kind === "removed" && mode === "after" ? 0.35 : 1)
+                }
               >
                 {kind && (
                   <path
@@ -371,70 +385,50 @@ export function AIBoardPreview({
                 )}
                 <EdgePath edge={edge} d={d} markerId={`ai-board-${edge.id}`} />
               </g>
-            );
-          })}
-        </svg>
-        {nodes.map((node) => {
-          const kind = nodeChanges.get(node.id),
-            removed = kind === "removed" && mode === "after";
-          return (
-            <div
-              key={node.id}
-              className={`board-node node-${node.type} ai-review-node`}
-              data-review-node-id={node.id}
-              inert={!(node.type === "text" && node.variant === "tree")}
-              data-change={kind}
-              data-removed-ghost={removed || undefined}
-              data-auto-fit={node.autoFit}
-              style={
-                {
-                  left: node.x,
-                  top: node.y,
-                  pointerEvents:
-                    node.type === "text" && node.variant === "tree"
-                      ? "auto"
-                      : undefined,
-                  width: node.w / (node.scale ?? 1),
-                  height: node.h / (node.scale ?? 1),
-                  transform: `translate(${node.w / 2}px,${node.h / 2}px) rotate(${itemRotation(node)}deg) translate(${-node.w / 2}px,${-node.h / 2}px) scale(${node.scale ?? 1})`,
-                  transformOrigin: "0 0",
-                  background:
-                    node.type === "text"
-                      ? textBackgroundColor(node)
-                      : ["pen", "path", "diamond", "mindmap"].includes(
-                            node.type,
-                          )
-                        ? "transparent"
-                        : paintColor(node.color, node.opacity),
-                  color:
-                    node.type === "text"
-                      ? textBackgroundInk(node, doc.background?.color)
-                      : node.color === "#243e35" && (node.opacity ?? 1) > 0.6
-                        ? "#fff"
-                        : undefined,
-                  "--node-color": paintColor(node.color, node.opacity),
-                  "--item-font": fontFamily(node.font || doc.font),
-                  "--item-font-size": `${node.fontSize ?? doc.fontSize ?? 16}px`,
-                  "--item-line-height": itemLineHeight(node, doc),
-                  "--item-text-align": node.textAlign,
-                  "--item-vertical-align":
-                    node.verticalAlign === "top"
-                      ? "flex-start"
-                      : node.verticalAlign === "bottom"
-                        ? "flex-end"
-                        : node.verticalAlign === "middle"
-                          ? "center"
-                          : undefined,
-                  fontFamily: fontFamily(node.font || doc.font),
-                  zIndex: node.type === "frame" ? 0 : undefined,
-                  opacity: removed ? 0.3 : undefined,
-                } as CSSProperties
-              }
-            >
-              {renderNode(node)}
-            </div>
+            </svg>
           );
         })}
+        {orderedLayerItems({ ...doc, nodes }, docIndex)
+          .filter((node) =>
+            isItemVisible(
+              nodeChanges.get(node.id) === "removed" ? before : doc,
+              node,
+            ),
+          )
+          .map((node) => {
+            const kind = nodeChanges.get(node.id),
+              removed = kind === "removed" && mode === "after";
+            return (
+              <div
+                key={node.id}
+                className={`board-node node-${node.type} ai-review-node`}
+                data-review-node-id={node.id}
+                inert={!(node.type === "text" && node.variant === "tree")}
+                data-change={kind}
+                data-removed-ghost={removed || undefined}
+                data-auto-fit={node.autoFit}
+                style={
+                  {
+                    ...boardItemStyle(
+                      removed ? before : doc,
+                      node,
+                      undefined,
+                      removed ? beforeIndex : docIndex,
+                    ),
+                    pointerEvents:
+                      node.type === "text" && node.variant === "tree"
+                        ? "auto"
+                        : undefined,
+                    opacity:
+                      layerOpacity(removed ? before : doc, node) *
+                      (removed ? 0.3 : 1),
+                  } as CSSProperties
+                }
+              >
+                {renderNode(node)}
+              </div>
+            );
+          })}
         {nodes
           .filter((node) => nodeChanges.has(node.id))
           .map((node) => {

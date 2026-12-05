@@ -1,0 +1,226 @@
+/* AI review renders the proposed board without touching the saved document. */
+.canvas:has(> .ai-board-review) > :not(.ai-board-review) {
+  visibility: hidden;
+  pointer-events: none;
+}
+.ai-board-review {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  outline: none;
+  touch-action: none;
+  cursor: grab;
+}
+.ai-board-review:active {
+  cursor: grabbing;
+}
+.ai-review-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.ai-review-toolbar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 5;
+  display: grid;
+  gap: 10px;
+  padding: 14px 18px;
+  background: #fffffff5;
+  border-bottom: 1px solid #dce5d5;
+  box-shadow: 0 4px 16px #34452a0b;
+  cursor: default;
+}
+.ai-review-heading,
+.ai-review-actions,
+.ai-review-details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ai-review-heading strong {
+  font-size: 14px;
+  color: #344b3c;
+}
+.ai-review-heading > span {
+  font-size: 11px;
+  color: #71845e;
+}
+.ai-review-compare,
+.ai-review-decisions,
+.ai-review-navigation,
+.ai-review-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ai-review-toolbar button {
+  padding: 7px 10px;
+  border: 1px solid #dce5d5;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 12px;
+  color: #4e6541;
+}
+.ai-review-toolbar button[aria-pressed="true"] {
+  background: #e7efdf;
+  border-color: #8ca876;
+  font-weight: 650;
+}
+.ai-review-toolbar .primary-button {
+  background: #405e49;
+  border-color: #405e49;
+  color: #fff;
+}
+.ai-review-toolbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ai-review-legend {
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 11px;
+  color: #71845e;
+}
+.ai-review-legend [data-kind="added"] {
+  color: #328260;
+}
+.ai-review-legend [data-kind="modified"] {
+  color: #a26c1d;
+}
+.ai-review-legend [data-kind="removed"] {
+  color: #bd574f;
+}
+.ai-review-navigation {
+  font-size: 11px;
+  color: #71845e;
+}
+.ai-review-navigation > button {
+  display: grid;
+  place-items: center;
+  padding: 5px;
+}
+.ai-review-conflict {
+  margin: 0;
+  color: #a54f38;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ai-review-marker {
+  position: absolute;
+  z-index: 10;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: #328260;
+  pointer-events: none;
+}
+.ai-review-marker[data-kind="modified"] {
+  border-color: #b47720;
+}
+.ai-review-marker[data-kind="removed"] {
+  border-color: #bd574f;
+  border-style: dashed;
+}
+.ai-review-marker[data-focused="true"] {
+  box-shadow: 0 0 0 5px #9bad822d;
+}
+.ai-review-marker > span {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  transform-origin: bottom left;
+  padding: 3px 6px;
+  border-radius: 4px 4px 0 0;
+  background: #328260;
+  color: #fff;
+  white-space: nowrap;
+  font: 11px/1.4 sans-serif;
+}
+.ai-review-marker[data-kind="modified"] > span {
+  background: #b47720;
+}
+.ai-review-marker[data-kind="removed"] > span {
+  background: #bd574f;
+}
+.ai-review-zoom {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid #dce5d5;
+  border-radius: 8px;
+  background: #fff;
+  color: #71845e;
+  cursor: default;
+  font-size: 12px;
+}
+.ai-review-zoom button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: inherit;
+}
+@media (max-width: 900px) {
+  .ai-review-toolbar {
+    padding: 10px;
+    gap: 8px;
+  }
+  .ai-review-heading > span {
+    display: none;
+  }
+  .ai-review-actions {
+    align-items: stretch;
+  }
+  .ai-review-decisions {
+    margin-left: auto;
+  }
+  .ai-review-details {
+    gap: 8px;
+  }
+}
+.node-mindmap {
+  padding: 6px;
+  border: 1px solid #dfe5d9;
+  border-radius: 9px;
+}
+.mindmap-content {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+}
+.mindmap-error {
+  padding: 14px;
+  color: #a54f38;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: normal;
+}
+.inspector .mindmap-editor {
+  height: 170px;
+  min-height: 100px;
+  white-space: pre;
+  tab-size: 2;
+  font-family: ui-monospace, monospace;
+  line-height: 1.6;
+}
+.mindmap-help {
+  margin: 0;
+  color: #71845e;
+  font-size: 10px;
+  line-height: 1.6;
+}

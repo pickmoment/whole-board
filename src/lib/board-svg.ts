@@ -1,0 +1,169 @@
+import { arrowMarkerSvg, shaftMaskSvg } from "./arrowheads";
+import { backgroundSvg } from "./board-background";
+import {
+  createBoardIndex,
+  edgeZIndex,
+  isItemVisible,
+  itemZIndex,
+  layerOpacity,
+  orderedLayerItems,
+} from "./board-layers";
+import { edgeGeometry } from "./board-rendering";
+import type { Doc } from "./board-types";
+import { paintColor, textBackgroundColor, textBackgroundInk } from "./colors";
+import { edgeDash } from "./edge-style";
+import { embedUrl } from "./embed-url";
+import { fontFamily } from "./fonts";
+import { richHtmlForSvg } from "./rich-text";
+import { itemRotation, selectionBounds } from "./selection-geometry";
+import { itemLineHeight } from "./typography";
+import { vectorById } from "./vector-assets";
+
+/** Serialize the document, using rendered DOM for rich content and diagrams. */
+export function createBoardSvg(doc: Doc): string | null {
+  const docIndex = createBoardIndex(doc);
+  const nodes = orderedLayerItems(doc, docIndex).filter((node) =>
+    isItemVisible(doc, node),
+  );
+  if (!nodes.length) return null;
+  const bounds = selectionBounds(nodes)!;
+  const minX = bounds.x - 40,
+    minY = bounds.y - 40,
+    maxX = bounds.x + bounds.w + 40,
+    maxY = bounds.y + bounds.h + 40;
+  const esc = (v: string) =>
+    v.replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&apos;",
+        })[c]!,
+    );
+  const nodeBodies = nodes
+    .map((n) => {
+      const scale = n.scale ?? 1,
+        w = n.w / scale,
+        h = n.h / scale;
+      const transform = `translate(${n.x},${n.y}) rotate(${itemRotation(n)},${n.w / 2},${n.h / 2}) scale(${scale})`;
+      if (n.type === "text" && n.variant === "tree") {
+        const original = document
+          .getElementById("node-" + n.id)
+          ?.querySelector<HTMLElement>(".tree-memo-content");
+        if (original) {
+          const clone = original.cloneNode(true) as HTMLElement;
+          clone
+            .querySelectorAll(
+              "button,.tree-memo-toggle-spacer,.tree-memo-count",
+            )
+            .forEach((el) => el.remove());
+          clone
+            .querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+              "input,textarea",
+            )
+            .forEach((el) => el.replaceWith(document.createTextNode(el.value)));
+          Object.assign(clone.style, {
+            fontFamily: fontFamily(n.font || doc.font),
+            fontSize: `${n.fontSize ?? doc.fontSize ?? 16}px`,
+            lineHeight: String(itemLineHeight(n, doc)),
+            color: getComputedStyle(original).color,
+            padding: "8px",
+          });
+          return `<g transform="${transform}"><rect width="${w}" height="${h}" fill="${esc(textBackgroundColor(n))}"/><foreignObject width="${w}" height="${h}">${new XMLSerializer().serializeToString(clone)}</foreignObject></g>`;
+        }
+      }
+      if (n.type === "image")
+        return `<g transform="${transform}"><image width="${w}" height="${h}" href="${esc(n.imageSrc || "")}" opacity="${n.opacity ?? 1}" preserveAspectRatio="xMidYMid meet"/></g>`;
+      if (n.type === "chart") {
+        const sheet = document
+          .getElementById("node-" + n.id)
+          ?.querySelector<HTMLElement>(".data-sheet-view");
+        if (sheet) {
+          const clone = sheet.cloneNode(true) as HTMLElement;
+          clone
+            .querySelectorAll<HTMLTextAreaElement>("textarea")
+            .forEach((input) => {
+              const value = document.createElement("div");
+              value.style.cssText = input.style.cssText;
+              value.textContent = input.value;
+              input.replaceWith(value);
+            });
+          clone
+            .querySelectorAll<HTMLElement>(".data-sheet-scroll")
+            .forEach((el) => {
+              el.style.overflow = "hidden";
+            });
+          clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+          clone.style.background = paintColor(n.color, n.opacity);
+          clone.style.width = `${w}px`;
+          clone.style.height = `${h}px`;
+          return `<g transform="${transform}"><foreignObject width="${w}" height="${h}">${new XMLSerializer().serializeToString(clone)}</foreignObject></g>`;
+        }
+        const svg = document
+          .getElementById("node-" + n.id)
+          ?.querySelector("svg.data-chart");
+        return `<g transform="${transform}"><rect width="${w}" height="${h}" rx="12" fill="${esc(paintColor(n.color, n.opacity))}"/>${svg ? `<svg width="${w}" height="${h}" viewBox="${esc(svg.getAttribute("viewBox") || "0 0 720 430")}" font-family="sans-serif">${svg.innerHTML}</svg>` : ""}</g>`;
+      }
+      if (n.type === "mindmap") {
+        const svg = document
+          .getElementById("node-" + n.id)
+          ?.querySelector("svg.mindmap-content");
+        return `<g transform="${transform}">${svg ? `<svg width="${w}" height="${h}" viewBox="${esc(svg.getAttribute("viewBox") || "0 0 900 500")}" opacity="${n.opacity ?? 1}" color="${esc(getComputedStyle(svg).color)}">${svg.innerHTML}</svg>` : `<text x="16" y="32">${esc(n.text)}</text>`}</g>`;
+      }
+      if (n.type === "embed")
+        return `<g transform="${transform}"><rect width="${w}" height="${h}" fill="#f6f8f3" stroke="#dce5d5"/><a href="${esc(embedUrl(n.text) || "")}" target="_blank"><text x="16" y="32" font-family="sans-serif" font-size="14" fill="#344b3c">${esc(n.text || "외부 콘텐츠")}</text></a></g>`;
+      if (n.type === "icon" && n.emoji)
+        return `<g transform="${transform}"><text x="${w / 2}" y="${h / 2}" text-anchor="middle" dominant-baseline="central" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif" font-size="${Math.min(w, h) * 0.82}" opacity="${n.opacity ?? 1}">${esc(n.emoji)}</text>${n.text.trim() ? `<text x="${w / 2}" y="${h + 22}" text-anchor="middle" font-family="sans-serif" font-size="${n.fontSize ?? doc.fontSize ?? 16}" fill="#344b3c">${esc(n.text)}</text>` : ""}</g>`;
+      if (n.type === "icon" && vectorById.get(n.icon || "")?.technical) {
+        const icon = document
+          .getElementById("node-" + n.id)
+          ?.querySelector(".technical-icon svg");
+        const size = Math.min(w, h) * 0.84;
+        return `<g transform="${transform}" color="${esc(paintColor(n.color, n.opacity))}">${icon ? `<svg x="${(w - size) / 2}" y="${(h - size) / 2}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${n.strokeWidth ?? 1.5}" stroke-linecap="round" stroke-linejoin="round">${icon.innerHTML}</svg>` : ""}${n.text.trim() ? `<text x="${w / 2}" y="${h + 22}" text-anchor="middle" font-family="sans-serif" font-size="${n.fontSize ?? doc.fontSize ?? 16}" fill="#344b3c">${esc(n.text)}</text>` : ""}</g>`;
+      }
+      if (n.richText !== undefined)
+        return `<g transform="${transform}">${n.type === "text" ? `<rect width="${w}" height="${h}" fill="${esc(textBackgroundColor(n))}"/>` : ""}<foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="color:${n.type === "text" ? textBackgroundInk(n, doc.background?.color) : "#344b3c"};font-family:sans-serif;font-size:${n.fontSize ?? doc.fontSize ?? 16}px;line-height:${n.lineHeight ?? doc.lineHeight ?? 1.8};overflow-wrap:anywhere">${richHtmlForSvg(n.richText)}</div></foreignObject></g>`;
+      const el = document.getElementById("node-" + n.id);
+      const text = el?.innerText || n.text;
+      const graph = el?.querySelector("svg.graph-svg");
+      const mermaid =
+        n.type === "mermaid" ? el?.querySelector(".mermaid-content svg") : null;
+      const icon =
+        n.type === "icon" ? el?.querySelector(".visual-icon svg") : null;
+      const drawing = ["pen", "path"].includes(n.type)
+        ? el?.querySelector("svg")
+        : null;
+      const embedded = mermaid || graph || icon || drawing;
+      return `<g transform="translate(${n.x},${n.y}) rotate(${itemRotation(n)},${n.w / 2},${n.h / 2}) scale(${scale})"><rect width="${w}" height="${h}" rx="${n.type === "ellipse" ? n.w / 2 : 10}" fill="${esc(n.type === "text" ? textBackgroundColor(n) : paintColor(n.color, n.opacity))}" stroke="${n.type === "text" ? "none" : "#d6ddd4"}"/>${embedded ? `<svg x="15" y="${n.type === "graph" ? 70 : 15}" width="${w - 30}" height="${h - 50}" viewBox="${embedded.getAttribute("viewBox") || `0 0 ${w} ${h}`}">${embedded.innerHTML}</svg>` : ""}${text
+        .split("\n")
+        .slice(0, embedded ? 2 : 12)
+        .map(
+          (line, i) =>
+            `<text x="${n.textAlign === "right" ? w - 20 : n.textAlign === "center" ? w / 2 : 20}" text-anchor="${n.textAlign === "right" ? "end" : n.textAlign === "center" ? "middle" : "start"}" y="${32 + i * 25}" font-family="sans-serif" font-size="${n.fontSize ?? doc.fontSize ?? 16}" fill="${n.type === "text" ? textBackgroundInk(n, doc.background?.color) : "#344b3c"}">${esc(line)}</text>`,
+        )
+        .join("")}</g>`;
+    })
+    .map((body, index) => ({
+      z: itemZIndex(doc, nodes[index]),
+      body: `<g opacity="${layerOpacity(doc, nodes[index])}">${body}</g>`,
+    }));
+  const visibleNodes = new Map(nodes.map((node) => [node.id, node]));
+  const edgeBodies = doc.edges.map((e) => {
+    const a = visibleNodes.get(e.from),
+      b = visibleNodes.get(e.to);
+    if (!a || !b) return null;
+    const { path } = edgeGeometry(e, a, b);
+    return {
+      z: edgeZIndex(doc, a, b, docIndex),
+      body: `<g opacity="${Math.min(layerOpacity(doc, a, docIndex), layerOpacity(doc, b, docIndex))}"><defs>${arrowMarkerSvg("export-start-" + e.id, e.startArrow ?? "none", e.color, e.strokeWidth ?? 1.5)}${arrowMarkerSvg("export-end-" + e.id, e.endArrow ?? "open", e.color, e.strokeWidth ?? 1.5)}${shaftMaskSvg("export-mask-" + e.id, path, e.startArrow ?? "none", e.endArrow ?? "open", e.strokeWidth ?? 1.5)}</defs><path d="${path}" fill="none" stroke="${esc(e.color)}" stroke-width="${e.strokeWidth ?? 1.5}" stroke-dasharray="${edgeDash(e) ?? "none"}" stroke-linecap="round" mask="${shaftMaskSvg("export-mask-" + e.id, path, e.startArrow ?? "none", e.endArrow ?? "open", e.strokeWidth ?? 1.5) ? `url(#export-mask-${esc(e.id)})` : "none"}"/><path d="${path}" fill="none" stroke="none" marker-start="${(e.startArrow ?? "none") === "none" ? "none" : `url(#export-start-${esc(e.id)})`}" marker-end="${(e.endArrow ?? "open") === "none" ? "none" : `url(#export-end-${esc(e.id)})`}"/></g>`,
+    };
+  });
+  const body = [...nodeBodies, ...edgeBodies.filter((entry) => entry !== null)]
+    .sort((a, b) => a.z - b.z)
+    .map((entry) => entry.body)
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${maxX - minX} ${maxY - minY}"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10" fill="none" stroke="#82907f"/></marker></defs>${backgroundSvg(doc.background, { x: minX, y: minY, w: maxX - minX, h: maxY - minY })}${body}</svg>`;
+}

@@ -149,14 +149,18 @@ test("text fills apply color and transparency, including explicit white, and per
   await expect(text).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect
     .poll(() =>
-      page.evaluate(
-        () =>
-          JSON.parse(localStorage.getItem("thoughtspace-board")!).nodes.find(
-            (n: { id: string }) => n.id === "label",
-          )?.textBackground,
-      ),
+      page.evaluate(() => {
+        const node = JSON.parse(
+          localStorage.getItem("thoughtspace-board") || "null",
+        )?.nodes.find((node: { id: string }) => node.id === "label");
+        return {
+          textBackground: node?.textBackground,
+          color: node?.color,
+          opacity: node?.opacity,
+        };
+      }),
     )
-    .toBe(true);
+    .toEqual({ textBackground: true, color: "#ffffff", opacity: 1 });
   await page.reload();
   await expect(text).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await text.click();

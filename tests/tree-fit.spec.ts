@@ -1,3 +1,4 @@
+import { waitForTextFonts } from "./helpers/fonts";
 import { expect, test, type Page } from "@playwright/test";
 
 async function seed(page: Page, text: string, scale = 1) {
@@ -37,6 +38,7 @@ async function seed(page: Page, text: string, scale = 1) {
     { text, scale },
   );
   await page.goto("/");
+  await waitForTextFonts(page.locator("#node-treefit .tree-memo-content"));
   await page.locator("#node-treefit").click({ position: { x: 2, y: 2 } });
 }
 const dimensions = (page: Page) =>

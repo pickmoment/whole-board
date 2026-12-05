@@ -169,7 +169,37 @@ AI에는 모든 개체 도구의 필수 필드와 예제, 현재 벡터 아이�
 
 패스의 SVG 명령을 `text`에만 넣거나 좌표 없이 완료했다고 응답하는 경우, 잘못된 도구 데이터로 판단합니다. 항목 영역 밖의 패스·펜 좌표와 실제 변경 없는 수정 결과도 감지합니다. 도구 형식이 잘못되면 오류와 이전 결과를 같은 모델에 보내 **최대 한 번 자동 보정**하고, 여전히 유효하지 않으면 적용 버튼을 제공하지 않습니다. 실제 외부 모델의 응답 품질을 보장하는 방식은 아니며, 테스트에서는 회사 API를 호출하지 않고 모의 응답으로 검증합니다.
 
+## 코드 구조
+
+- `src/hooks/useWorkspace.ts`: 보드 전환, 자동 저장과 현재 문서·화면 상태. 저장 형식과 기존 단일 보드 복원은 `src/lib/workspace-storage.ts`에서 처리합니다.
+- `src/hooks/useBoardHistory.ts`, `src/lib/board-history.ts`: 불변 문서 버전을 최대 50개 보관하는 실행 취소·다시 실행, 연속 편집의 시작 스냅샷, 터치 제스처 취소 시 이력 복원. 변경하지 않은 항목·텍스트는 버전 사이에서 공유하므로 기존 문서·배열·항목은 직접 수정하지 않고 새 객체로 변경합니다.
+- `src/hooks/useBoardPointer.ts`, `useBoardTouch.ts`, `useBoardKeyboard.ts`, `useBoardClipboard.ts`, `useCanvasWheel.ts`: 포인터 편집·핀치·단축키·클립보드·휠 조작. 키보드·클립보드·휠 리스너는 한 번 등록하고 최신 상태를 읽으며, 해제 시 같은 리스너를 제거합니다.
+- `src/lib/board-commands.ts`: 이력을 남기는 `commit`과 연속 편집용 `updateDocument`·`updateNode`. 일반 편집은 레이어 잠금과 삽입 위치를 공통으로 적용하고, 레이어 변경과 문서 교체는 명시적인 모드로 구분합니다.
+- `src/lib/board-layers.ts`: 레이어 규칙과 문서별 노드·레이어·편집 가능 항목 인덱스. 인덱스는 해당 문서 버전에서만 사용합니다.
+- `src/lib/board-rendering.ts`, `src/components/BoardNodeContent.tsx`: 보드·장면·AI 미리보기의 공통 요소 스타일, 연결선 경로와 콘텐츠 렌더링.
+- `src/lib/board-svg.ts`: 현재 문서와 렌더링된 콘텐츠로 SVG 문자열을 생성합니다. 빈 보드는 `null`을 반환하며 다운로드·알림은 앱에서 처리합니다. 연결선은 화면과 같은 경로 계산을 사용합니다.
+- `src/components/BoardSurface.tsx`, `BoardInspector.tsx`, `BoardSidebar.tsx`, `BoardLibraryPanel.tsx`, `BoardDialogs.tsx`: 캔버스 요소·속성·보드 목록·라이브러리·대화상자의 표시와 사용자 입력. 문서 변경은 전달받은 명령과 콜백으로 처리합니다.
+- `src/lib/editor-types.ts`, `board-templates.ts`: 조작 상태·공유 타입과 초기 보드·템플릿 데이터. `src/main.tsx`는 상태와 명령, 훅, 화면을 연결합니다.
+- `src/components/DeferredContent.tsx`: 수학·AI 도구와 편집기의 지연 로딩 경계. 수학 라이브러리는 수학 콘텐츠나 관련 도구가 필요할 때 불러옵니다.
+- `src/components/BoardNodeContent.tsx`: 요소 객체와 표시 설정·편집 콜백이 같으면 렌더링을 재사용합니다. 보드 이동·확대 중에도 콜백의 참조를 유지하되, 레이어 등 편집 조건이 바뀌면 최신 명령을 전달합니다.
+- `src/styles.css`: 기능별 스타일의 진입점. 중복·덮어쓰기 선언과 flex 속성 패널의 이전 grid 배치를 정리했습니다. `src/styles/`의 import 순서는 기존 캐스케이드를 유지하므로 순서를 바꿀 때 화면 회귀 테스트를 확인합니다.
+
 ## 검증
+
+### 대형 보드 성능 측정
+
+측정 방법과 변경 전후 원본 데이터는 [성능 비교 보고서](reports/performance/comparison.md)에 있습니다. 프로덕션 빌드에서 요소 1,000개·2,000개를 각각 3회 측정하며, 입력부터 실제 DOM 변경 후 프레임까지의 지연과 50회 제목 편집 후 JS 힙 증가량을 기록합니다.
+
+```sh
+BENCHMARK_LABEL=baseline PLAYWRIGHT_CHANNEL=chrome npm run benchmark
+# 비교할 변경 적용 후
+BENCHMARK_LABEL=optimized PLAYWRIGHT_CHANNEL=chrome npm run benchmark
+npm run benchmark:report
+```
+
+Playwright Chromium을 설치했다면 `PLAYWRIGHT_CHANNEL`은 생략할 수 있습니다. `BENCHMARK_REPEATS`로 반복 횟수를 바꿀 수 있으며, 전후 측정에는 같은 횟수와 환경을 사용합니다. 별도 5193 포트와 브라우저 컨텍스트를 사용해 저장된 사용자 보드를 수정하지 않습니다. 측정 JSON은 `reports/performance/`에 저장됩니다.
+
+### 빌드와 회귀 검증
 
 `npm run build`로 TypeScript 검사와 프로덕션 빌드를 수행합니다. Playwright 브라우저로 다음 흐름을 검증했습니다: 수식 계산, Mermaid 렌더링과 문법 오류 복구, 템플릿 삽입, 이동·복제·삭제, 실행 취소·다시 실행, 자동 저장 후 새로고침 복원, JSON 다운로드·가져오기, 발표 모드 전환, 모바일 화면의 가로 넘침.
 

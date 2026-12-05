@@ -60,12 +60,24 @@ export function BoardSearch({
     const container = list.current;
     const row = container?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (!container || !row) return;
-    const bounds = container.getBoundingClientRect();
-    const rect = row.getBoundingClientRect();
-    if (rect.top < bounds.top) container.scrollTop -= bounds.top - rect.top;
-    else if (rect.bottom > bounds.bottom)
-      container.scrollTop += rect.bottom - bounds.bottom;
-  }, [activeId, scope]);
+    const keepVisible = () => {
+      const bounds = container.getBoundingClientRect();
+      const rect = row.getBoundingClientRect();
+      if (rect.top < bounds.top) container.scrollTop -= bounds.top - rect.top;
+      else if (rect.bottom > bounds.bottom)
+        container.scrollTop += rect.bottom - bounds.bottom;
+    };
+    keepVisible();
+    // Fonts and viewport changes can move the active row after keyboard input.
+    const observer = new ResizeObserver(keepVisible);
+    observer.observe(container);
+    observer.observe(row, { box: "border-box" });
+    document.fonts?.addEventListener("loadingdone", keepVisible);
+    return () => {
+      observer.disconnect();
+      document.fonts?.removeEventListener("loadingdone", keepVisible);
+    };
+  }, [activeId, scope, doc.nodes]);
   return (
     <section
       className="board-search canvas-overlay"

@@ -1,0 +1,498 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Cloud,
+  Copy,
+  Keyboard,
+  Leaf,
+  Link,
+  Plus,
+  X,
+} from "lucide-react";
+import React from "react";
+import type { createBoardCommands } from "../lib/board-commands";
+import type { Doc, Item, Kind, StoredBoard } from "../lib/board-types";
+import { paintColor, textBackgroundInk } from "../lib/colors";
+import { type Tool } from "../lib/editor-types";
+import { fontFamily } from "../lib/fonts";
+import {
+  ChartEditor,
+  CodeItemEditor,
+  FormulaInput,
+  Graph,
+  ItemContentEditor,
+  MathReference,
+  MathResult,
+} from "./DeferredContent";
+import { JavaScriptCanvas } from "./JavaScriptCanvas";
+import { MermaidView } from "./MermaidView";
+import { MindMap } from "./MindMap";
+import { TreeMemoEditor } from "./TreeMemoEditor";
+
+type Props = {
+  help: boolean;
+  setHelp: React.Dispatch<React.SetStateAction<boolean>>;
+  toolItems: {
+    id: Tool | "shape";
+    icon: LucideIcon;
+    label: string;
+    key: string;
+  }[];
+  deleteBoardId: string | null;
+  activeBoardId: string;
+  doc: Doc;
+  boards: StoredBoard[];
+  setDeleteBoardId: React.Dispatch<React.SetStateAction<string | null>>;
+  deleteBoard: () => void;
+  shareOpen: boolean;
+  setShareOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  shareInputRef: React.RefObject<HTMLTextAreaElement | null>;
+  shareUrl: string;
+  shareBusy: boolean;
+  copyShareUrl: () => Promise<void>;
+  boardModal: boolean;
+  setBoardModal: React.Dispatch<React.SetStateAction<boolean>>;
+  draftTitle: string;
+  setDraftTitle: React.Dispatch<React.SetStateAction<string>>;
+  createBoard: () => void;
+  newChart: boolean;
+  editingNode: Item | undefined;
+  setNewChart: React.Dispatch<React.SetStateAction<boolean>>;
+  setEditing: React.Dispatch<React.SetStateAction<string | null>>;
+  addNode: (
+    type: Kind,
+    extra?: Partial<Item>,
+    position?: { x: number; y: number },
+  ) => Item;
+  updateNode: ReturnType<typeof createBoardCommands>["updateNode"];
+  contentEditorNode: Item | undefined;
+  closeContentEditor: () => void;
+  editingTreeMemo: boolean;
+  record: () => void;
+};
+
+export function BoardDialogs({
+  help,
+  setHelp,
+  toolItems,
+  deleteBoardId,
+  activeBoardId,
+  doc,
+  boards,
+  setDeleteBoardId,
+  deleteBoard,
+  shareOpen,
+  setShareOpen,
+  shareInputRef,
+  shareUrl,
+  shareBusy,
+  copyShareUrl,
+  boardModal,
+  setBoardModal,
+  draftTitle,
+  setDraftTitle,
+  createBoard,
+  newChart,
+  editingNode,
+  setNewChart,
+  setEditing,
+  addNode,
+  updateNode,
+  contentEditorNode,
+  closeContentEditor,
+  editingTreeMemo,
+  record,
+}: Props) {
+  return (
+    <>
+      {help && (
+        <div className="modal-backdrop" onClick={() => setHelp(false)}>
+          <div className="help-modal" onClick={(e) => e.stopPropagation()}>
+            <button
+              className="modal-close icon-button"
+              title="닫기"
+              onClick={() => setHelp(false)}
+            >
+              <X size={20} />
+            </button>
+            <span className="modal-symbol">
+              <Keyboard size={25} />
+            </span>
+            <span className="eyebrow">LESS CLICKING, MORE THINKING</span>
+            <h2>생각의 속도로, 자유롭게.</h2>
+            <p>자주 쓰는 단축키를 알아두면 더 편리해요.</p>
+            <div className="shortcut-grid">
+              {[
+                ...toolItems.map((t) => [t.label, t.key]),
+                ["이동하기", "Space + 드래그"],
+                ["영역 선택", "선택 도구 + 드래그"],
+                ["실행 취소", "⌘ / Ctrl + Z"],
+                ["복제", "⌘ / Ctrl + D"],
+                ["복사 / 붙여넣기", "⌘ / Ctrl + C / V"],
+                ["잘라내기", "⌘ / Ctrl + X"],
+                ["그룹화", "⌘ / Ctrl + G"],
+                ["그룹 해제", "⌘ / Ctrl + Shift + G"],
+                ["전체 선택", "⌘ / Ctrl + A"],
+                ["선택 추가", "Shift + 클릭"],
+                ["요소 삭제", "Delete"],
+                ["화면 맞춤 (선택 우선)", "0"],
+                ["전체 보드 맞춤", "Shift + 0"],
+                ["확대 / 축소", "⌘ / Ctrl + 스크롤"],
+                ["선택 해제 / 닫기", "Esc"],
+                ["현재 날짜 입력", "!날짜 + 공백 / Enter / Tab"],
+                ["현재 시간 입력", "!시간 + 공백 / Enter / Tab"],
+                ["현재 날짜와 시간 입력", "!현재 + 공백 / Enter / Tab"],
+              ].map(([label, key]) => (
+                <div key={label}>
+                  <span>{label}</span>
+                  <kbd>{key}</kbd>
+                </div>
+              ))}
+            </div>
+            <div className="help-note">
+              <Cloud size={18} />
+              <p>
+                모든 기록은 이 브라우저에 자동 저장됩니다.
+                <br />
+                기기를 옮기거나 브라우저 데이터를 지우기 전 JSON으로 백업하세요.
+              </p>
+            </div>
+            <button
+              className="primary-button full-width"
+              onClick={() => setHelp(false)}
+            >
+              이제 생각을 펼쳐 볼까요? <ArrowRight size={15} />
+            </button>
+            <p className="panel-hint">
+              <a
+                href="./licenses/fonts/index.html"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                글꼴 저작권·라이선스
+              </a>
+            </p>
+          </div>
+        </div>
+      )}
+      {deleteBoardId &&
+        (() => {
+          const target =
+            deleteBoardId === activeBoardId
+              ? doc
+              : boards.find((b) => b.id === deleteBoardId)?.doc;
+          if (!target) return null;
+          return (
+            <div
+              className="modal-backdrop"
+              onClick={() => setDeleteBoardId(null)}
+            >
+              <div
+                className="new-board-modal delete-board-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="delete-board-title"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  className="modal-close icon-button"
+                  aria-label="보드 삭제 창 닫기"
+                  onClick={() => setDeleteBoardId(null)}
+                >
+                  <X size={19} />
+                </button>
+                <h2 id="delete-board-title">보드를 삭제할까요?</h2>
+                <p>
+                  <strong>{target.title || "제목 없는 보드"}</strong>
+                  <br />
+                  {target.nodes.length}개의 항목과 {target.edges.length}개의
+                  연결선이 삭제됩니다.
+                </p>
+                <p>
+                  삭제 후에는 복구할 수 없습니다. 보관하려면 먼저 JSON으로
+                  내보내 주세요.
+                </p>
+                <div className="delete-board-actions">
+                  <button
+                    className="secondary-button"
+                    onClick={() => setDeleteBoardId(null)}
+                  >
+                    취소
+                  </button>
+                  <button
+                    className="primary-button danger-button"
+                    onClick={deleteBoard}
+                  >
+                    보드 삭제
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      {shareOpen && (
+        <div className="modal-backdrop" onClick={() => setShareOpen(false)}>
+          <div
+            className="new-board-modal share-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="share-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="modal-close icon-button"
+              aria-label="공유 창 닫기"
+              onClick={() => setShareOpen(false)}
+            >
+              <X size={19} />
+            </button>
+            <span className="modal-symbol">
+              <Link size={25} />
+            </span>
+            <h2 id="share-title">URL로 보드 공유</h2>
+            <p>
+              현재 보드의 사본을 링크에 담았습니다. 링크를 열면 새 보드로 가져와
+              편집할 수 있습니다.
+            </p>
+            <textarea
+              ref={shareInputRef}
+              aria-label="보드 공유 URL"
+              readOnly
+              value={shareUrl}
+              placeholder={shareBusy ? "공유 URL을 만드는 중…" : ""}
+              onFocus={(e) => e.target.select()}
+            />
+            <button
+              className="primary-button full-width"
+              disabled={!shareUrl || shareBusy}
+              onClick={copyShareUrl}
+            >
+              <Copy size={15} />
+              URL 복사
+            </button>
+            <p className="share-note">
+              복사 시점의 내용이며 이후 수정은 반영되지 않습니다. 링크를 가진
+              사람은 보드 내용을 볼 수 있습니다.
+            </p>
+            {shareUrl.length > 8000 && (
+              <p className="share-warning">
+                링크가 길어 일부 메신저에서 잘릴 수 있습니다. 큰 보드는 JSON
+                파일 공유를 권장합니다.
+              </p>
+            )}
+            {/^localhost$|^127\.0\.0\.1$|^\[::1\]$/.test(location.hostname) && (
+              <p className="share-warning">
+                현재는 로컬 주소입니다. 다른 기기에서 열려면 앱을 접근 가능한 웹
+                주소에 배포한 뒤 링크를 만들어 주세요.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+      {boardModal && (
+        <div className="modal-backdrop" onClick={() => setBoardModal(false)}>
+          <div className="new-board-modal" onClick={(e) => e.stopPropagation()}>
+            <button
+              className="modal-close icon-button"
+              title="닫기"
+              onClick={() => setBoardModal(false)}
+            >
+              <X size={19} />
+            </button>
+            <span className="modal-symbol">
+              <Leaf size={25} />
+            </span>
+            <h2>새로운 생각을 위한 공간</h2>
+            <p>
+              보드마다 생각을 나누어 기록하세요. 기존 보드도 그대로 보관됩니다.
+            </p>
+            <label className="field-label">보드 이름</label>
+            <input
+              className="formula-input"
+              autoFocus
+              value={draftTitle}
+              onChange={(e) => setDraftTitle(e.target.value)}
+              placeholder="어떤 생각을 펼쳐 볼까요?"
+            />
+            <button className="primary-button full-width" onClick={createBoard}>
+              <Plus size={16} />새 보드 시작
+            </button>
+            <span className="modal-footnote">
+              보드는 이 브라우저에 각각 자동 저장됩니다.
+            </span>
+          </div>
+        </div>
+      )}
+      {(newChart || editingNode?.type === "chart") && (
+        <ChartEditor
+          key={newChart ? "new-chart" : editingNode!.id}
+          text={newChart ? undefined : editingNode!.text}
+          background={
+            newChart
+              ? "#ffffff"
+              : paintColor(editingNode!.color, editingNode!.opacity)
+          }
+          ink={
+            newChart
+              ? undefined
+              : textBackgroundInk(
+                  { ...editingNode!, textBackground: true },
+                  doc.background?.color,
+                )
+          }
+          onClose={() => {
+            setNewChart(false);
+            setEditing(null);
+          }}
+          onApply={(text) => {
+            if (newChart) addNode("chart", { text, color: "#ffffff" });
+            else if (editingNode && text !== editingNode.text)
+              updateNode(editingNode.id, { text });
+            setNewChart(false);
+            setEditing(null);
+          }}
+        />
+      )}
+      {contentEditorNode && (
+        <ItemContentEditor
+          key={contentEditorNode.id}
+          item={contentEditorNode}
+          fontFamily={fontFamily(contentEditorNode.font || doc.font)}
+          fontSize={contentEditorNode.fontSize ?? doc.fontSize ?? 16}
+          lineHeight={contentEditorNode.lineHeight ?? doc.lineHeight ?? 1.8}
+          onClose={closeContentEditor}
+          onApply={(text, richText) => {
+            updateNode(contentEditorNode.id, { text, richText });
+            closeContentEditor();
+          }}
+        />
+      )}
+      {editingNode &&
+        (editingNode.type === "canvas" || editingNode.type === "mermaid") && (
+          <CodeItemEditor
+            key={editingNode.id}
+            code={editingNode.text}
+            kind={editingNode.type}
+            renderPreview={(code) =>
+              editingNode.type === "canvas" ? (
+                <JavaScriptCanvas code={code} />
+              ) : (
+                <MermaidView
+                  source={code}
+                  font={editingNode.font || doc.font}
+                  fontSize={editingNode.fontSize ?? doc.fontSize}
+                />
+              )
+            }
+            onClose={() => setEditing(null)}
+            onApply={(text) => {
+              if (text !== editingNode.text)
+                updateNode(editingNode.id, { text });
+              setEditing(null);
+            }}
+          />
+        )}
+      {editingNode &&
+        (["math", "graph", "mindmap"].includes(editingNode.type) ||
+          editingTreeMemo) && (
+          <div className="modal-backdrop" onClick={() => setEditing(null)}>
+            <div
+              className={`edit-code-modal${editingNode.type === "mindmap" || editingTreeMemo ? ` tree-editor-modal${editingTreeMemo ? " tree-editor-only" : ""}` : ""}`}
+              role="dialog"
+              aria-modal="true"
+              aria-label={
+                editingNode.type === "mindmap" || editingTreeMemo
+                  ? "트리 메모 크게 편집"
+                  : "항목 편집"
+              }
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setEditing(null);
+                }
+              }}
+            >
+              <div className="panel-header">
+                <h2>
+                  {editingNode.type === "mindmap" || editingTreeMemo
+                    ? "마인드맵 · 트리 메모 편집"
+                    : "수식 편집"}
+                </h2>
+                <button
+                  className="icon-button"
+                  title="닫기"
+                  onClick={() => setEditing(null)}
+                >
+                  <X size={19} />
+                </button>
+              </div>
+              {editingNode.type === "mindmap" || editingTreeMemo ? (
+                <TreeMemoEditor
+                  key={editingNode.id}
+                  sourceLabel="마인드맵 트리 메모 편집"
+                  text={editingNode.text}
+                  onEditStart={record}
+                  onTextChange={(text) =>
+                    updateNode(editingNode.id, { text }, false)
+                  }
+                />
+              ) : (
+                <div className="math-edit-input">
+                  <FormulaInput
+                    autoFocus
+                    value={editingNode.text}
+                    onFocus={record}
+                    onChange={(value) =>
+                      updateNode(editingNode.id, { text: value }, false)
+                    }
+                  />
+                </div>
+              )}
+              {!editingTreeMemo && (
+                <div className="edit-preview">
+                  {editingNode.type === "mindmap" ? (
+                    <MindMap
+                      text={editingNode.text}
+                      color={editingNode.color}
+                      font={editingNode.font || doc.font}
+                      fontSize={editingNode.fontSize ?? doc.fontSize}
+                    />
+                  ) : editingNode.type === "graph" ? (
+                    <Graph expression={editingNode.text} />
+                  ) : (
+                    <div className="live-result">
+                      <MathResult value={editingNode.text} />
+                    </div>
+                  )}
+                </div>
+              )}
+              {(editingNode.type === "mindmap" || editingTreeMemo) && (
+                <p className="panel-hint">
+                  항목을 클릭해 바로 입력하세요. Enter: 다음 항목 · Tab /
+                  Shift+Tab: 단계 변경 · Shift+↑/↓: 가지 이동 · ⌘/Ctrl+Enter:
+                  입력 완료. 화살표로 접거나 펼칠 수 있습니다. 들여쓴 메모를 한
+                  번에 붙여 넣으려면 원문 편집을 사용하세요.
+                </p>
+              )}
+              {!editingTreeMemo && editingNode.type !== "mindmap" && (
+                <MathReference
+                  onUse={(value) => updateNode(editingNode.id, { text: value })}
+                />
+              )}
+              <button
+                className="primary-button full-width"
+                onClick={() => setEditing(null)}
+              >
+                <Check size={16} />
+                완료
+              </button>
+            </div>
+          </div>
+        )}
+    </>
+  );
+}
