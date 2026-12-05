@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { layoutMindMap, parseMindMap } from "../src/lib/mindmap";
 
 const text =
   "중심 주제\n  첫 가지\n    상세 내용\n  두 번째 가지\n    실행 계획";
@@ -52,11 +51,22 @@ const size = (page: Page) =>
       h: parseFloat(node.style.height),
     };
   });
-const natural = (source: string) => {
-  const [, , w, h] = layoutMindMap(parseMindMap(source))
-    .viewBox.split(" ")
-    .map(Number);
-  return { w: w + 14, h: h + 14 };
+const natural = (page: Page) =>
+  page.locator("#node-map svg").evaluate((svg) => {
+    const bounds = (svg as SVGSVGElement).viewBox.baseVal;
+    return {
+      w: Math.ceil(bounds.width + 14),
+      h: Math.ceil(bounds.height + 14),
+    };
+  });
+const expectFitted = async (page: Page) => {
+  await expect
+    .poll(async () => {
+      const actual = await size(page),
+        expected = await natural(page);
+      return { w: actual.w - expected.w, h: actual.h - expected.h };
+    })
+    .toEqual({ w: 0, h: 0 });
 };
 
 test("mindmap both fit follows content at natural size and preserves scale on reload", async ({
@@ -68,7 +78,7 @@ test("mindmap both fit follows content at natural size and preserves scale on re
   await page
     .getByRole("button", { name: "가로·높이 맞춤", exact: true })
     .click();
-  await expect.poll(() => size(page)).toEqual(natural(text));
+  await expectFitted(page);
   await page
     .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
     .click();
@@ -82,9 +92,9 @@ test("mindmap both fit follows content at natural size and preserves scale on re
   });
   const expanded = text + "\n  추가한 가지\n    하위 가지\n      더 깊은 내용";
   await editor.fill(expanded);
-  await expect.poll(() => size(page)).toEqual(natural(expanded));
+  await expectFitted(page);
   await editor.fill("제목만");
-  await expect.poll(() => size(page)).toEqual(natural("제목만"));
+  await expectFitted(page);
   await editor.press("Escape");
   await expect
     .poll(() =>
@@ -97,7 +107,7 @@ test("mindmap both fit follows content at natural size and preserves scale on re
     )
     .toBe("제목만");
   await page.reload();
-  await expect.poll(() => size(page)).toEqual(natural("제목만"));
+  await expectFitted(page);
   expect(errors).toEqual([]);
 });
 
@@ -107,7 +117,8 @@ test("single-axis mindmap fitting keeps the opposite dimension and removes SVG l
   await seed(page);
   const before = await size(page);
   await page.getByRole("button", { name: "높이 맞춤", exact: true }).click();
-  const bounds = natural(text);
+  await page.evaluate(() => document.fonts.ready);
+  const bounds = await natural(page);
   await expect
     .poll(async () => (await size(page)).h)
     .toBe(

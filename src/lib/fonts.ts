@@ -187,3 +187,35 @@ export const FONT_GROUPS = [
   },
   { label: "영문 · 코드", ids: ["dm-sans", "plex-mono", "d2coding"] },
 ] as const;
+
+export async function loadWebFont(id: string, size: number, sample: string) {
+  ensureWebFont(id);
+  const link = document.getElementById(
+    "web-font-" + id,
+  ) as HTMLLinkElement | null;
+  if (link && !link.sheet) {
+    await new Promise<void>((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        link.removeEventListener("load", finish);
+        link.removeEventListener("error", finish);
+        resolve();
+      };
+      const timer = window.setTimeout(finish, 2500);
+      link.addEventListener("load", finish);
+      link.addEventListener("error", finish);
+    });
+  }
+  // An unavailable CDN must not prevent a diagram from rendering. If a font
+  // arrives after this bound, loadingdone below schedules a fresh layout.
+  await new Promise<void>((resolve) => {
+    const timer = window.setTimeout(resolve, 2500);
+    document.fonts
+      .load(`${size}px ${fontFamily(id)}`, sample)
+      .catch(() => {})
+      .finally(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+  });
+}

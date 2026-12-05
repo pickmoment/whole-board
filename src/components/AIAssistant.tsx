@@ -1,3 +1,4 @@
+import { itemLineHeight } from "../lib/typography";
 import { AIToolError, validateAIMermaid } from "../lib/ai-tools";
 import { mergeAIProposal } from "../lib/ai-merge";
 import { ArrowMarker } from "./ArrowMarker";
@@ -609,8 +610,10 @@ export function AIAssistant({
                               n.font || proposal.doc.font,
                             ),
                             "--item-font-size": `${n.fontSize ?? proposal.doc.fontSize ?? 16}px`,
-                            "--item-line-height":
-                              n.lineHeight ?? proposal.doc.lineHeight ?? 1.8,
+                            "--item-line-height": itemLineHeight(
+                              n,
+                              proposal.doc,
+                            ),
                             fontFamily: fontFamily(n.font || proposal.doc.font),
                           } as CSSProperties
                         }

@@ -1,3 +1,4 @@
+import { itemLineHeight } from "../lib/typography";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Minus, Plus, Maximize } from "lucide-react";
@@ -414,8 +415,7 @@ export function AIBoardPreview({
                   "--node-color": paintColor(node.color, node.opacity),
                   "--item-font": fontFamily(node.font || doc.font),
                   "--item-font-size": `${node.fontSize ?? doc.fontSize ?? 16}px`,
-                  "--item-line-height":
-                    node.lineHeight ?? doc.lineHeight ?? 1.8,
+                  "--item-line-height": itemLineHeight(node, doc),
                   "--item-text-align": node.textAlign,
                   "--item-vertical-align":
                     node.verticalAlign === "top"

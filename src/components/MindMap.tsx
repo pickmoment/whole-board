@@ -2,7 +2,8 @@ import { LinkText } from "./LinkText";
 import { findTextLinks } from "../lib/text-links";
 import type { MindMapBox } from "../lib/mindmap";
 import { mindMapEdgePath } from "../lib/mindmap-edge";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { fontFamily, loadWebFont } from "../lib/fonts";
 import type { TextareaHTMLAttributes } from "react";
 import {
   indentMindMap,
@@ -28,7 +29,13 @@ function connectionWidths(depth: number) {
   };
 }
 
-function MindMapLabel({ box }: { box: MindMapBox }) {
+function MindMapLabel({
+  box,
+  lineHeight,
+}: {
+  box: MindMapBox;
+  lineHeight: number;
+}) {
   const links = findTextLinks(box.text);
   let offset = 0;
   return (
@@ -40,7 +47,11 @@ function MindMapLabel({ box }: { box: MindMapBox }) {
           <tspan
             key={index}
             x={box.x}
-            y={box.y - (box.lines.length - 1) * 11 + index * 22}
+            y={
+              box.y -
+              ((box.lines.length - 1) * lineHeight) / 2 +
+              index * lineHeight
+            }
             // Keep an alphabetic baseline for nested link tspans. A central
             // baseline makes SVG underline placement differ between browsers.
             dy="0.35em"
@@ -57,14 +68,53 @@ export function MindMap({
   text,
   color = "#e1ebdd",
   opacity = 1,
+  font = "noto-sans",
+  fontSize = 16,
 }: {
   text: string;
   color?: string;
   opacity?: number;
+  font?: string;
+  fontSize?: number;
 }) {
+  const family = fontFamily(font);
+  const [fontRevision, setFontRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      if (active) setFontRevision((value) => value + 1);
+    };
+    const loaded = (event: FontFaceSetLoadEvent) => {
+      const primary = family.split(",")[0].trim().replaceAll('"', "");
+      if (
+        event.fontfaces.some(
+          (face) => face.family.replaceAll('"', "") === primary,
+        )
+      )
+        refresh();
+    };
+    document.fonts.addEventListener("loadingdone", loaded);
+    void loadWebFont(font, fontSize, text).then(refresh);
+    return () => {
+      active = false;
+      document.fonts.removeEventListener("loadingdone", loaded);
+    };
+  }, [font, fontSize, text, family]);
   const layout = useMemo(() => {
     try {
-      return { ...layoutMindMap(parseMindMap(text)), error: "" };
+      const ctx = document.createElement("canvas").getContext("2d");
+      return {
+        ...layoutMindMap(parseMindMap(text), {
+          fontSize,
+          measureText: ctx
+            ? (label, bold) => {
+                ctx.font = `${bold ? 650 : 400} ${fontSize}px ${family}`;
+                return ctx.measureText(label).width;
+              }
+            : undefined,
+        }),
+        error: "",
+      };
     } catch (error) {
       return {
         boxes: [],
@@ -72,7 +122,7 @@ export function MindMap({
         error: error instanceof Error ? error.message : "내용을 확인해 주세요.",
       };
     }
-  }, [text]);
+  }, [text, fontSize, family, fontRevision]);
   if (layout.error)
     return (
       <div className="mindmap-error" role="status">
@@ -144,11 +194,11 @@ export function MindMap({
           <text
             textAnchor="middle"
             fill="currentColor"
-            fontSize="16"
-            fontFamily="sans-serif"
+            fontSize={fontSize}
+            fontFamily={family}
             fontWeight={box.parent === null ? 650 : 400}
           >
-            <MindMapLabel box={box} />
+            <MindMapLabel box={box} lineHeight={fontSize * 1.375} />
           </text>
         </g>
       ))}
@@ -183,7 +233,7 @@ export function MindMap({
                 textAnchor="middle"
                 dominantBaseline="central"
                 fill="#354b3b"
-                fontFamily="sans-serif"
+                fontFamily={family}
                 fontSize={number >= 100 ? 10 : number >= 10 ? 11 : 13}
                 fontWeight="650"
               >

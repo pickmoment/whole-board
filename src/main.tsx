@@ -1,3 +1,5 @@
+import { itemLineHeight } from "./lib/typography";
+import { MermaidView } from "./components/MermaidView";
 import { NumberInput } from "./components/NumberInput";
 import { ItemContentEditor } from "./components/ItemContentEditor";
 import { CodeItemEditor } from "./components/CodeItemEditor";
@@ -501,65 +503,6 @@ const Graph = React.memo(function Graph({
     </svg>
   );
 });
-let mermaidPromise: Promise<typeof import("mermaid")> | null = null;
-function MermaidView({ source }: { source: string }) {
-  const [svg, setSvg] = useState("");
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    let active = true;
-    setError(false);
-    const timer = setTimeout(async () => {
-      try {
-        const m = await (mermaidPromise ||= import("mermaid"));
-        if (!active) return;
-        m.default.initialize({
-          startOnLoad: false,
-          securityLevel: "strict",
-          suppressErrorRendering: true,
-          theme: "base",
-          themeVariables: {
-            primaryColor: "#e1ebdd",
-            primaryBorderColor: "#8a9c87",
-            primaryTextColor: "#354b3b",
-            lineColor: "#8a9c87",
-            fontFamily: "sans-serif",
-            fontSize: "14px",
-          },
-          flowchart: { htmlLabels: false },
-        });
-        const result = await m.default.render("mermaid-" + uid(), source);
-        if (active) setSvg(result.svg);
-      } catch {
-        if (active) {
-          setError(true);
-          setSvg("");
-        }
-      }
-    }, 250);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [source]);
-  if (error)
-    return (
-      <div className="mermaid-content error-text">
-        다이어그램 문법을 확인해 주세요.
-      </div>
-    );
-  if (!svg)
-    return (
-      <div className="mermaid-content">
-        <span className="loading-diagram">다이어그램 그리는 중…</span>
-      </div>
-    );
-  return (
-    <div
-      className="mermaid-content"
-      dangerouslySetInnerHTML={{ __html: svg }}
-    />
-  );
-}
 function TextPlacementIcon({
   position,
 }: {
@@ -598,8 +541,12 @@ function NodeContent({
   onTaskToggle,
   onTreeChange,
   onTreeEditStart,
+  defaultFont,
+  defaultFontSize,
 }: {
   node: Item;
+  defaultFont?: string;
+  defaultFontSize?: number;
   onTaskToggle: (id: string, offset: number, checked: boolean) => void;
   onTreeChange?: (id: string, text: string) => void;
   onTreeEditStart?: () => void;
@@ -625,7 +572,15 @@ function NodeContent({
       </div>
     );
   if (n.type === "mindmap")
-    return <MindMap text={n.text} color={n.color} opacity={n.opacity} />;
+    return (
+      <MindMap
+        text={n.text}
+        color={n.color}
+        opacity={n.opacity}
+        font={n.font || defaultFont}
+        fontSize={n.fontSize ?? defaultFontSize}
+      />
+    );
   if (n.type === "embed") return <EmbeddedContent url={n.text} />;
   if (n.type === "image")
     return (
@@ -666,7 +621,11 @@ function NodeContent({
   if (n.type === "mermaid")
     return (
       <>
-        <MermaidView source={n.text} />
+        <MermaidView
+          source={n.text}
+          font={n.font || defaultFont}
+          fontSize={n.fontSize ?? defaultFontSize}
+        />
       </>
     );
   if (n.type === "icon")
@@ -3444,7 +3403,7 @@ function App() {
             Object.assign(clone.style, {
               fontFamily: fontFamily(n.font || doc.font),
               fontSize: `${n.fontSize ?? doc.fontSize ?? 16}px`,
-              lineHeight: String(n.lineHeight ?? doc.lineHeight ?? 1.8),
+              lineHeight: String(itemLineHeight(n, doc)),
               color: getComputedStyle(original).color,
               padding: "8px",
             });
@@ -4600,8 +4559,7 @@ function App() {
                         "--node-color": paintColor(n.color, n.opacity),
                         "--item-font": fontFamily(n.font || doc.font),
                         "--item-font-size": `${n.fontSize ?? doc.fontSize ?? 16}px`,
-                        "--item-line-height":
-                          n.lineHeight ?? doc.lineHeight ?? 1.8,
+                        "--item-line-height": itemLineHeight(n, doc),
                         "--item-text-align": n.textAlign,
                         "--item-vertical-align":
                           n.verticalAlign === "top"
@@ -4661,6 +4619,8 @@ function App() {
                   >
                     <NodeContent
                       node={n}
+                      defaultFont={doc.font}
+                      defaultFontSize={doc.fontSize}
                       onTreeEditStart={() => {
                         record();
                         setTool("select");
@@ -4759,7 +4719,7 @@ function App() {
                           value={n.text}
                           style={{
                             fontSize: n.fontSize ?? doc.fontSize ?? 16,
-                            lineHeight: n.lineHeight ?? doc.lineHeight ?? 1.8,
+                            lineHeight: itemLineHeight(n, doc),
                           }}
                           onFocus={(e) => {
                             record();
@@ -5226,7 +5186,12 @@ function App() {
                     scenes={doc.scenes || []}
                     doc={doc}
                     renderNode={(node) => (
-                      <NodeContent node={node} onTaskToggle={() => {}} />
+                      <NodeContent
+                        node={node}
+                        defaultFont={doc.font}
+                        defaultFontSize={doc.fontSize}
+                        onTaskToggle={() => {}}
+                      />
                     )}
                     current={sceneIndex}
                     regionMode={sceneRegionMode}
@@ -5344,7 +5309,12 @@ function App() {
                       storeAssets(readSavedAssets().filter((a) => a.id !== id))
                     }
                     renderNode={(node) => (
-                      <NodeContent node={node} onTaskToggle={() => {}} />
+                      <NodeContent
+                        node={node}
+                        defaultFont={doc.font}
+                        defaultFontSize={doc.fontSize}
+                        onTaskToggle={() => {}}
+                      />
                     )}
                   />
                 )}
@@ -5601,7 +5571,11 @@ function App() {
                       spellCheck={false}
                     />
                     <div className="mermaid-preview">
-                      <MermaidView source={mermaidInput} />
+                      <MermaidView
+                        source={mermaidInput}
+                        font={doc.font}
+                        fontSize={doc.fontSize}
+                      />
                     </div>
                     <button
                       className="primary-button full-width"
@@ -5899,14 +5873,9 @@ function App() {
                       onApply={(text) => updateNode(activeNode.id, { text })}
                     />
                   )}
-                  {![
-                    "pen",
-                    "path",
-                    "image",
-                    "canvas",
-                    "embed",
-                    "mindmap",
-                  ].includes(activeNode.type) && (
+                  {!["pen", "path", "image", "canvas", "embed"].includes(
+                    activeNode.type,
+                  ) && (
                     <section className="inspector-section inspector-typography">
                       <div className="inspector-section-heading">
                         <span>텍스트</span>
@@ -5947,6 +5916,8 @@ function App() {
                           "rect",
                           "ellipse",
                           "diamond",
+                          "mindmap",
+                          "mermaid",
                         ].includes(activeNode.type) && (
                           <label>
                             크기
@@ -5979,32 +5950,32 @@ function App() {
                             />
                           </label>
                         )}
-                        <label>
-                          줄 간격
-                          <NumberInput
-                            aria-label="항목 줄 간격"
-                            type="number"
-                            min="1"
-                            max="3"
-                            step="0.1"
-                            value={
-                              activeNode.lineHeight ?? doc.lineHeight ?? 1.8
-                            }
-                            onFocus={record}
-                            onChange={(e) =>
-                              updateNode(
-                                activeNode.id,
-                                {
-                                  lineHeight: Math.max(
-                                    1,
-                                    Math.min(3, Number(e.target.value)),
-                                  ),
-                                },
-                                false,
-                              )
-                            }
-                          />
-                        </label>
+                        {!["mindmap", "mermaid"].includes(activeNode.type) && (
+                          <label>
+                            줄 간격
+                            <NumberInput
+                              aria-label="항목 줄 간격"
+                              type="number"
+                              min="1"
+                              max="3"
+                              step="0.1"
+                              value={itemLineHeight(activeNode, doc)}
+                              onFocus={record}
+                              onChange={(e) =>
+                                updateNode(
+                                  activeNode.id,
+                                  {
+                                    lineHeight: Math.max(
+                                      1,
+                                      Math.min(3, Number(e.target.value)),
+                                    ),
+                                  },
+                                  false,
+                                )
+                              }
+                            />
+                          </label>
+                        )}
                       </div>
                       {[
                         "text",
@@ -6582,7 +6553,12 @@ function App() {
                 conflicts={aiPreviewResult.conflicts.length}
                 initialView={view}
                 renderNode={(node) => (
-                  <NodeContent node={node} onTaskToggle={() => {}} />
+                  <NodeContent
+                    node={node}
+                    defaultFont={doc.font}
+                    defaultFontSize={doc.fontSize}
+                    onTaskToggle={() => {}}
+                  />
                 )}
                 onCancel={() => setAiPreview(null)}
                 onApply={() => {
@@ -6632,7 +6608,12 @@ function App() {
               previewing={!!aiPreview}
               onClose={() => setAiOpen(false)}
               renderNode={(node) => (
-                <NodeContent node={node} onTaskToggle={() => {}} />
+                <NodeContent
+                  node={node}
+                  defaultFont={doc.font}
+                  defaultFontSize={doc.fontSize}
+                  onTaskToggle={() => {}}
+                />
               )}
               onPreview={(proposal, original, onApplied) =>
                 setAiPreview({ proposal, original, onApplied })
@@ -6886,7 +6867,11 @@ function App() {
               editingNode.type === "canvas" ? (
                 <JavaScriptCanvas code={code} />
               ) : (
-                <MermaidView source={code} />
+                <MermaidView
+                  source={code}
+                  font={editingNode.font || doc.font}
+                  fontSize={editingNode.fontSize ?? doc.fontSize}
+                />
               )
             }
             onClose={() => setEditing(null)}
@@ -6962,6 +6947,8 @@ function App() {
                     <MindMap
                       text={editingNode.text}
                       color={editingNode.color}
+                      font={editingNode.font || doc.font}
+                      fontSize={editingNode.fontSize ?? doc.fontSize}
                     />
                   ) : editingNode.type === "graph" ? (
                     <Graph expression={editingNode.text} />

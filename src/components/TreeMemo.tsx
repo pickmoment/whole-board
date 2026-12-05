@@ -476,7 +476,7 @@ export function TreeMemo({
             style={{
               listStyle: "none",
               margin: "0 0 0 20px",
-              paddingLeft: "14px",
+              paddingLeft: "6px",
               borderLeft: "1px solid #e1e7de",
             }}
           >

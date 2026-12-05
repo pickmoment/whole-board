@@ -30,6 +30,7 @@ export function CodeItemEditor({
     height: number;
   }>();
   const input = useRef<HTMLTextAreaElement>(null);
+  const pendingSelection = useRef<{ start: number; end: number } | null>(null);
   const numbers = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const label = kind === "canvas" ? "JavaScript Canvas" : "Mermaid";
@@ -68,6 +69,13 @@ export function CodeItemEditor({
       window.removeEventListener("resize", update);
     };
   }, []);
+  useLayoutEffect(() => {
+    if (!pendingSelection.current || !input.current) return;
+    const { start, end } = pendingSelection.current;
+    input.current.focus();
+    input.current.setSelectionRange(start, end);
+    pendingSelection.current = null;
+  });
   const run = () => {
     setPreview(draft);
     setRevision((value) => value + 1);
@@ -80,11 +88,13 @@ export function CodeItemEditor({
       el.selectionEnd,
       outdent,
     );
-    setDraft(next.text);
-    requestAnimationFrame(() => {
+    if (next.text === draft) {
       el.focus();
       el.setSelectionRange(next.start, next.end);
-    });
+    } else {
+      pendingSelection.current = next;
+      setDraft(next.text);
+    }
   };
   return (
     <div

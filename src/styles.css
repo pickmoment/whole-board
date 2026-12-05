@@ -6462,7 +6462,7 @@ textarea::placeholder {
   max-height: none;
   padding: 20px 16px;
   font-size: 16px;
-  line-height: 1.8;
+  line-height: 1.5;
 }
 .tree-editor-only .tree-memo-editor > .tree-memo-outliner {
   padding: 24px clamp(16px, 6vw, 88px);
@@ -6528,6 +6528,7 @@ textarea::placeholder {
   white-space: normal;
   text-align: left;
   font-size: var(--item-font-size, 16px);
+  line-height: var(--item-line-height, 1.5);
 }
 .tree-memo-outliner {
   max-height: min(520px, 65dvh);
@@ -6545,8 +6546,8 @@ textarea::placeholder {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  min-height: 1.8em;
-  padding: 1px 2px 1px 0;
+  min-height: 1lh;
+  padding: 0 2px 0 0;
   border-radius: 4px;
 }
 .tree-memo-row:hover {
@@ -6556,7 +6557,7 @@ textarea::placeholder {
   background: #8ba77912;
 }
 .tree-memo-row[data-root="true"] {
-  margin-bottom: 5px;
+  margin-bottom: 3px;
 }
 .tree-memo-label {
   flex: 1;
@@ -6576,7 +6577,7 @@ textarea::placeholder {
   justify-content: center;
   flex: 0 0 14px;
   width: 14px;
-  height: 1.8em;
+  height: 1lh;
   padding: 0;
   color: #8b9985;
   border-radius: 3px;
@@ -6597,7 +6598,7 @@ textarea::placeholder {
   flex: 0 0 5px;
   width: 5px;
   height: 5px;
-  margin-top: 0.75em;
+  margin-top: calc(0.5lh - 2.5px);
   border-radius: 50%;
   background: #7d8978;
 }
@@ -6617,7 +6618,7 @@ textarea::placeholder {
   flex: 1;
   width: 0;
   min-width: 0;
-  min-height: 1.8em;
+  min-height: 1lh;
   margin: 0;
   padding: 0;
   border: 0;

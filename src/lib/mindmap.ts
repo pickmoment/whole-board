@@ -66,43 +66,50 @@ export function parseMindMap(text: string): MindMapNode {
   return root!;
 }
 
-function wrapLabel(text: string): string[] {
+function wrapLabel(
+  text: string,
+  measureText: (text: string) => number,
+  maxWidth: number,
+): string[] {
   const lines: string[] = [];
-  let line = "",
-    width = 0;
+  let line = "";
   for (const char of text) {
-    const advance = /[\u0000-\u00ff]/.test(char) ? 0.6 : 1;
-    if (width + advance > 8.5 && line) {
+    if (measureText(line + char) > maxWidth && line) {
       lines.push(line.trim());
       line = "";
-      width = 0;
     }
     line += char;
-    width += advance;
   }
   if (line) lines.push(line.trim());
   return lines;
 }
 
 /** Lay out both sides of a tree with subtree-sized vertical slots. */
-export function layoutMindMap(root: MindMapNode) {
+export function layoutMindMap(
+  root: MindMapNode,
+  options: {
+    fontSize?: number;
+    measureText?: (text: string, bold: boolean) => number;
+  } = {},
+) {
+  const fontSize = options.fontSize ?? 16;
+  const textWidth =
+    options.measureText ??
+    ((text: string) =>
+      Array.from(text).reduce(
+        (sum, char) => sum + (/[\u0000-\u00ff]/.test(char) ? 0.6 : 1),
+        0,
+      ) * fontSize);
   const sizes = new Map<
     number,
     { lines: string[]; w: number; h: number; treeH: number }
   >();
   const measure = (node: MindMapNode) => {
-    const lines = wrapLabel(node.text),
-      labelWidth =
-        Math.max(
-          ...lines.map((line) =>
-            Array.from(line).reduce(
-              (sum, char) => sum + (/[\u0000-\u00ff]/.test(char) ? 0.6 : 1),
-              0,
-            ),
-          ),
-        ) * 16,
+    const width = (text: string) => textWidth(text, node.id === root.id);
+    const lines = wrapLabel(node.text, width, fontSize * 8.5),
+      labelWidth = Math.max(...lines.map(width)),
       w = Math.max(node.id === root.id ? 160 : 96, Math.ceil(labelWidth + 36)),
-      h = Math.max(48, lines.length * 22 + 24);
+      h = Math.max(48, lines.length * fontSize * 1.375 + 24);
     const treeH = Math.max(
       h,
       node.children.reduce((sum, child) => sum + measure(child), 0) +
