@@ -1,3 +1,4 @@
+import { TextareaEditor } from "./TextareaEditor";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Check, Code2, Maximize, Minimize, Play, X } from "lucide-react";
@@ -126,12 +127,7 @@ export function CodeItemEditor({
             if (event.shiftKey) onApply(draft);
             else run();
           } else if (event.key === "Tab") {
-            // Keep keyboard focus inside the dialog; Tab in code indents instead.
-            if (event.target === input.current) {
-              event.preventDefault();
-              indent(event.shiftKey);
-              return;
-            }
+            // TextareaEditor handles indentation; other controls cycle focus.
             const elements = [
               ...dialog.current!.querySelectorAll<HTMLElement>(
                 'button:not(:disabled),textarea,input,summary,iframe[tabindex="0"]',
@@ -243,7 +239,7 @@ export function CodeItemEditor({
                   <div key={i}>{i + 1}</div>
                 ))}
               </div>
-              <textarea
+              <TextareaEditor
                 ref={input}
                 className="code-editor"
                 aria-label={`${label} 코드`}
@@ -252,7 +248,7 @@ export function CodeItemEditor({
                 autoCapitalize="off"
                 autoCorrect="off"
                 wrap="off"
-                onChange={(event) => setDraft(event.target.value)}
+                onValueChange={setDraft}
                 onScroll={(event) => {
                   if (numbers.current)
                     numbers.current.scrollTop = event.currentTarget.scrollTop;

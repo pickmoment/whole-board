@@ -17,6 +17,7 @@ export function NumberInput({
   onFocus,
   onBlur,
   onKeyDown,
+  readOnly,
   ...props
 }: Props) {
   const [focused, setFocused] = useState(false);
@@ -24,12 +25,13 @@ export function NumberInput({
   const lower = min === undefined ? -Infinity : Number(min);
   const upper = max === undefined ? Infinity : Number(max);
   useLayoutEffect(() => {
-    if (!focused) setDraft(String(value));
-  }, [value, focused]);
+    if (!focused || readOnly) setDraft(String(value));
+  }, [value, focused, readOnly]);
   return (
     <input
       {...props}
       type="number"
+      readOnly={readOnly}
       min={min}
       max={max}
       value={draft}
@@ -51,7 +53,7 @@ export function NumberInput({
       onBlur={(event) => {
         const input = event.currentTarget;
         const number = input.valueAsNumber;
-        if (input.value !== "" && Number.isFinite(number)) {
+        if (!readOnly && input.value !== "" && Number.isFinite(number)) {
           const bounded = Math.max(lower, Math.min(upper, number));
           if (bounded !== number && bounded !== Number(value)) {
             input.value = String(bounded);

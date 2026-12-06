@@ -85,6 +85,7 @@ test("mindmap fonts and sizes follow board defaults, item overrides, and editor 
   await page
     .getByRole("combobox", { name: "항목 글꼴", exact: true })
     .selectOption("nanum-square-round");
+  await page.getByRole("button", { name: "내용에 맞춤", exact: true }).click();
   await page.getByRole("spinbutton", { name: "글자", exact: true }).fill("32");
   await expect(labels.first()).toHaveCSS("font-family", /NanumSquareRound/);
   await expect(labels.first()).toHaveCSS("font-size", "32px");
@@ -116,4 +117,17 @@ test("mindmap fonts and sizes follow board defaults, item overrides, and editor 
     path: "/tmp/whole-board-mindmap-font-preview.png",
     animations: "disabled",
   });
+});
+
+test("short-label boxes, padding and branch spacing grow between 12px and 16px", () => {
+  const root = parseMindMap("Root\n  One\n  Two\n    Sub");
+  const small = layoutMindMap(root, { fontSize: 12 });
+  const large = layoutMindMap(root, { fontSize: 16 });
+  for (let i = 0; i < small.boxes.length; i++) {
+    expect(large.boxes[i].w).toBeGreaterThan(small.boxes[i].w);
+    expect(large.boxes[i].h).toBeGreaterThan(small.boxes[i].h);
+    expect(large.boxes[i].w / small.boxes[i].w).toBeCloseTo(16 / 12, 1);
+    expect(large.boxes[i].h / small.boxes[i].h).toBeCloseTo(16 / 12, 1);
+  }
+  expect(large.boxes[1].x).toBeGreaterThan(small.boxes[1].x);
 });

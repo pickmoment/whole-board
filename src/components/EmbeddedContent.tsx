@@ -1,3 +1,4 @@
+import { TextareaEditor } from "./TextareaEditor";
 import { useState } from "react";
 import { ExternalLink, Hand, MousePointer2 } from "lucide-react";
 import { embedFrameUrl, embedUrl } from "../lib/embed-url";
@@ -83,7 +84,7 @@ export function EmbedUrlEditor({
     >
       <label>
         URL 또는 iframe 코드
-        <textarea
+        <TextareaEditor
           aria-label="임베드 URL 또는 iframe 코드"
           value={draft}
           rows={4}
@@ -91,8 +92,8 @@ export function EmbedUrlEditor({
           placeholder={
             'https://www.youtube.com/watch?v=…\n또는 <iframe src="https://…"></iframe>'
           }
-          onChange={(e) => {
-            setDraft(e.target.value);
+          onValueChange={(value) => {
+            setDraft(value);
             setError(false);
           }}
         />

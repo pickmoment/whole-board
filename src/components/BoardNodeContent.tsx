@@ -43,6 +43,7 @@ export const NodeContent = memo(function NodeContent({
   if (n.type === "chart")
     return (
       <DataChart
+        fontSize={n.fontSize ?? defaultFontSize}
         text={n.text}
         ink={textBackgroundInk({ ...n, textBackground: true }, boardColor)}
         onChange={

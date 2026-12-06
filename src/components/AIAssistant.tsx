@@ -1,3 +1,4 @@
+import { TextareaEditor } from "./TextareaEditor";
 import { Check, Plus, Settings, Sparkles, Square, X } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -466,11 +467,11 @@ export function AIAssistant({
               </button>
             ))}
           </div>
-          <textarea
+          <TextareaEditor
             aria-label="AI 요청"
             value={prompt}
             disabled={busy}
-            onChange={(e) => setPrompt(e.target.value)}
+            onValueChange={setPrompt}
             placeholder="어떤 생각을 펼쳐 볼까요? 예: 제품 아이디어를 마인드맵으로 작성해줘"
             maxLength={12000}
           />

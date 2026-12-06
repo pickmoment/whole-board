@@ -1,3 +1,7 @@
+import {
+  DEFAULT_BOARD_FONT_SIZE,
+  DEFAULT_BOARD_LINE_HEIGHT,
+} from "../lib/board-defaults";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight,
@@ -326,6 +330,19 @@ export function BoardDialogs({
       )}
       {(newChart || editingNode?.type === "chart") && (
         <ChartEditor
+          fontSize={
+            (newChart ? undefined : editingNode?.fontSize) ??
+            doc.fontSize ??
+            DEFAULT_BOARD_FONT_SIZE
+          }
+          fontFamily={fontFamily(
+            (newChart ? undefined : editingNode?.font) || doc.font,
+          )}
+          lineHeight={
+            (newChart ? undefined : editingNode?.lineHeight) ??
+            doc.lineHeight ??
+            DEFAULT_BOARD_LINE_HEIGHT
+          }
           key={newChart ? "new-chart" : editingNode!.id}
           text={newChart ? undefined : editingNode!.text}
           background={
@@ -359,8 +376,16 @@ export function BoardDialogs({
           key={contentEditorNode.id}
           item={contentEditorNode}
           fontFamily={fontFamily(contentEditorNode.font || doc.font)}
-          fontSize={contentEditorNode.fontSize ?? doc.fontSize ?? 16}
-          lineHeight={contentEditorNode.lineHeight ?? doc.lineHeight ?? 1.8}
+          fontSize={
+            contentEditorNode.fontSize ??
+            doc.fontSize ??
+            DEFAULT_BOARD_FONT_SIZE
+          }
+          lineHeight={
+            contentEditorNode.lineHeight ??
+            doc.lineHeight ??
+            DEFAULT_BOARD_LINE_HEIGHT
+          }
           onClose={closeContentEditor}
           onApply={(text, richText) => {
             updateNode(contentEditorNode.id, { text, richText });

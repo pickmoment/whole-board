@@ -1,3 +1,7 @@
+import {
+  DEFAULT_BOARD_FONT_SIZE,
+  DEFAULT_BOARD_LINE_HEIGHT,
+} from "../lib/board-defaults";
 import type React from "react";
 import { useEffect, useEffectEvent } from "react";
 import {
@@ -154,8 +158,8 @@ export function useBoardClipboard({
               text,
               html,
               anchor,
-              docRef.current.fontSize ?? 16,
-              docRef.current.lineHeight ?? 1.8,
+              docRef.current.fontSize ?? DEFAULT_BOARD_FONT_SIZE,
+              docRef.current.lineHeight ?? DEFAULT_BOARD_LINE_HEIGHT,
             );
             if (n) items.push(n);
           }

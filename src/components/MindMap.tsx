@@ -1,3 +1,7 @@
+import {
+  DEFAULT_BOARD_FONT,
+  DEFAULT_BOARD_FONT_SIZE,
+} from "../lib/board-defaults";
 import { LinkText } from "./LinkText";
 import { findTextLinks } from "../lib/text-links";
 import type { MindMapBox } from "../lib/mindmap";
@@ -22,10 +26,10 @@ const colors = [
   "#6caaa0",
 ];
 
-function connectionWidths(depth: number) {
+function connectionWidths(depth: number, unit: number) {
   return {
-    start: Math.max(5, 14 * 0.72 ** (depth - 1)),
-    end: Math.max(1.4, 4.8 * (2 / 3) ** (depth - 1)),
+    start: Math.max(5, 14 * 0.72 ** (depth - 1)) * unit,
+    end: Math.max(1.4, 4.8 * (2 / 3) ** (depth - 1)) * unit,
   };
 }
 
@@ -68,8 +72,8 @@ export function MindMap({
   text,
   color = "#e1ebdd",
   opacity = 1,
-  font = "noto-sans",
-  fontSize = 16,
+  font = DEFAULT_BOARD_FONT,
+  fontSize = DEFAULT_BOARD_FONT_SIZE,
 }: {
   text: string;
   color?: string;
@@ -78,6 +82,7 @@ export function MindMap({
   fontSize?: number;
 }) {
   const family = fontFamily(font);
+  const unit = fontSize / 16;
   const [fontRevision, setFontRevision] = useState(0);
   useEffect(() => {
     let active = true;
@@ -153,7 +158,7 @@ export function MindMap({
             end =
               box.x -
               (box.side * box.w) / 2 -
-              (depths.get(box.id) === 1 ? box.side * 32 : 0);
+              (depths.get(box.id) === 1 ? box.side * 32 * unit : 0);
           return (
             <path
               key={box.id}
@@ -161,7 +166,7 @@ export function MindMap({
               d={mindMapEdgePath(
                 { x: start, y: parent.y },
                 { x: end, y: box.y },
-                connectionWidths(depths.get(box.id)!),
+                connectionWidths(depths.get(box.id)!, unit),
               )}
               fill={colors[box.branch % colors.length]}
               fillOpacity={outlineOpacity(box.id)}
@@ -176,7 +181,7 @@ export function MindMap({
             y={box.y - box.h / 2}
             width={box.w}
             height={box.h}
-            rx={box.parent === null ? 16 : 10}
+            rx={(box.parent === null ? 16 : 10) * unit}
             fill={
               box.parent === null
                 ? rootColor
@@ -188,7 +193,7 @@ export function MindMap({
                 ? rootColor
                 : colors[box.branch % colors.length]
             }
-            strokeWidth={box.parent === null ? 2 : 1.5}
+            strokeWidth={(box.parent === null ? 2 : 1.5) * unit}
             strokeOpacity={outlineOpacity(box.id)}
           />
           <text
@@ -206,26 +211,26 @@ export function MindMap({
         .filter((box) => depths.get(box.id) === 1)
         .map((box) => {
           const edge = box.x - (box.side * box.w) / 2;
-          const x = edge - box.side * 20,
+          const x = edge - box.side * 20 * unit,
             number = box.branch + 1;
           const branchColor = colors[box.branch % colors.length];
           return (
             <g key={box.id} data-mindmap-order={number}>
               <path
-                d={`M${x + box.side * 12} ${box.y} L${edge} ${box.y}`}
+                d={`M${x + box.side * 12 * unit} ${box.y} L${edge} ${box.y}`}
                 fill="none"
                 stroke={branchColor}
                 strokeOpacity={outlineOpacity(box.id)}
-                strokeWidth={connectionWidths(1).end}
+                strokeWidth={connectionWidths(1, unit).end}
               />
               <circle
                 cx={x}
                 cy={box.y}
-                r="12"
+                r={12 * unit}
                 fill="#ffffff"
                 stroke={branchColor}
                 strokeOpacity={outlineOpacity(box.id)}
-                strokeWidth="1.5"
+                strokeWidth={1.5 * unit}
               />
               <text
                 x={x}
@@ -234,7 +239,7 @@ export function MindMap({
                 dominantBaseline="central"
                 fill="#354b3b"
                 fontFamily={family}
-                fontSize={number >= 100 ? 10 : number >= 10 ? 11 : 13}
+                fontSize={(number >= 100 ? 10 : number >= 10 ? 11 : 13) * unit}
                 fontWeight="650"
               >
                 {number}

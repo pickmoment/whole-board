@@ -117,6 +117,11 @@ export function RichTextEditor({
         onKeyDown={(e) => {
           e.stopPropagation();
           if (e.nativeEvent.isComposing) return;
+          if (e.key === "Tab" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            e.preventDefault();
+            document.execCommand(e.shiftKey ? "outdent" : "indent");
+            return;
+          }
           if (
             e.key === "Escape" ||
             (e.key === "Enter" && (e.metaKey || e.ctrlKey))

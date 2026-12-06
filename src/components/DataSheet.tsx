@@ -1,4 +1,5 @@
 import { changeSheetStructure, type SheetAction } from "../lib/sheet-structure";
+import { DEFAULT_BOARD_FONT_SIZE } from "../lib/board-defaults";
 import { createPortal } from "react-dom";
 import {
   useEffect,
@@ -27,11 +28,12 @@ const cellStyle: CSSProperties = {
   background: "transparent",
   color: "inherit",
   font: "inherit",
-  lineHeight: 1.5,
+  lineHeight: "inherit",
   whiteSpace: "pre-wrap",
   overflowWrap: "anywhere",
   resize: "none",
   verticalAlign: "top",
+  textAlign: "var(--item-text-align, left)" as CSSProperties["textAlign"],
 };
 function SheetCell({
   value,
@@ -138,10 +140,14 @@ export function DataSheet({
   spec,
   onChange,
   ink = "#344b3c",
+  fontSize = DEFAULT_BOARD_FONT_SIZE,
+  lineHeight,
 }: {
   spec: ChartSpec;
   onChange?: (text: string) => void;
   ink?: string;
+  fontSize?: number;
+  lineHeight?: number;
 }) {
   const dark = ink === "#edf3e7";
   const muted = dark ? "#bac9ba" : "#87917f";
@@ -328,7 +334,9 @@ export function DataSheet({
         borderRadius: "inherit",
         background: "transparent",
         color: ink,
-        font: "13px/1.5 sans-serif",
+        fontFamily: "inherit",
+        fontSize,
+        lineHeight: lineHeight ?? "var(--item-line-height, 1.5)",
       }}
     >
       <div
@@ -341,7 +349,7 @@ export function DataSheet({
         <h3
           style={{
             margin: 0,
-            fontSize: 17,
+            fontSize: "1.3em",
             lineHeight: 1.5,
             overflow: "hidden",
             textOverflow: "ellipsis",
@@ -350,11 +358,11 @@ export function DataSheet({
         >
           {spec.title || "데이터 시트"}
         </h3>
-        <div style={{ color: muted, fontSize: 10 }}>
+        <div style={{ color: muted, fontSize: "0.77em" }}>
           {spec.data.length - 1}행 × {spec.data[0].length}열
         </div>
         {error && (
-          <div role="alert" style={{ fontSize: 11, color: "#a34d3e" }}>
+          <div role="alert" style={{ fontSize: "0.85em", color: "#a34d3e" }}>
             {error}
           </div>
         )}
@@ -410,7 +418,7 @@ export function DataSheet({
                     top: 0,
                     zIndex: 1,
                     minWidth: 32,
-                    fontSize: 10,
+                    fontSize: "0.77em",
                     fontWeight: 400,
                     borderBottom: `1px solid ${border}`,
                   }}
@@ -474,7 +482,7 @@ export function DataSheet({
                       verticalAlign: "top",
                       background: dark ? "#2b4137" : "#fafbf7",
                       borderBottom: `1px solid ${border}`,
-                      fontSize: 10,
+                      fontSize: "0.77em",
                       fontWeight: 400,
                       color: muted,
                     }}

@@ -1,3 +1,7 @@
+import {
+  DEFAULT_BOARD_FONT,
+  DEFAULT_BOARD_FONT_SIZE,
+} from "../lib/board-defaults";
 import { useEffect, useState } from "react";
 import { fontFamily, loadWebFont } from "../lib/fonts";
 
@@ -14,8 +18,8 @@ function enqueueRender<T>(render: () => Promise<T>): Promise<T> {
 
 export function MermaidView({
   source,
-  font = "noto-sans",
-  fontSize = 16,
+  font = DEFAULT_BOARD_FONT,
+  fontSize = DEFAULT_BOARD_FONT_SIZE,
 }: {
   source: string;
   font?: string;

@@ -1,3 +1,5 @@
+import { TextareaEditor } from "./TextareaEditor";
+import { DEFAULT_BOARD_FONT_SIZE } from "../lib/board-defaults";
 import { Group, RotateCw, Sparkles } from "lucide-react";
 import React, { useCallback } from "react";
 import type { createBoardCommands } from "../lib/board-commands";
@@ -447,7 +449,7 @@ export function BoardSurface({
                     }}
                   />
                 ) : (
-                  <textarea
+                  <TextareaEditor
                     className="inline-editor"
                     aria-label="Markdown 텍스트 편집"
                     title="Markdown 원문 편집 · ⌘/Ctrl + Enter로 완료"
@@ -455,7 +457,8 @@ export function BoardSurface({
                     autoFocus
                     value={n.text}
                     style={{
-                      fontSize: n.fontSize ?? doc.fontSize ?? 16,
+                      fontSize:
+                        n.fontSize ?? doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE,
                       lineHeight: itemLineHeight(n, doc),
                     }}
                     onFocus={(e) => {
@@ -463,9 +466,7 @@ export function BoardSurface({
                       e.target.select();
                     }}
                     onPointerDown={(e) => e.stopPropagation()}
-                    onChange={(e) =>
-                      updateNode(n.id, { text: e.target.value }, false)
-                    }
+                    onValueChange={(text) => updateNode(n.id, { text }, false)}
                     onBlur={() => setEditing(null)}
                     onKeyDown={(e) => {
                       e.stopPropagation();

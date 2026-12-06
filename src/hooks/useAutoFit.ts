@@ -58,6 +58,15 @@ export function useAutoFit(
     const trees: HTMLElement[] = [];
     for (const n of items) {
       const el = document.getElementById("node-" + n.id);
+      const mindmap = el?.querySelector("svg.mindmap-content");
+      if (mindmap) {
+        // Font loading recalculates the SVG's intrinsic layout without changing
+        // its viewport. Follow viewBox updates as well as document edits.
+        treeChanges.observe(mindmap, {
+          attributes: true,
+          attributeFilter: ["viewBox"],
+        });
+      }
       el?.querySelectorAll(
         ".markdown-body,.rich-text-content,.frame-title,.sticky-content,.tree-memo-content,.data-sheet-view table",
       ).forEach((c) => observer.observe(c));

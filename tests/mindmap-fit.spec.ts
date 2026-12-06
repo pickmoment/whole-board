@@ -75,9 +75,7 @@ test("mindmap both fit follows content at natural size and preserves scale on re
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await seed(page, 1.5);
-  await page
-    .getByRole("button", { name: "가로·높이 맞춤", exact: true })
-    .click();
+  await page.getByRole("button", { name: "내용에 맞춤", exact: true }).click();
   await expectFitted(page);
   await page
     .getByRole("button", { name: "트리 메모 크게 편집", exact: true })
@@ -136,4 +134,156 @@ test("single-axis mindmap fitting keeps the opposite dimension and removes SVG l
   await page.getByRole("spinbutton", { name: "너비", exact: true }).fill("450");
   expect((await size(page)).w).toBe(450);
   await expect(page.locator("#node-map")).not.toHaveAttribute("data-auto-fit");
+});
+
+test("explicit sizing modes preserve actual font size or fit the fixed area and persist", async ({
+  page,
+}) => {
+  await seed(page, 1.5);
+  const modes = page.getByRole("group", {
+    name: "마인드맵 크기 조절 방식",
+    exact: true,
+  });
+  const areaMode = modes.getByRole("button", {
+    name: "영역에 맞춤",
+    exact: true,
+  });
+  const contentMode = modes.getByRole("button", {
+    name: "내용에 맞춤",
+    exact: true,
+  });
+  const font = page.getByRole("spinbutton", { name: "글자", exact: true });
+  const original = await size(page);
+  await expect(areaMode).toHaveAttribute("aria-pressed", "true");
+  await expect(font).toHaveAttribute("readonly", "");
+  await contentMode.click();
+  await font.fill("36");
+  await font.press("Enter");
+  await expect(
+    page.locator("#node-map [data-mindmap-node] > text").first(),
+  ).toHaveAttribute("font-size", "24");
+  expect(await size(page)).not.toEqual(original);
+  await expectFitted(page);
+  const renderedFontSize = () =>
+    page
+      .locator("#node-map [data-mindmap-node] > text")
+      .first()
+      .evaluate((el) => {
+        const matrix = (el as SVGTextElement).getScreenCTM()!;
+        return (
+          parseFloat(getComputedStyle(el).fontSize) *
+          Math.hypot(matrix.a, matrix.b)
+        );
+      });
+  // The board is zoomed to 60%; the font control already includes item scale.
+  await expect.poll(renderedFontSize).toBeCloseTo(36 * 0.6, 0);
+  const beforeGrowth = await size(page);
+  await font.fill("54");
+  await font.press("Enter");
+  await expectFitted(page);
+  await expect.poll(renderedFontSize).toBeCloseTo(54 * 0.6, 0);
+  expect((await size(page)).w).toBeGreaterThan(beforeGrowth.w);
+  const contentSize = await size(page);
+  await areaMode.click();
+  await expect(font).toHaveAttribute("readonly", "");
+  expect(await size(page)).toEqual(contentSize);
+  await page.getByRole("spinbutton", { name: "너비", exact: true }).fill("320");
+  await expect
+    .poll(async () => Number(await font.inputValue()))
+    .toBeLessThan(54);
+  await expect
+    .poll(async () =>
+      Math.abs(
+        Number(await font.inputValue()) - (await renderedFontSize()) / 0.6,
+      ),
+    )
+    .toBeLessThan(0.1);
+  await contentMode.click();
+  await expectFitted(page);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("whole-board-workspace")!).boards[0]
+            .doc.nodes[0].autoFit,
+      ),
+    )
+    .toBe("both");
+  await page.reload();
+  await expectFitted(page);
+  await page.keyboard.press("0");
+  await page.locator("#node-map [data-mindmap-node]").first().click();
+  await expect(contentMode).toHaveAttribute("aria-pressed", "true");
+});
+
+test("area-fit font readout follows viewport resizing while focused and ignores board zoom", async ({
+  page,
+}) => {
+  await seed(page, 1.5);
+  const font = page.getByRole("spinbutton", { name: "글자", exact: true });
+  const effective = () =>
+    page
+      .locator("#node-map [data-mindmap-node] > text")
+      .first()
+      .evaluate((el) => {
+        const matrix = (el as SVGTextElement).getScreenCTM()!;
+        return (
+          (parseFloat(getComputedStyle(el).fontSize) *
+            Math.hypot(matrix.a, matrix.b)) /
+          0.6
+        );
+      });
+  await expect
+    .poll(async () =>
+      Math.abs(Number(await font.inputValue()) - (await effective())),
+    )
+    .toBeLessThan(0.1);
+  const before = Number(await font.inputValue());
+  await page.getByRole("spinbutton", { name: "너비", exact: true }).fill("250");
+  await expect
+    .poll(async () => Number(await font.inputValue()))
+    .toBeLessThan(before);
+  // Keep focus in the read-only field while the SVG viewport changes.
+  await font.focus();
+  const smaller = Number(await font.inputValue());
+  await page.locator("#node-map").evaluate((el) => {
+    (el as HTMLElement).style.width = "100px";
+  });
+  await expect
+    .poll(async () => Number(await font.inputValue()))
+    .toBeLessThan(smaller);
+  await expect
+    .poll(async () =>
+      Math.abs(Number(await font.inputValue()) - (await effective())),
+    )
+    .toBeLessThan(0.1);
+});
+
+test("content-fit boxes visibly grow from 12px to 16px", async ({ page }) => {
+  await seed(page);
+  await page.getByRole("button", { name: "내용에 맞춤", exact: true }).click();
+  const font = page.getByRole("spinbutton", { name: "글자", exact: true });
+  const box = page.locator("#node-map [data-mindmap-node] > rect").first();
+  await font.fill("12");
+  await font.press("Enter");
+  await expectFitted(page);
+  const small = (await box.boundingBox())!;
+  await page
+    .locator("#node-map")
+    .screenshot({
+      path: "/tmp/whole-board-mindmap-12px.png",
+      animations: "disabled",
+    });
+  await font.fill("16");
+  await font.press("Enter");
+  await expectFitted(page);
+  const large = (await box.boundingBox())!;
+  expect(large.width / small.width).toBeGreaterThan(1.25);
+  expect(large.height / small.height).toBeGreaterThan(1.25);
+  await page
+    .locator("#node-map")
+    .screenshot({
+      path: "/tmp/whole-board-mindmap-16px.png",
+      animations: "disabled",
+    });
 });

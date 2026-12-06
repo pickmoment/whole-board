@@ -731,3 +731,12 @@
     right: -55px;
   }
 }
+
+/* Text controls also apply to card headings and formula result blocks. */
+.board-node .column-heading {
+  font-size: var(--item-font-size, 12px);
+  line-height: var(--item-line-height, 1.5);
+}
+.node-math > :is(.math-expression, .math-result) {
+  line-height: var(--item-line-height, 1.5);
+}

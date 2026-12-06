@@ -1,3 +1,7 @@
+import {
+  DEFAULT_BOARD_FONT_SIZE,
+  DEFAULT_BOARD_LINE_HEIGHT,
+} from "./board-defaults";
 import type { Item } from "./board-types";
 import { richHtmlToMarkdown, sanitizeRichHtml } from "./rich-text";
 
@@ -50,8 +54,8 @@ export function pastedTextItem(
   text: string,
   html: string,
   point: { x: number; y: number },
-  fontSize = 16,
-  lineHeight = 1.8,
+  fontSize = DEFAULT_BOARD_FONT_SIZE,
+  lineHeight = DEFAULT_BOARD_LINE_HEIGHT,
 ): Item | null {
   if (text.length > 2_000_000 || html.length > 2_000_000)
     throw Error("클립보드 내용이 너무 큽니다. 나누어 붙여넣어 주세요.");

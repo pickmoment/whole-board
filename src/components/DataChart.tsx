@@ -1,3 +1,4 @@
+import { DEFAULT_BOARD_FONT_SIZE } from "../lib/board-defaults";
 import { candleVisibleIndices } from "../lib/chart-date-range";
 import { chartCurvePath } from "../lib/chart-line";
 import { DataSheet } from "./DataSheet";
@@ -33,11 +34,15 @@ export function DataChart({
   spec,
   onChange,
   ink = "#304c3e",
+  fontSize,
+  lineHeight,
 }: {
   text?: string;
   spec?: ChartSpec;
   onChange?: (text: string) => void;
   ink?: string;
+  fontSize?: number;
+  lineHeight?: number;
 }) {
   const result = useMemo(() => {
     try {
@@ -56,12 +61,27 @@ export function DataChart({
       </div>
     );
   return result.chart.type === "table" ? (
-    <DataSheet spec={result.chart} onChange={onChange} ink={ink} />
+    <DataSheet
+      spec={result.chart}
+      onChange={onChange}
+      ink={ink}
+      fontSize={fontSize}
+      lineHeight={lineHeight}
+    />
   ) : (
-    <ChartSvg spec={result.chart} ink={ink} />
+    <ChartSvg spec={result.chart} ink={ink} fontSize={fontSize} />
   );
 }
-function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
+function ChartSvg({
+  spec: c,
+  ink,
+  fontSize = DEFAULT_BOARD_FONT_SIZE,
+}: {
+  spec: ChartSpec;
+  ink: string;
+  fontSize?: number;
+}) {
+  const fontScale = fontSize / DEFAULT_BOARD_FONT_SIZE;
   const donutMask = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const dark = ink === "#edf3e7";
   const muted = dark ? "#bac9ba" : "#788477";
@@ -105,16 +125,19 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
         : series.map((i) => headers[i]);
   const legendColumns = Math.max(
     1,
-    Math.min(6, Math.floor((size.w - 40) / 110)),
+    Math.min(6, Math.floor((size.w - 40) / (110 * fontScale))),
   );
   const showLegend = c.showLegend !== false && legend.length > 0;
   const legendRows = showLegend
     ? Math.ceil(Math.min(12, legend.length) / legendColumns)
     : 0;
-  const legendTop = size.h - legendRows * 18 - 10;
+  const legendTop = size.h - legendRows * 18 * fontScale - 10;
   const left = Math.min(78, size.w * 0.22),
     right = Math.max(left + 1, size.w - 24);
-  const top = Math.min(size.h * 0.4, legendTop < 240 ? 48 : 78);
+  const top = Math.min(
+    size.h * 0.4,
+    legendTop < 240 ? 48 * fontScale : 78 * fontScale,
+  );
   const plotBottom = Math.max(top + 1, legendTop - 34);
   const bottom = hasVolume ? top + (plotBottom - top) * 0.7 : plotBottom;
   const width = right - left,
@@ -124,8 +147,11 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
   const showVolumeLabels = volumeHeight >= 30;
   const volumeBarTop = volumeTop + (showVolumeLabels ? 15 : 0);
   const volumeBarHeight = Math.max(1, plotBottom - volumeBarTop);
-  const labelY = plotBottom + 20;
-  const xTickCount = Math.max(2, Math.min(9, Math.floor(width / 85)));
+  const labelY = plotBottom + 20 * fontScale;
+  const xTickCount = Math.max(
+    2,
+    Math.min(9, Math.floor(width / (85 * fontScale))),
+  );
   const bins = c.type === "histogram" ? histogram(values(series[0])) : [];
   const all =
     c.type === "candlestick"
@@ -155,7 +181,10 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
   const x = (i: number, count = rows.length) =>
     left + ((i + 0.5) / count) * width;
   const zero = y(Math.max(min, Math.min(max, 0)));
-  const yTickCount = Math.max(2, Math.min(5, Math.floor(height / 32) + 1));
+  const yTickCount = Math.max(
+    2,
+    Math.min(5, Math.floor(height / (32 * fontScale)) + 1),
+  );
   const axes = (
     <g>
       {Array.from({ length: yTickCount }, (_, i) => {
@@ -169,7 +198,7 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
               y={yy + 4}
               textAnchor="end"
               fill={muted}
-              fontSize="11"
+              fontSize={11 * fontScale}
             >
               {format(value)}
             </text>
@@ -189,7 +218,7 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
             y={labelY}
             textAnchor="middle"
             fill={muted}
-            fontSize="11"
+            fontSize={11 * fontScale}
           >
             <title>{label}</title>
             {short(label, 11)}
@@ -242,7 +271,7 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
                     y={cy + radius * 0.78 * Math.sin((start + angle) / 2) + 4}
                     textAnchor="middle"
                     fill="white"
-                    fontSize="12"
+                    fontSize={12 * fontScale}
                   >
                     {Math.round((v / total) * 100)}%
                   </text>
@@ -257,7 +286,7 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
               x={cx}
               y={cy - 4}
               textAnchor="middle"
-              fontSize="12"
+              fontSize={12 * fontScale}
               fill={muted}
             >
               합계
@@ -266,7 +295,7 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
               x={cx}
               y={cy + 24}
               textAnchor="middle"
-              fontSize="24"
+              fontSize={24 * fontScale}
               fontWeight="700"
               fill={ink}
             >
@@ -319,14 +348,19 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
             />
             {showVolumeLabels && (
               <>
-                <text x={left} y={volumeTop + 11} fontSize="10" fill={muted}>
+                <text
+                  x={left}
+                  y={volumeTop + 11}
+                  fontSize={10 * fontScale}
+                  fill={muted}
+                >
                   거래량
                 </text>
                 <text
                   x={left - 10}
                   y={volumeBarTop + 4}
                   textAnchor="end"
-                  fontSize="10"
+                  fontSize={10 * fontScale}
                   fill={muted}
                 >
                   {format(maxVolume)}
@@ -335,7 +369,7 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
                   x={left - 10}
                   y={plotBottom}
                   textAnchor="end"
-                  fontSize="10"
+                  fontSize={10 * fontScale}
                   fill={muted}
                 >
                   0
@@ -494,7 +528,7 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
             x={sx(lo + ((hi - lo) * i) / 4)}
             y={labelY}
             textAnchor="middle"
-            fontSize="11"
+            fontSize={11 * fontScale}
             fill={muted}
           >
             {format(lo + ((hi - lo) * i) / 4)}
@@ -573,7 +607,7 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
         display: "block",
         width: "100%",
         height: "100%",
-        fontFamily: "sans-serif",
+        fontFamily: "inherit",
       }}
     >
       <rect
@@ -583,7 +617,13 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
         rx="12"
         fill="transparent"
       />
-      <text x="22" y="30" fontSize="20" fontWeight="700" fill={ink}>
+      <text
+        x="22"
+        y={30 * fontScale}
+        fontSize={20 * fontScale}
+        fontWeight="700"
+        fill={ink}
+      >
         <title>{c.title}</title>
         {short(
           c.title || CHART_TYPES[c.type],
@@ -591,7 +631,7 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
         )}
       </text>
       {top >= 70 && (
-        <text x="22" y="50" fontSize="11" fill={muted}>
+        <text x="22" y={50 * fontScale} fontSize={11 * fontScale} fill={muted}>
           {CHART_TYPES[c.type]} ·{" "}
           {rows.length === sourceRows.length
             ? rows.length
@@ -605,7 +645,7 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
           {legend.slice(0, 12).map((label, i) => (
             <g
               key={i}
-              transform={`translate(${22 + (i % legendColumns) * ((size.w - 44) / legendColumns)},${legendTop + Math.floor(i / legendColumns) * 18})`}
+              transform={`translate(${22 + (i % legendColumns) * ((size.w - 44) / legendColumns)},${legendTop + Math.floor(i / legendColumns) * 18 * fontScale})`}
             >
               <rect
                 width="9"
@@ -613,7 +653,7 @@ function ChartSvg({ spec: c, ink }: { spec: ChartSpec; ink: string }) {
                 rx="2"
                 fill={c.type === "candlestick" ? indicators[i].color : color(i)}
               />
-              <text x="14" y="9" fontSize="10" fill={muted}>
+              <text x="14" y="9" fontSize={10 * fontScale} fill={muted}>
                 <title>{label}</title>
                 {short(
                   label,

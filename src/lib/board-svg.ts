@@ -1,4 +1,8 @@
 import {
+  DEFAULT_BOARD_FONT_SIZE,
+  DEFAULT_BOARD_LINE_HEIGHT,
+} from "./board-defaults";
+import {
   isBasicShape,
   roundedShapePath,
   shapeCornerRadius,
@@ -82,7 +86,7 @@ export function createBoardSvg(doc: Doc): string | null {
             .forEach((el) => el.replaceWith(document.createTextNode(el.value)));
           Object.assign(clone.style, {
             fontFamily: fontFamily(n.font || doc.font),
-            fontSize: `${n.fontSize ?? doc.fontSize ?? 16}px`,
+            fontSize: `${n.fontSize ?? doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE}px`,
             lineHeight: String(itemLineHeight(n, doc)),
             color: getComputedStyle(original).color,
             padding: "8px",
@@ -98,6 +102,9 @@ export function createBoardSvg(doc: Doc): string | null {
           ?.querySelector<HTMLElement>(".data-sheet-view");
         if (sheet) {
           const clone = sheet.cloneNode(true) as HTMLElement;
+          const typography = getComputedStyle(sheet);
+          clone.style.fontFamily = typography.fontFamily;
+          clone.style.lineHeight = typography.lineHeight;
           clone
             .querySelectorAll<HTMLTextAreaElement>("textarea")
             .forEach((input) => {
@@ -120,7 +127,7 @@ export function createBoardSvg(doc: Doc): string | null {
         const svg = document
           .getElementById("node-" + n.id)
           ?.querySelector("svg.data-chart");
-        return `<g transform="${transform}"><rect width="${w}" height="${h}" rx="12" fill="${esc(paintColor(n.color, n.opacity))}"/>${svg ? `<svg width="${w}" height="${h}" viewBox="${esc(svg.getAttribute("viewBox") || "0 0 720 430")}" font-family="sans-serif">${svg.innerHTML}</svg>` : ""}</g>`;
+        return `<g transform="${transform}"><rect width="${w}" height="${h}" rx="12" fill="${esc(paintColor(n.color, n.opacity))}"/>${svg ? `<svg width="${w}" height="${h}" viewBox="${esc(svg.getAttribute("viewBox") || "0 0 720 430")}" font-family="${esc(fontFamily(n.font || doc.font))}">${svg.innerHTML}</svg>` : ""}</g>`;
       }
       if (n.type === "mindmap") {
         const svg = document
@@ -131,13 +138,13 @@ export function createBoardSvg(doc: Doc): string | null {
       if (n.type === "embed")
         return `<g transform="${transform}"><rect width="${w}" height="${h}" fill="#f6f8f3" stroke="#dce5d5"/><a href="${esc(embedUrl(n.text) || "")}" target="_blank"><text x="16" y="32" font-family="sans-serif" font-size="14" fill="#344b3c">${esc(n.text || "외부 콘텐츠")}</text></a></g>`;
       if (n.type === "icon" && n.emoji)
-        return `<g transform="${transform}"><text x="${w / 2}" y="${h / 2}" text-anchor="middle" dominant-baseline="central" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif" font-size="${Math.min(w, h) * 0.82}" opacity="${n.opacity ?? 1}">${esc(n.emoji)}</text>${n.text.trim() ? `<text x="${w / 2}" y="${h + 22}" text-anchor="middle" font-family="sans-serif" font-size="${n.fontSize ?? doc.fontSize ?? 16}" fill="#344b3c">${esc(n.text)}</text>` : ""}</g>`;
+        return `<g transform="${transform}"><text x="${w / 2}" y="${h / 2}" text-anchor="middle" dominant-baseline="central" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif" font-size="${Math.min(w, h) * 0.82}" opacity="${n.opacity ?? 1}">${esc(n.emoji)}</text>${n.text.trim() ? `<text x="${w / 2}" y="${h + 22}" text-anchor="middle" font-family="sans-serif" font-size="${n.fontSize ?? doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE}" fill="#344b3c">${esc(n.text)}</text>` : ""}</g>`;
       if (n.type === "icon" && vectorById.get(n.icon || "")?.technical) {
         const icon = document
           .getElementById("node-" + n.id)
           ?.querySelector(".technical-icon svg");
         const size = Math.min(w, h) * 0.84;
-        return `<g transform="${transform}" color="${esc(paintColor(n.color, n.opacity))}">${icon ? `<svg x="${(w - size) / 2}" y="${(h - size) / 2}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${n.strokeWidth ?? 1.5}" stroke-linecap="round" stroke-linejoin="round">${icon.innerHTML}</svg>` : ""}${n.text.trim() ? `<text x="${w / 2}" y="${h + 22}" text-anchor="middle" font-family="sans-serif" font-size="${n.fontSize ?? doc.fontSize ?? 16}" fill="#344b3c">${esc(n.text)}</text>` : ""}</g>`;
+        return `<g transform="${transform}" color="${esc(paintColor(n.color, n.opacity))}">${icon ? `<svg x="${(w - size) / 2}" y="${(h - size) / 2}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${n.strokeWidth ?? 1.5}" stroke-linecap="round" stroke-linejoin="round">${icon.innerHTML}</svg>` : ""}${n.text.trim() ? `<text x="${w / 2}" y="${h + 22}" text-anchor="middle" font-family="sans-serif" font-size="${n.fontSize ?? doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE}" fill="#344b3c">${esc(n.text)}</text>` : ""}</g>`;
       }
       if (isBasicShape(n.type)) {
         const polygon = shapePoints(n.type, w, h, n);
@@ -160,7 +167,7 @@ export function createBoardSvg(doc: Doc): string | null {
           n.color === "#243e35" && (n.opacity ?? 1) > 0.6
             ? "#ffffff"
             : "#344b3c";
-        const fontSize = n.fontSize ?? doc.fontSize ?? 16;
+        const fontSize = n.fontSize ?? doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE;
         const font = esc(fontFamily(n.font || doc.font));
         const align = n.textAlign ?? "center";
         const vertical = n.verticalAlign ?? "middle";
@@ -200,7 +207,7 @@ export function createBoardSvg(doc: Doc): string | null {
         return `<g data-shape-id="${esc(n.id)}" transform="${transform}">${shape}<g class="shape-text" transform="rotate(${rotation} ${cx} ${cy})">${content}</g></g>`;
       }
       if (n.richText !== undefined)
-        return `<g transform="${transform}">${n.type === "text" ? `<rect width="${w}" height="${h}" fill="${esc(textBackgroundColor(n))}"/>` : ""}<foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="color:${n.type === "text" ? textBackgroundInk(n, doc.background?.color) : "#344b3c"};font-family:sans-serif;font-size:${n.fontSize ?? doc.fontSize ?? 16}px;line-height:${n.lineHeight ?? doc.lineHeight ?? 1.8};overflow-wrap:anywhere">${richHtmlForSvg(n.richText)}</div></foreignObject></g>`;
+        return `<g transform="${transform}">${n.type === "text" ? `<rect width="${w}" height="${h}" fill="${esc(textBackgroundColor(n))}"/>` : ""}<foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="color:${n.type === "text" ? textBackgroundInk(n, doc.background?.color) : "#344b3c"};font-family:sans-serif;font-size:${n.fontSize ?? doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE}px;line-height:${n.lineHeight ?? doc.lineHeight ?? DEFAULT_BOARD_LINE_HEIGHT};overflow-wrap:anywhere">${richHtmlForSvg(n.richText)}</div></foreignObject></g>`;
       const el = document.getElementById("node-" + n.id);
       const text = el?.innerText || n.text;
       const graph = el?.querySelector("svg.graph-svg");
@@ -217,7 +224,7 @@ export function createBoardSvg(doc: Doc): string | null {
         .slice(0, embedded ? 2 : 12)
         .map(
           (line, i) =>
-            `<text x="${n.textAlign === "right" ? w - 20 : n.textAlign === "center" ? w / 2 : 20}" text-anchor="${n.textAlign === "right" ? "end" : n.textAlign === "center" ? "middle" : "start"}" y="${32 + i * 25}" font-family="sans-serif" font-size="${n.fontSize ?? doc.fontSize ?? 16}" fill="${n.type === "text" ? textBackgroundInk(n, doc.background?.color) : "#344b3c"}">${esc(line)}</text>`,
+            `<text x="${n.textAlign === "right" ? w - 20 : n.textAlign === "center" ? w / 2 : 20}" text-anchor="${n.textAlign === "right" ? "end" : n.textAlign === "center" ? "middle" : "start"}" y="${32 + i * 25}" font-family="sans-serif" font-size="${n.fontSize ?? doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE}" fill="${n.type === "text" ? textBackgroundInk(n, doc.background?.color) : "#344b3c"}">${esc(line)}</text>`,
         )
         .join("")}</g>`;
     })

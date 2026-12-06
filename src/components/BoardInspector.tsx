@@ -13,12 +13,13 @@ import {
   Network,
   Pencil,
   RotateCw,
+  Scaling,
   Table2,
   Trash2,
   Ungroup,
   X,
 } from "lucide-react";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import type { createBoardCommands } from "../lib/board-commands";
 import type { Doc, Item, Kind } from "../lib/board-types";
 import { type ChartSpec } from "../lib/chart";
@@ -34,6 +35,7 @@ type Props = {
   toggleBookmark: () => void;
   inspectorRef: React.RefObject<HTMLDivElement | null>;
   inspectorPosition: Bounds | { x: number; y: number; h: number } | null;
+  positionKey: string;
   activeNode: Item;
   activeTreeMemo: boolean;
   changeNodeType: (id: string, type: Kind) => void;
@@ -59,6 +61,7 @@ export function BoardInspector({
   toggleBookmark,
   inspectorRef,
   inspectorPosition,
+  positionKey,
   activeNode,
   activeTreeMemo,
   changeNodeType,
@@ -78,22 +81,47 @@ export function BoardInspector({
   fitSelectedText,
   ungroupSelected,
 }: Props) {
+  const [pinnedPosition, setPinnedPosition] = useState<{
+    key: string;
+    position: NonNullable<Props["inspectorPosition"]>;
+  } | null>(null);
+  const position =
+    pinnedPosition?.key === positionKey
+      ? pinnedPosition.position
+      : inspectorPosition;
+  // Property changes can trigger auto-fit and change the item's bounds. Keep
+  // the controls still across fields and buttons for this editing session.
+  const pinPosition = () => {
+    if (position && pinnedPosition?.key !== positionKey)
+      setPinnedPosition({ key: positionKey, position });
+  };
+  useEffect(() => {
+    const releasePosition = (event: PointerEvent) => {
+      if (!inspectorRef.current?.contains(event.target as Node))
+        setPinnedPosition(null);
+    };
+    document.addEventListener("pointerdown", releasePosition, true);
+    return () =>
+      document.removeEventListener("pointerdown", releasePosition, true);
+  }, [inspectorRef]);
   return (
     <>
       <div
         className="inspector canvas-overlay"
         ref={inspectorRef}
         style={
-          inspectorPosition
+          position
             ? {
-                left: inspectorPosition.x,
-                top: inspectorPosition.y,
+                left: position.x,
+                top: position.y,
                 right: "auto",
-                maxHeight: inspectorPosition.h,
+                maxHeight: position.h,
                 overflowY: "auto",
               }
             : undefined
         }
+        onPointerDownCapture={pinPosition}
+        onFocusCapture={pinPosition}
         onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="inspector-header">
@@ -287,6 +315,7 @@ export function BoardInspector({
           activeNode.type,
         ) && (
           <TypographyInspector
+            isDataSheet={activeSheet?.type === "table"}
             activeNode={activeNode}
             doc={doc}
             updateNode={updateNode}
@@ -311,9 +340,25 @@ export function BoardInspector({
                 <div
                   className="auto-fit-control"
                   role="group"
-                  aria-label="내용 자동 맞춤"
+                  aria-label={
+                    activeNode.type === "mindmap"
+                      ? "마인드맵 크기 조절 방식"
+                      : "내용 자동 맞춤"
+                  }
                 >
                   <div className="auto-fit-buttons">
+                    {activeNode.type === "mindmap" && (
+                      <button
+                        aria-label="영역에 맞춤"
+                        aria-pressed={!activeNode.autoFit}
+                        title="영역에 맞춤 · 영역 크기를 유지하고 글자와 가지를 자동 확대·축소"
+                        onClick={() =>
+                          updateNode(activeNode.id, { autoFit: undefined })
+                        }
+                      >
+                        <Scaling size={14} />
+                      </button>
+                    )}
                     {(
                       [
                         [
@@ -338,9 +383,17 @@ export function BoardInspector({
                     ).map(([mode, label, hint, Icon]) => (
                       <button
                         key={mode}
-                        aria-label={`${label} 맞춤`}
+                        aria-label={
+                          activeNode.type === "mindmap" && mode === "both"
+                            ? "내용에 맞춤"
+                            : `${label} 맞춤`
+                        }
                         aria-pressed={activeNode.autoFit === mode}
-                        title={`${hint} · 다시 누르면 해제`}
+                        title={
+                          activeNode.type === "mindmap" && mode === "both"
+                            ? "내용에 맞춤 · 지정한 글자 크기를 유지하고 내용에 따라 영역 조절"
+                            : `${hint} · 다시 누르면 해제`
+                        }
                         onClick={() => {
                           if (activeNode.autoFit === mode)
                             updateNode(activeNode.id, {

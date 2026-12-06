@@ -143,7 +143,8 @@ export function MarkdownHelp() {
         <span>인용</span>
       </div>
       <p>
-        표·코드 블록도 지원해요. 더블클릭으로 원문 편집 · ⌘/Ctrl + Enter로 완료
+        표·코드 블록도 지원해요. Tab / Shift+Tab: 들여쓰기·내어쓰기 · Enter:
+        들여쓰기 유지 · ⌘/Ctrl + Enter로 완료
       </p>
     </details>
   );

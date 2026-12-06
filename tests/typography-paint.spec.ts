@@ -9,9 +9,46 @@ test("paint alpha changes color without applying opacity to text", () => {
   expect(WEB_FONTS.length).toBeGreaterThanOrEqual(16);
 });
 
+test("board typography defaults to IBM Gothic, 12px and 1.5 line spacing", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "thoughtspace-board",
+      JSON.stringify({ title: "글자 설정", nodes: [], edges: [] }),
+    ),
+  );
+  await page.goto("/");
+  await page.getByTitle("보드 기본 글자 설정", { exact: true }).click();
+  await expect(
+    page.getByRole("combobox", { name: "보드 기본 글꼴" }),
+  ).toHaveValue("plex-sans");
+  await expect(
+    page.getByRole("spinbutton", { name: "보드 기본 글자 크기" }),
+  ).toHaveValue("12");
+  await expect(
+    page.getByRole("spinbutton", { name: "보드 기본 줄 간격" }),
+  ).toHaveValue("1.5");
+  await page.getByRole("button", { name: "텍스트", exact: true }).click();
+  await page.locator(".canvas").click({ position: { x: 650, y: 700 } });
+  const editor = page.locator("textarea.inline-editor");
+  await editor.fill("기본 글자 설정");
+  await editor.press("Control+Enter");
+  const item = page.locator(".node-selected");
+  await expect(item).toHaveCSS("font-family", '"IBM Plex Sans KR", sans-serif');
+  await expect(item.locator(".node-text")).toHaveCSS("font-size", "12px");
+  await expect(item.locator(".node-text")).toHaveCSS("line-height", "18px");
+});
+
 test("board typography is inherited, individual overrides persist, and reset restores defaults", async ({
   page,
 }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "thoughtspace-board",
+      JSON.stringify({ title: "글자 설정", nodes: [], edges: [] }),
+    ),
+  );
   await page.goto("/");
   await page.getByTitle("보드 기본 글자 설정", { exact: true }).click();
   await page

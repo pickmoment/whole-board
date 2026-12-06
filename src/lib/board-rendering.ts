@@ -1,3 +1,4 @@
+import { DEFAULT_BOARD_FONT_SIZE } from "./board-defaults";
 import type { CSSProperties } from "react";
 import { itemZIndex, layerOpacity, type BoardIndex } from "./board-layers";
 import type { Doc, Edge, Item } from "./board-types";
@@ -82,7 +83,7 @@ export function boardItemStyle(
           : undefined,
     "--node-color": paintColor(node.color, node.opacity),
     "--item-font": fontFamily(node.font || doc.font),
-    "--item-font-size": `${node.fontSize ?? doc.fontSize ?? 16}px`,
+    "--item-font-size": `${node.fontSize ?? doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE}px`,
     "--item-line-height": itemLineHeight(node, doc),
     "--item-text-align": node.textAlign,
     "--item-vertical-align":

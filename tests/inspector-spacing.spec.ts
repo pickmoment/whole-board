@@ -136,3 +136,82 @@ test("same-item inspector content growth preserves bottom padding", async ({
     )
     .toBeGreaterThanOrEqual(9);
 });
+
+test("property-driven auto-fit keeps the inspector still across controls", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "thoughtspace-board",
+      JSON.stringify({
+        title: "속성 편집 위치 유지",
+        nodes: [
+          {
+            id: "fit",
+            type: "text",
+            x: 230,
+            y: 180,
+            w: 220,
+            h: 100,
+            text: "Property changes\nresize this item",
+            color: "#ffffff",
+            font: "d2coding",
+            autoFit: "both",
+          },
+          {
+            id: "other",
+            type: "rect",
+            x: 850,
+            y: 600,
+            w: 160,
+            h: 100,
+            text: "Other item",
+            color: "#e1ebdd",
+          },
+        ],
+        edges: [],
+      }),
+    );
+  });
+  await page.goto("/");
+  const item = page.locator("#node-fit");
+  await page.evaluate(() => document.fonts.ready);
+  await item.click();
+  const inspector = page.locator(".inspector");
+  const size = inspector.getByRole("spinbutton", { name: "글자", exact: true });
+  await size.focus();
+  await inspector.evaluate((el) =>
+    Promise.all(el.getAnimations().map((animation) => animation.finished)),
+  );
+  const position = await inspector.boundingBox();
+  const original = await item.boundingBox();
+  await size.fill("36");
+  await expect
+    .poll(async () => (await item.boundingBox())!.width)
+    .toBeGreaterThan(original!.width + 100);
+  const expectPosition = async () => {
+    const current = (await inspector.boundingBox())!;
+    expect(current.x).toBeCloseTo(position!.x, 1);
+    expect(current.y).toBeCloseTo(position!.y, 1);
+  };
+  await expectPosition();
+  const height = (await item.boundingBox())!.height;
+  await inspector.getByRole("spinbutton", { name: "항목 줄 간격" }).fill("2.5");
+  await expect
+    .poll(async () => (await item.boundingBox())!.height)
+    .toBeGreaterThan(height + 20);
+  await expectPosition();
+  await inspector
+    .getByRole("combobox", { name: "항목 글꼴" })
+    .selectOption("nanum-square-round");
+  await expect(item).toHaveCSS("font-family", "NanumSquareRound, sans-serif");
+  await expectPosition();
+  // Selecting another item starts a fresh placement session.
+  await page.locator("#node-other").click();
+  await expect(
+    inspector.getByRole("spinbutton", { name: "너비", exact: true }),
+  ).toHaveValue("160");
+  await expect
+    .poll(async () => (await inspector.boundingBox())!.x)
+    .not.toBe(position!.x);
+});

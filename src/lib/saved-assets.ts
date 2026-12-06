@@ -1,3 +1,8 @@
+import {
+  DEFAULT_BOARD_FONT,
+  DEFAULT_BOARD_FONT_SIZE,
+  DEFAULT_BOARD_LINE_HEIGHT,
+} from "./board-defaults";
 import type { Doc } from "./board-types";
 import { validDoc } from "./board-document";
 import { copyBoardSelection, pasteBoardSelection } from "./board-clipboard";
@@ -62,9 +67,9 @@ export function createSavedAsset(doc: Doc, selected: string[]): SavedAsset {
         ...n,
         x: n.x - bounds.x,
         y: n.y - bounds.y,
-        font: n.font ?? doc.font ?? "noto-sans",
-        fontSize: n.fontSize ?? doc.fontSize ?? 16,
-        lineHeight: n.lineHeight ?? doc.lineHeight ?? 1.8,
+        font: n.font ?? doc.font ?? DEFAULT_BOARD_FONT,
+        fontSize: n.fontSize ?? doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE,
+        lineHeight: n.lineHeight ?? doc.lineHeight ?? DEFAULT_BOARD_LINE_HEIGHT,
       })),
       edges: selection.edges,
     },

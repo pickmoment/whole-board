@@ -1,3 +1,8 @@
+import {
+  DEFAULT_BOARD_FONT,
+  DEFAULT_BOARD_FONT_SIZE,
+  DEFAULT_BOARD_LINE_HEIGHT,
+} from "./lib/board-defaults";
 import { useOverlayMetrics } from "./hooks/useOverlayMetrics";
 import { useBoardTransfer } from "./hooks/useBoardTransfer";
 import { usePresentation } from "./hooks/usePresentation";
@@ -582,7 +587,7 @@ function App() {
   }, [edgeSelection]);
 
   useEffect(() => {
-    ensureWebFont(doc.font || "noto-sans");
+    ensureWebFont(doc.font || DEFAULT_BOARD_FONT);
     doc.nodes.forEach((n) => {
       if (n.font) ensureWebFont(n.font);
     });
@@ -1545,7 +1550,7 @@ function App() {
                     <span>
                       {
                         WEB_FONTS.find(
-                          (f) => f.id === (doc.font || "noto-sans"),
+                          (f) => f.id === (doc.font || DEFAULT_BOARD_FONT),
                         )?.label
                       }
                     </span>
@@ -1558,7 +1563,7 @@ function App() {
                         글꼴
                         <select
                           aria-label="보드 기본 글꼴"
-                          value={doc.font || "noto-sans"}
+                          value={doc.font || DEFAULT_BOARD_FONT}
                           onChange={(e) =>
                             commit((d) => ({
                               ...d,
@@ -1577,7 +1582,7 @@ function App() {
                             type="number"
                             min="8"
                             max="96"
-                            value={doc.fontSize ?? 16}
+                            value={doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE}
                             onFocus={record}
                             onChange={(e) =>
                               updateDocument((d) => ({
@@ -1598,7 +1603,7 @@ function App() {
                             min="1"
                             max="3"
                             step="0.1"
-                            value={doc.lineHeight ?? 1.8}
+                            value={doc.lineHeight ?? DEFAULT_BOARD_LINE_HEIGHT}
                             onFocus={record}
                             onChange={(e) =>
                               updateDocument((d) => ({
@@ -2372,6 +2377,8 @@ function App() {
               !contentEditorId &&
               !presentation && (
                 <BoardInspector
+                  key={`${activeBoardId}:${activeNode.id}`}
+                  positionKey={`${view.x}:${view.y}:${view.zoom}:${inspectorMetrics.canvasW}:${inspectorMetrics.canvasH}`}
                   bookmarked={!!selectedBookmark}
                   toggleBookmark={toggleBookmark}
                   inspectorRef={inspectorRef}

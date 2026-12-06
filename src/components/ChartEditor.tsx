@@ -21,12 +21,18 @@ export function ChartEditor({
   text,
   background = "#ffffff",
   ink,
+  fontSize,
+  fontFamily,
+  lineHeight,
   onApply,
   onClose,
 }: {
   text?: string;
   background?: string;
   ink?: string;
+  fontSize?: number;
+  fontFamily?: string;
+  lineHeight?: number;
   onApply: (text: string) => void;
   onClose: () => void;
 }) {
@@ -364,9 +370,14 @@ export function ChartEditor({
             <div
               className="chart-live-preview"
               aria-label="차트 미리보기"
-              style={{ background }}
+              style={{ background, fontFamily }}
             >
-              <DataChart spec={spec} ink={ink} />
+              <DataChart
+                spec={spec}
+                ink={ink}
+                fontSize={fontSize}
+                lineHeight={lineHeight}
+              />
             </div>
             <div className="chart-sheet-heading">
               <div role="tablist" aria-label="시트 데이터 입력 방식">

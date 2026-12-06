@@ -1,3 +1,4 @@
+import { TextareaEditor } from "./TextareaEditor";
 import {
   activeJourney,
   boardJourneys,
@@ -628,11 +629,11 @@ export function BoardLibraryPanel({
                   </button>
                 ))}
               </div>
-              <textarea
+              <TextareaEditor
                 className="code-editor"
                 aria-label="Mermaid 코드"
                 value={mermaidInput}
-                onChange={(e) => setMermaidInput(e.target.value)}
+                onValueChange={setMermaidInput}
                 spellCheck={false}
               />
               <div className="mermaid-preview">

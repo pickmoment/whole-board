@@ -571,3 +571,89 @@ test("sheet arrow, Enter and Tab navigation commits values without moving the bo
     )
     .toBe("321");
 });
+
+test("sheet font size follows board defaults and supports overrides, undo, preview and export", async ({
+  page,
+}) => {
+  await page.addInitScript((sheet) => {
+    if (sessionStorage.getItem("sheet-font-seeded")) return;
+    sessionStorage.setItem("sheet-font-seeded", "1");
+    localStorage.setItem(
+      "thoughtspace-board",
+      JSON.stringify({
+        title: "시트 글자 크기",
+        nodes: [
+          {
+            id: "sheet",
+            type: "chart",
+            x: 180,
+            y: 160,
+            w: 650,
+            h: 360,
+            text: JSON.stringify({ ...sheet, type: "table" }),
+            color: "#ffffff",
+          },
+        ],
+        edges: [],
+      }),
+    );
+  }, DEFAULT_CHART);
+  await page.goto("/");
+  const node = page.locator("#node-sheet");
+  const cell = node.getByRole("textbox", { name: "2행 1열", exact: true });
+  const header = node.getByRole("textbox", { name: "1행 1열", exact: true });
+  await node.locator("h3").click();
+  const size = page
+    .locator(".inspector")
+    .getByRole("spinbutton", { name: "글자", exact: true });
+  await expect(size).toHaveValue("12");
+  await expect(cell).toHaveCSS("font-size", "12px");
+  await size.fill("24");
+  await size.press("Enter");
+  await expect(cell).toHaveCSS("font-size", "24px");
+  await expect(header).toHaveCSS("font-size", "24px");
+  await expect(node.locator("h3")).toHaveCSS("font-size", "31.2px");
+  await page.getByTitle("실행 취소 (⌘Z)", { exact: true }).click();
+  await expect(cell).toHaveCSS("font-size", "12px");
+  await page.getByTitle("다시 실행 (⌘⇧Z)", { exact: true }).click();
+  await expect(cell).toHaveCSS("font-size", "24px");
+  await node.locator("h3").click();
+  await page
+    .getByRole("button", { name: "데이터 시트 편집", exact: true })
+    .click();
+  await expect(page.locator(".chart-live-preview .data-sheet-view")).toHaveCSS(
+    "font-size",
+    "24px",
+  );
+  await page.getByRole("button", { name: "취소", exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("thoughtspace-board")!).nodes[0]
+            .fontSize,
+      ),
+    )
+    .toBe(24);
+  await page.reload();
+  await expect(cell).toHaveCSS("font-size", "24px");
+  await page.getByRole("button", { name: "내보내기", exact: true }).click();
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("button", { name: /SVG 이미지/ }).click();
+  const download = await downloaded;
+  const svg = await fs.readFile((await download.path())!, "utf8");
+  expect(
+    await page.evaluate(
+      (svg) =>
+        new DOMParser()
+          .parseFromString(svg, "image/svg+xml")
+          .querySelector<HTMLElement>(".data-sheet-view")!.style.fontSize,
+      svg,
+    ),
+  ).toBe("24px");
+  await node.locator("h3").click();
+  await page
+    .getByRole("button", { name: "보드 기본값 사용", exact: true })
+    .click();
+  await expect(cell).toHaveCSS("font-size", "12px");
+});

@@ -1,3 +1,4 @@
+import { DEFAULT_BOARD_FONT } from "./board-defaults";
 export const WEB_FONTS = [
   {
     id: "noto-sans",
@@ -137,7 +138,8 @@ export type FontId = (typeof WEB_FONTS)[number]["id"];
 export const isFontId = (value: unknown): value is FontId =>
   WEB_FONTS.some((f) => f.id === value);
 export const fontFamily = (id?: string) =>
-  WEB_FONTS.find((f) => f.id === id)?.family || WEB_FONTS[0].family;
+  WEB_FONTS.find((f) => f.id === id)?.family ||
+  WEB_FONTS.find((f) => f.id === DEFAULT_BOARD_FONT)!.family;
 export function ensureWebFont(id: string) {
   const font = WEB_FONTS.find((f) => f.id === id);
   // Bundled @font-face declarations load their font file only when used.

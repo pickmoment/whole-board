@@ -1,3 +1,4 @@
+import { TextareaEditor } from "./TextareaEditor";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Check, X } from "lucide-react";
 import type { Item } from "../lib/board-types";
@@ -71,7 +72,11 @@ export function ItemContentEditor({
         data-mobile-view={view}
         onClick={(event) => event.stopPropagation()}
         onKeyDownCapture={(event) => {
-          if (event.key === "Tab") {
+          if (
+            event.key === "Tab" &&
+            !(event.target instanceof HTMLTextAreaElement) &&
+            !(event.target as HTMLElement).closest('[contenteditable="true"]')
+          ) {
             const focusable = [
               ...dialog.current!.querySelectorAll<HTMLElement>(
                 'button:not(:disabled),textarea,a[href],[contenteditable="true"],summary',
@@ -166,12 +171,12 @@ export function ItemContentEditor({
                 onCommit={(nextHtml, nextText) => onApply(nextText, nextHtml)}
               />
             ) : (
-              <textarea
+              <TextareaEditor
                 ref={textarea}
                 aria-label="항목 내용"
                 spellCheck={false}
                 value={text}
-                onChange={(event) => setText(event.target.value)}
+                onValueChange={setText}
                 placeholder="내용을 입력하세요"
               />
             )}

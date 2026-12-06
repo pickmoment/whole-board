@@ -1,3 +1,4 @@
+import { DEFAULT_BOARD_FONT_SIZE } from "./board-defaults";
 export const MINDMAP_EXAMPLE = `새로운 아이디어
   생각 모으기
     떠오르는 것 적기
@@ -92,7 +93,8 @@ export function layoutMindMap(
     measureText?: (text: string, bold: boolean) => number;
   } = {},
 ) {
-  const fontSize = options.fontSize ?? 16;
+  const fontSize = options.fontSize ?? DEFAULT_BOARD_FONT_SIZE;
+  const unit = fontSize / 16;
   const textWidth =
     options.measureText ??
     ((text: string) =>
@@ -108,12 +110,15 @@ export function layoutMindMap(
     const width = (text: string) => textWidth(text, node.id === root.id);
     const lines = wrapLabel(node.text, width, fontSize * 8.5),
       labelWidth = Math.max(...lines.map(width)),
-      w = Math.max(node.id === root.id ? 160 : 96, Math.ceil(labelWidth + 36)),
-      h = Math.max(48, lines.length * fontSize * 1.375 + 24);
+      w = Math.max(
+        node.id === root.id ? 160 * unit : 96 * unit,
+        Math.ceil(labelWidth + 36 * unit),
+      ),
+      h = Math.max(48 * unit, lines.length * fontSize * 1.375 + 24 * unit);
     const treeH = Math.max(
       h,
       node.children.reduce((sum, child) => sum + measure(child), 0) +
-        Math.max(0, node.children.length - 1) * 20,
+        Math.max(0, node.children.length - 1) * 20 * unit,
     );
     sizes.set(node.id, { lines, w, h, treeH });
     return treeH;
@@ -146,19 +151,19 @@ export function layoutMindMap(
         (sum, child) => sum + sizes.get(child.id)!.treeH,
         0,
       ) +
-      Math.max(0, node.children.length - 1) * 20;
+      Math.max(0, node.children.length - 1) * 20 * unit;
     let top = y - total / 2;
     for (const child of node.children) {
       const childSize = sizes.get(child.id)!;
       place(
         child,
-        x + side * (size.w / 2 + 40 + childSize.w / 2),
+        x + side * (size.w / 2 + 40 * unit + childSize.w / 2),
         top + childSize.treeH / 2,
         side,
         branch,
         node.id,
       );
-      top += childSize.treeH + 20;
+      top += childSize.treeH + 20 * unit;
     }
   };
   const rootSize = sizes.get(root.id)!;
@@ -189,27 +194,27 @@ export function layoutMindMap(
   root.children.forEach((node, branch) => {
     const group = sides[0].height <= sides[1].height ? sides[0] : sides[1];
     group.nodes.push({ node, branch });
-    group.height += sizes.get(node.id)!.treeH + 20;
+    group.height += sizes.get(node.id)!.treeH + 20 * unit;
   });
   for (const group of sides) {
-    let top = -(group.height - (group.nodes.length ? 20 : 0)) / 2;
+    let top = -(group.height - (group.nodes.length ? 20 * unit : 0)) / 2;
     for (const { node, branch } of group.nodes) {
       const size = sizes.get(node.id)!;
       place(
         node,
-        group.side * (rootSize.w / 2 + 76 + size.w / 2),
+        group.side * (rootSize.w / 2 + 76 * unit + size.w / 2),
         top + size.treeH / 2,
         group.side,
         branch,
         root.id,
       );
-      top += size.treeH + 20;
+      top += size.treeH + 20 * unit;
     }
   }
-  const minX = Math.min(...boxes.map((box) => box.x - box.w / 2)) - 20;
-  const minY = Math.min(...boxes.map((box) => box.y - box.h / 2)) - 20;
-  const maxX = Math.max(...boxes.map((box) => box.x + box.w / 2)) + 20;
-  const maxY = Math.max(...boxes.map((box) => box.y + box.h / 2)) + 20;
+  const minX = Math.min(...boxes.map((box) => box.x - box.w / 2)) - 20 * unit;
+  const minY = Math.min(...boxes.map((box) => box.y - box.h / 2)) - 20 * unit;
+  const maxX = Math.max(...boxes.map((box) => box.x + box.w / 2)) + 20 * unit;
+  const maxY = Math.max(...boxes.map((box) => box.y + box.h / 2)) + 20 * unit;
   return { boxes, viewBox: `${minX} ${minY} ${maxX - minX} ${maxY - minY}` };
 }
 
