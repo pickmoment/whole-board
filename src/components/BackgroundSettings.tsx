@@ -5,7 +5,7 @@ import {
   Grid2X2,
   Grip,
   Minus,
-  PaintBucket,
+  Wallpaper,
   Square,
   RotateCcw,
 } from "lucide-react";
@@ -41,7 +41,7 @@ export function BackgroundSettings({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <PaintBucket size={15} />
+        <Wallpaper size={15} />
       </button>
       {open && (
         <div

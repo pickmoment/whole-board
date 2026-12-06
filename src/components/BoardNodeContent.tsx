@@ -213,7 +213,11 @@ export const NodeContent = memo(function NodeContent({
       >
         <path
           d={pathData(n.path || [], n.closed)}
-          fill="none"
+          fill={
+            n.fillColor && n.fillColor !== "none"
+              ? paintColor(n.fillColor, n.opacity)
+              : "none"
+          }
           stroke={paintColor(n.color, n.opacity)}
           strokeWidth={n.strokeWidth ?? 2.5}
           strokeLinecap="round"

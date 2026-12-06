@@ -1,3 +1,4 @@
+import { journeyScenes, updateJourneyScenes } from "../lib/presentation";
 import type React from "react";
 import type { createBoardCommands } from "../lib/board-commands";
 import { isItemEditable } from "../lib/board-layers";
@@ -750,10 +751,10 @@ export function useBoardPointer({
         bounds.w * current.view.zoom >= 12 &&
         bounds.h * current.view.zoom >= 12
       ) {
-        const count = docRef.current.scenes?.length || 0;
+        const count = journeyScenes(docRef.current).length;
         if (count < 100) {
           const scene = { id: uid(), title: `장면 ${count + 1}`, ...bounds };
-          commit((d) => ({ ...d, scenes: [...(d.scenes || []), scene] }));
+          commit((d) => updateJourneyScenes(d, [...journeyScenes(d), scene]));
           setSceneIndex(count);
           notify("지정한 영역을 발표 장면으로 저장했어요.");
         }

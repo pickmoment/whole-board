@@ -5,6 +5,7 @@ import type { Doc } from "./board-types";
 import { isFontId } from "./fonts";
 import { validAnchor } from "./vector-path";
 import { validBookmarks } from "./board-bookmarks";
+import { validJourneys, validScenes } from "./presentation";
 export function validDoc(d: unknown): d is Doc {
   if (!d || typeof d !== "object") return false;
   const a = d as Doc;
@@ -36,19 +37,8 @@ export function validDoc(d: unknown): d is Doc {
             typeof layer.locked === "boolean",
         ))) &&
     (a.background === undefined || validBackground(a.background)) &&
-    (a.scenes === undefined ||
-      (Array.isArray(a.scenes) &&
-        a.scenes.length <= 100 &&
-        new Set(a.scenes.map((s) => s?.id)).size === a.scenes.length &&
-        a.scenes.every(
-          (s) =>
-            s &&
-            typeof s.id === "string" &&
-            typeof s.title === "string" &&
-            [s.x, s.y, s.w, s.h].every(Number.isFinite) &&
-            s.w > 0 &&
-            s.h > 0,
-        ))) &&
+    (a.scenes === undefined || validScenes(a.scenes)) &&
+    validJourneys(a) &&
     (a.font === undefined || isFontId(a.font)) &&
     (a.fontSize === undefined ||
       (Number.isFinite(a.fontSize) && a.fontSize > 0)) &&
@@ -105,6 +95,12 @@ export function validDoc(d: unknown): d is Doc {
           ["top", "middle", "bottom"].includes(n.verticalAlign)) &&
         (n.textAlign === undefined ||
           ["left", "center", "right"].includes(n.textAlign)) &&
+        (n.fillColor === undefined ||
+          (typeof n.fillColor === "string" &&
+            (n.fillColor === "none" ||
+              /^#(?:[a-f\d]{3,4}|[a-f\d]{6}|[a-f\d]{8})$/i.test(
+                n.fillColor,
+              )))) &&
         (n.strokeWidth === undefined ||
           (Number.isFinite(n.strokeWidth) &&
             n.strokeWidth > 0 &&

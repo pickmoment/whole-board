@@ -95,3 +95,100 @@ test("first anchor closes a path and Escape cancels a draft without adding a nod
   await expect(page.locator(".path-draft-svg")).toHaveCount(0);
   await expect(page.locator(".node-path")).toHaveCount(1);
 });
+
+test("path fills stay independent from strokes through undo, sharing, SVG export and reload", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("seed-path-fill")) return;
+    sessionStorage.setItem("seed-path-fill", "yes");
+    localStorage.setItem(
+      "thoughtspace-board",
+      JSON.stringify({
+        title: "패스 면 색상",
+        edges: [],
+        nodes: [
+          {
+            id: "fill-path",
+            type: "path",
+            x: 300,
+            y: 250,
+            w: 240,
+            h: 180,
+            text: "",
+            color: "#243e35",
+            opacity: 0.5,
+            strokeWidth: 3,
+            closed: true,
+            path: [
+              { x: 0, y: 0 },
+              { x: 240, y: 0 },
+              { x: 120, y: 180 },
+            ],
+          },
+        ],
+      }),
+    );
+  });
+  await page.goto("/");
+  const path = page.locator("#node-fill-path svg path");
+  const stroke = await path.getAttribute("stroke");
+  await expect(path).toHaveAttribute("fill", "none");
+  await page.locator("#node-fill-path").click({ position: { x: 50, y: 40 } });
+  await page
+    .getByRole("button", { name: "패스 면 색상 #f5e7a4", exact: true })
+    .click();
+  await expect(path).toHaveAttribute("fill", "rgba(245, 231, 164, 0.5)");
+  await expect(path).toHaveAttribute("stroke", stroke!);
+  await page.getByTitle("실행 취소 (⌘Z)").click();
+  await expect(path).toHaveAttribute("fill", "none");
+  await page.locator("#node-fill-path").click({ position: { x: 50, y: 40 } });
+  await page
+    .getByLabel("패스 사용자 지정 면 색상", { exact: true })
+    .fill("#123456");
+  await expect(path).toHaveAttribute("fill", "rgba(18, 52, 86, 0.5)");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("thoughtspace-board")!).nodes[0]
+            .fillColor,
+      ),
+    )
+    .toBe("#123456");
+  const exported = await page.evaluate(async () => {
+    const { createBoardSvg } = await import("/src/lib/board-svg.ts");
+    const { createShareUrl, readShareHash } =
+      await import("/src/lib/share-url.ts");
+    const doc = JSON.parse(localStorage.getItem("thoughtspace-board")!);
+    const svg = new DOMParser().parseFromString(
+      createBoardSvg(doc)!,
+      "image/svg+xml",
+    );
+    const path = svg.querySelector("g > path")!;
+    return {
+      fill: path.getAttribute("fill"),
+      stroke: path.getAttribute("stroke"),
+      geometry: path.getAttribute("d"),
+      shared: await readShareHash(new URL(await createShareUrl(doc)).hash),
+    };
+  });
+  expect(exported.fill).toBe("rgba(18, 52, 86, 0.5)");
+  expect(exported.stroke).toBe(stroke);
+  expect(exported.geometry).toMatch(/Z$/);
+  expect(exported.shared).toMatchObject({ nodes: [{ fillColor: "#123456" }] });
+  await page.screenshot({ path: "/tmp/whole-board-path-fill.png" });
+  await page.reload();
+  await expect(path).toHaveAttribute("fill", "rgba(18, 52, 86, 0.5)");
+  await page.locator("#node-fill-path").click({ position: { x: 50, y: 40 } });
+  await page
+    .getByRole("checkbox", { name: "닫힌 패스", exact: true })
+    .uncheck();
+  await expect(path).not.toHaveAttribute("d", /Z$/);
+  await expect(path).toHaveAttribute("fill", "rgba(18, 52, 86, 0.5)");
+  await page
+    .getByRole("button", { name: "패스 채우기 없음", exact: true })
+    .click();
+  await expect(path).toHaveAttribute("fill", "none");
+  await expect(path).toHaveAttribute("stroke", stroke!);
+});

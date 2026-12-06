@@ -1461,11 +1461,14 @@ textarea::placeholder {
   line-height: 1.6;
 }
 .journey-capture-actions {
-  display: grid;
-  grid-template-columns: 1.12fr 1.12fr 0.8fr;
-  gap: 5px;
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
 }
 .journey-capture-actions button {
+  width: 28px;
+  flex: 0 0 28px;
+  justify-content: center;
   min-width: 0;
   min-height: 29px;
   padding: 5px 3px;
@@ -1966,4 +1969,51 @@ textarea::placeholder {
   :is(pre, code, [style*="white-space: pre"])
   * {
   white-space: pre !important;
+}
+
+.journey-manager {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.journey-selector-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.journey-selector-row select {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  padding: 6px;
+  border: 1px solid #dce3d5;
+  border-radius: 5px;
+  background: #fff;
+  color: #35472f;
+  font: inherit;
+  font-size: 11px;
+}
+.journey-selector-row .secondary-button {
+  flex: 0 0 28px;
+  min-height: 28px;
+  padding: 5px;
+  justify-content: center;
+}
+.journey-title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.journey-title-row > input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid #dce3d5;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 11px;
+  background: #fff;
+  color: #35472f;
 }

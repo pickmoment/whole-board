@@ -14,6 +14,7 @@ import {
   Network,
   Pencil,
   RotateCw,
+  Slash,
   Table2,
   Trash2,
   Ungroup,
@@ -503,7 +504,9 @@ export function BoardInspector({
           )}
           {!activeNode.emoji && (
             <>
-              <label className="field-label">색상</label>
+              <label className="field-label">
+                {activeNode.type === "path" ? "선 색" : "색상"}
+              </label>
               <div className="color-palette">
                 {(activeNode.type === "icon" &&
                 !activeNode.emoji &&
@@ -536,6 +539,67 @@ export function BoardInspector({
                     {activeNode.color === c && <Check size={13} />}
                   </button>
                 ))}
+              </div>
+            </>
+          )}
+          {activeNode.type === "path" && (
+            <>
+              <label className="field-label">면 색</label>
+              <div
+                className="color-palette path-fill-palette"
+                role="group"
+                aria-label="패스 면 색상"
+              >
+                <button
+                  title="채우기 없음"
+                  aria-label="패스 채우기 없음"
+                  aria-pressed={
+                    !activeNode.fillColor || activeNode.fillColor === "none"
+                  }
+                  className={
+                    !activeNode.fillColor || activeNode.fillColor === "none"
+                      ? "chosen"
+                      : ""
+                  }
+                  onClick={() =>
+                    updateNode(activeNode.id, { fillColor: "none" })
+                  }
+                >
+                  <Slash size={13} />
+                </button>
+                {palette.map((color) => (
+                  <button
+                    key={color}
+                    style={{ background: color }}
+                    title={`면 색상 ${color}`}
+                    aria-label={`패스 면 색상 ${color}`}
+                    aria-pressed={activeNode.fillColor === color}
+                    className={activeNode.fillColor === color ? "chosen" : ""}
+                    onClick={() =>
+                      updateNode(activeNode.id, { fillColor: color })
+                    }
+                  >
+                    {activeNode.fillColor === color && <Check size={13} />}
+                  </button>
+                ))}
+                <input
+                  type="color"
+                  aria-label="패스 사용자 지정 면 색상"
+                  title="사용자 지정 면 색상"
+                  value={
+                    /^#[a-f\d]{6}$/i.test(activeNode.fillColor || "")
+                      ? activeNode.fillColor
+                      : "#e1ebdd"
+                  }
+                  onFocus={record}
+                  onChange={(event) =>
+                    updateNode(
+                      activeNode.id,
+                      { fillColor: event.target.value },
+                      false,
+                    )
+                  }
+                />
               </div>
             </>
           )}

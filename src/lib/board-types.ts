@@ -43,6 +43,7 @@ export type Item = {
   lineHeight?: number;
   opacity?: number;
   strokeWidth?: number;
+  fillColor?: string;
   textBackground?: boolean;
   textAlign?: "left" | "center" | "right";
   verticalAlign?: "top" | "middle" | "bottom";
@@ -81,6 +82,11 @@ export type BoardScene = {
   w: number;
   h: number;
 };
+export type BoardJourney = {
+  id: string;
+  title: string;
+  scenes: BoardScene[];
+};
 export type BoardLayer = {
   id: string;
   name: string;
@@ -94,6 +100,8 @@ export type Doc = {
   layers?: BoardLayer[];
   background?: BoardBackground;
   scenes?: BoardScene[];
+  journeys?: BoardJourney[];
+  activeJourneyId?: string;
   nodes: Item[];
   edges: Edge[];
   title: string;

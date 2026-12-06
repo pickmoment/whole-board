@@ -1,3 +1,4 @@
+import { journeyScenes } from "../lib/presentation";
 import type React from "react";
 import { useEffect, useEffectEvent } from "react";
 import { isItemEditable } from "../lib/board-layers";
@@ -154,7 +155,7 @@ export function useBoardKeyboard({
       if (["+", "=", "-", "0"].includes(pressedKey)) {
         e.preventDefault();
         if (pressedKey === "0")
-          presentationJourney && doc.scenes?.length
+          presentationJourney && journeyScenes(doc).length
             ? showScene(sceneIndex)
             : fit();
         else
@@ -176,7 +177,8 @@ export function useBoardKeyboard({
       ) {
         e.preventDefault();
         if (pressedKey === "Home") showScene(0);
-        else if (pressedKey === "End") showScene((doc.scenes?.length || 1) - 1);
+        else if (pressedKey === "End")
+          showScene((journeyScenes(doc).length || 1) - 1);
         else
           showScene(
             sceneIndex +

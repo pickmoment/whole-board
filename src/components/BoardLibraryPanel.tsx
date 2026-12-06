@@ -1,3 +1,10 @@
+import {
+  activeJourney,
+  boardJourneys,
+  journeyScenes,
+  updateJourneyScenes,
+  withJourneys,
+} from "../lib/presentation";
 import type { LucideIcon } from "lucide-react";
 import {
   Check,
@@ -268,7 +275,64 @@ export function BoardLibraryPanel({
           </div>
           {panel === "journey" && (
             <PresentationJourney
-              scenes={doc.scenes || []}
+              key={activeJourney(doc)?.id || "empty"}
+              scenes={journeyScenes(doc)}
+              journeys={boardJourneys(doc)}
+              activeJourneyId={activeJourney(doc)?.id}
+              onSelectJourney={(id) => {
+                commit((d) => withJourneys(d, boardJourneys(d), id));
+              }}
+              onAddJourney={(duplicate) => {
+                const id = uid();
+                commit((d) => {
+                  const journeys = boardJourneys(d),
+                    active = activeJourney(d);
+                  return withJourneys(
+                    d,
+                    [
+                      ...journeys,
+                      {
+                        id,
+                        title:
+                          duplicate && active
+                            ? `${active.title.slice(0, 94)} 복사본`
+                            : `발표 여정 ${journeys.length + 1}`,
+                        scenes:
+                          duplicate && active
+                            ? active.scenes.map((scene) => ({
+                                ...scene,
+                                id: uid(),
+                              }))
+                            : [],
+                      },
+                    ],
+                    id,
+                  );
+                });
+              }}
+              onRenameJourney={(title) =>
+                updateDocument((d) => {
+                  const active = activeJourney(d);
+                  if (!active) return d;
+                  return withJourneys(
+                    d,
+                    boardJourneys(d).map((journey) =>
+                      journey.id === active.id
+                        ? { ...journey, title }
+                        : journey,
+                    ),
+                    active.id,
+                  );
+                })
+              }
+              onDeleteJourney={() =>
+                commit((d) => {
+                  const journeys = boardJourneys(d).filter(
+                    (journey) => journey.id !== activeJourney(d)?.id,
+                  );
+                  return withJourneys(d, journeys, journeys[0]?.id);
+                })
+              }
               doc={doc}
               renderNode={(node) => (
                 <NodeContent
@@ -291,37 +355,40 @@ export function BoardLibraryPanel({
               onCapture={() => {
                 const scene = {
                   id: uid(),
-                  title: `장면 ${(doc.scenes?.length || 0) + 1}`,
+                  title: `장면 ${journeyScenes(doc).length + 1}`,
                   ...viewportScene(),
                 };
-                commit((d) => ({
-                  ...d,
-                  scenes: [...(d.scenes || []), scene],
-                }));
-                setSceneIndex(doc.scenes?.length || 0);
+                commit((d) =>
+                  updateJourneyScenes(d, [...journeyScenes(d), scene]),
+                );
+                setSceneIndex(journeyScenes(doc).length);
               }}
               onPreview={showScene}
               onRenameStart={record}
               onRename={(id, title) =>
-                updateDocument((d) => ({
-                  ...d,
-                  scenes: d.scenes?.map((s) =>
-                    s.id === id ? { ...s, title } : s,
+                updateDocument((d) =>
+                  updateJourneyScenes(
+                    d,
+                    journeyScenes(d).map((s) =>
+                      s.id === id ? { ...s, title } : s,
+                    ),
                   ),
-                }))
+                )
               }
               onMove={(index, delta) => {
-                const scenes = [...(doc.scenes || [])];
+                const scenes = [...journeyScenes(doc)];
                 const [moved] = scenes.splice(index, 1);
                 scenes.splice(index + delta, 0, moved);
-                commit((d) => ({ ...d, scenes }));
+                commit((d) => updateJourneyScenes(d, scenes));
                 setSceneIndex(index + delta);
               }}
               onDelete={(id) =>
-                commit((d) => ({
-                  ...d,
-                  scenes: d.scenes?.filter((s) => s.id !== id),
-                }))
+                commit((d) =>
+                  updateJourneyScenes(
+                    d,
+                    journeyScenes(d).filter((s) => s.id !== id),
+                  ),
+                )
               }
               onStart={() => startPresentation(true)}
             />

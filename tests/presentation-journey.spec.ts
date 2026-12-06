@@ -351,7 +351,9 @@ test("scene previews render the board itself, drag order persists and presentati
   }
   const first = page.locator(".journey-scene").first();
   await expect(first.locator(".journey-scene-surface")).toBeVisible();
-  await expect(first.locator(".frame-title")).toContainText("좋은 생각은");
+  await expect(first.locator(".frame-title")).toHaveText(
+    await page.locator(".world .frame-title").first().innerText(),
+  );
   await expect(first.locator(".journey-scene-surface")).toHaveCSS(
     "background-color",
     "rgb(255, 248, 232)",

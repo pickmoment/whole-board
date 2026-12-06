@@ -129,7 +129,12 @@ import { expandGroupSelection, groupItems, ungroupItems } from "./lib/grouping";
 import { uid } from "./lib/id";
 import { inspectorPlacement } from "./lib/inspector-placement";
 import { parseMindMap } from "./lib/mindmap";
-import { captureViewport, sceneView } from "./lib/presentation";
+import {
+  activeJourney,
+  captureViewport,
+  journeyScenes,
+  sceneView,
+} from "./lib/presentation";
 import {
   ASSET_SELECTION_TYPE,
   ASSETS_KEY,
@@ -795,7 +800,7 @@ function App() {
   const clampZoom = (zoom: number) => {
     const scene =
       presentation && presentationJourney
-        ? docRef.current.scenes?.[sceneIndex]
+        ? journeyScenes(docRef.current)[sceneIndex]
         : null;
     const canvas = canvasRef.current;
     if (!scene || !canvas) return Math.max(0.15, Math.min(3, zoom));
@@ -1088,7 +1093,7 @@ function App() {
   };
   const showScene = (index: number) => {
     if (presentation && !presentationJourney) return;
-    const scenes = docRef.current.scenes || [];
+    const scenes = journeyScenes(docRef.current);
     const next = Math.max(0, Math.min(scenes.length - 1, index)),
       scene = scenes[next],
       canvas = canvasRef.current;
@@ -1123,7 +1128,7 @@ function App() {
     if (!canvas) return;
     const layout = () => {
       const scene = presentationJourney
-        ? docRef.current.scenes?.[sceneIndex]
+        ? journeyScenes(docRef.current)[sceneIndex]
         : null;
       setSceneTransition(!!scene);
       if (scene)
@@ -1139,9 +1144,14 @@ function App() {
   }, [presentation, presentationJourney, sceneIndex]);
   useEffect(() => {
     setSceneIndex((i) =>
-      Math.min(i, Math.max(0, (doc.scenes?.length || 0) - 1)),
+      Math.min(i, Math.max(0, journeyScenes(doc).length - 1)),
     );
-  }, [doc.scenes?.length, activeBoardId]);
+  }, [journeyScenes(doc).length, activeBoardId]);
+  useEffect(() => {
+    setSceneIndex(0);
+    setSceneRegionMode(false);
+    setSceneRegion(null);
+  }, [activeJourney(doc)?.id, activeBoardId]);
   useBoardKeyboard({
     contentEditorId,
     newChart,
@@ -2820,35 +2830,37 @@ function App() {
                 </div>
               </>
             )}
-            {presentation && presentationJourney && !!doc.scenes?.length && (
-              <div
-                className="presentation-navigation canvas-overlay"
-                onPointerDown={(e) => e.stopPropagation()}
-              >
-                <button
-                  aria-label="이전 장면"
-                  title="이전 장면 (←)"
-                  disabled={sceneIndex === 0}
-                  onClick={() => showScene(sceneIndex - 1)}
+            {presentation &&
+              presentationJourney &&
+              !!journeyScenes(doc).length && (
+                <div
+                  className="presentation-navigation canvas-overlay"
+                  onPointerDown={(e) => e.stopPropagation()}
                 >
-                  <ChevronRight className="previous-scene-icon" size={18} />
-                </button>
-                <div>
-                  <span className="scene-counter">
-                    {sceneIndex + 1} / {doc.scenes.length}
-                  </span>
-                  <strong>{doc.scenes[sceneIndex]?.title}</strong>
+                  <button
+                    aria-label="이전 장면"
+                    title="이전 장면 (←)"
+                    disabled={sceneIndex === 0}
+                    onClick={() => showScene(sceneIndex - 1)}
+                  >
+                    <ChevronRight className="previous-scene-icon" size={18} />
+                  </button>
+                  <div>
+                    <span className="scene-counter">
+                      {sceneIndex + 1} / {journeyScenes(doc).length}
+                    </span>
+                    <strong>{journeyScenes(doc)[sceneIndex]?.title}</strong>
+                  </div>
+                  <button
+                    aria-label="다음 장면"
+                    title="다음 장면 (→ · Space)"
+                    disabled={sceneIndex === journeyScenes(doc).length - 1}
+                    onClick={() => showScene(sceneIndex + 1)}
+                  >
+                    <ChevronRight size={18} />
+                  </button>
                 </div>
-                <button
-                  aria-label="다음 장면"
-                  title="다음 장면 (→ · Space)"
-                  disabled={sceneIndex === doc.scenes.length - 1}
-                  onClick={() => showScene(sceneIndex + 1)}
-                >
-                  <ChevronRight size={18} />
-                </button>
-              </div>
-            )}
+              )}
             <div
               className="bottom-right canvas-overlay"
               onPointerDown={(e) => e.stopPropagation()}
@@ -2871,7 +2883,9 @@ function App() {
                 <span />
                 <button
                   title={
-                    presentation && presentationJourney && doc.scenes?.length
+                    presentation &&
+                    presentationJourney &&
+                    journeyScenes(doc).length
                       ? "현재 장면에 맞추기 (0)"
                       : !presentation &&
                           selectedItems.some((node) =>
@@ -2884,7 +2898,7 @@ function App() {
                     if (
                       presentation &&
                       presentationJourney &&
-                      doc.scenes?.length
+                      journeyScenes(doc).length
                     )
                       showScene(sceneIndex);
                     else if (presentation) fit();

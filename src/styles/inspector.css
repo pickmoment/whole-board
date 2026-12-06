@@ -498,3 +498,23 @@
     min-width: 32px;
   }
 }
+
+.inspector .path-fill-palette input[type="color"] {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  padding: 0;
+  border: 1px solid #dce3d5;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: pointer;
+}
+.inspector
+  .path-fill-palette
+  input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.inspector .path-fill-palette input[type="color"]::-webkit-color-swatch {
+  border: none;
+  border-radius: 50%;
+}

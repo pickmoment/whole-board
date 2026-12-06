@@ -17,6 +17,7 @@ import { fontFamily } from "./fonts";
 import { richHtmlForSvg } from "./rich-text";
 import { itemRotation, selectionBounds } from "./selection-geometry";
 import { itemLineHeight } from "./typography";
+import { pathData } from "./vector-path";
 import { vectorById } from "./vector-assets";
 
 /** Serialize the document, using rendered DOM for rich content and diagrams. */
@@ -49,6 +50,13 @@ export function createBoardSvg(doc: Doc): string | null {
         w = n.w / scale,
         h = n.h / scale;
       const transform = `translate(${n.x},${n.y}) rotate(${itemRotation(n)},${n.w / 2},${n.h / 2}) scale(${scale})`;
+      if (n.type === "path") {
+        const fill =
+          n.fillColor && n.fillColor !== "none"
+            ? paintColor(n.fillColor, n.opacity)
+            : "none";
+        return `<g transform="${transform}"><path d="${esc(pathData(n.path || [], n.closed))}" fill="${esc(fill)}" stroke="${esc(paintColor(n.color, n.opacity))}" stroke-width="${n.strokeWidth ?? 2.5}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+      }
       if (n.type === "text" && n.variant === "tree") {
         const original = document
           .getElementById("node-" + n.id)
