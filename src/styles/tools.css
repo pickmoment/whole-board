@@ -2017,3 +2017,33 @@ textarea::placeholder {
   background: #fff;
   color: #35472f;
 }
+
+.edge-label {
+  cursor: text;
+  user-select: none;
+}
+.edge-label-editor {
+  pointer-events: auto;
+  overflow: visible;
+}
+.edge-label-editor input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 6px 10px;
+  border: 1px solid #829b70;
+  border-radius: 6px;
+  background: #fff;
+  color: #344b3c;
+  text-align: center;
+  font: 14px sans-serif;
+}
+.edge-text-field {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+}
+.edge-text-field input {
+  width: 100%;
+  min-width: 0;
+}

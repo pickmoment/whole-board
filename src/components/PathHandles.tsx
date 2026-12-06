@@ -1,6 +1,5 @@
 import type { PointerEvent } from "react";
-import type { PathAnchor, Point } from "../lib/vector-path";
-export type PathPart = "anchor" | "in" | "out";
+import type { PathAnchor, Point, PathPart } from "../lib/vector-path";
 export function PathHandles({
   points,
   zoom,

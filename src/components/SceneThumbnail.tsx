@@ -124,7 +124,7 @@ export function SceneThumbnail({
               !isItemVisible(doc, b, docIndex)
             )
               return null;
-            const { path } = edgeGeometry(e, a, b, scene);
+            const { path, label } = edgeGeometry(e, a, b, scene);
             return (
               <svg
                 className="edges"
@@ -135,6 +135,8 @@ export function SceneThumbnail({
               >
                 <EdgePath
                   edge={e}
+                  labelPosition={label}
+                  labelBackground={doc.background?.color}
                   opacity={Math.min(
                     layerOpacity(doc, a, docIndex),
                     layerOpacity(doc, b, docIndex),

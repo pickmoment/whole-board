@@ -9,6 +9,8 @@ export type Kind =
   | "rect"
   | "ellipse"
   | "diamond"
+  | "triangle"
+  | "arrow"
   | "icon"
   | "mermaid"
   | "math"
@@ -54,6 +56,7 @@ export type Item = {
   closed?: boolean;
 };
 export type Edge = {
+  text?: string;
   id: string;
   from: string;
   to: string;

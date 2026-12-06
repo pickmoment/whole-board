@@ -84,6 +84,17 @@ export function rotateSelection<T extends RotatableItem>(
   });
 }
 export type Port = "top" | "right" | "bottom" | "left";
+/** Normalized outline positions, shared by visible ports and edge geometry. */
+export function connectionPortPosition(item: { type?: string }, port: Port) {
+  if (item.type === "triangle" && (port === "left" || port === "right"))
+    return { x: port === "left" ? 0.25 : 0.75, y: 0.5 };
+  if (item.type === "arrow" && (port === "top" || port === "bottom"))
+    return { x: 0.65, y: port === "top" ? 0 : 1 };
+  return {
+    x: port === "left" ? 0 : port === "right" ? 1 : 0.5,
+    y: port === "top" ? 0 : port === "bottom" ? 1 : 0.5,
+  };
+}
 export function connectionPoint(item: RotatableItem, side: Port | boolean) {
   const port = typeof side === "boolean" ? (side ? "right" : "left") : side;
   const vectors = {
@@ -96,8 +107,9 @@ export function connectionPoint(item: RotatableItem, side: Port | boolean) {
     r = (itemRotation(item) * Math.PI) / 180,
     c = Math.cos(r),
     s = Math.sin(r);
-  const x = (d.x * item.w) / 2,
-    y = (d.y * item.h) / 2;
+  const position = connectionPortPosition(item, port);
+  const x = (position.x - 0.5) * item.w,
+    y = (position.y - 0.5) * item.h;
   return {
     x: item.x + item.w / 2 + x * c - y * s,
     y: item.y + item.h / 2 + x * s + y * c,

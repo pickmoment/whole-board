@@ -11,6 +11,8 @@ import {
   Circle,
   Code2,
   Diamond,
+  Triangle,
+  ArrowBigRight,
   LayoutGrid,
   MoveUpRight,
   Plus,
@@ -556,6 +558,8 @@ export function BoardLibraryPanel({
                     { id: "rect", icon: Square, label: "사각형" },
                     { id: "ellipse", icon: Circle, label: "원" },
                     { id: "diamond", icon: Diamond, label: "마름모" },
+                    { id: "triangle", icon: Triangle, label: "삼각형" },
+                    { id: "arrow", icon: ArrowBigRight, label: "화살표" },
                   ] as { id: Kind; icon: LucideIcon; label: string }[]
                 ).map((s) => (
                   <button

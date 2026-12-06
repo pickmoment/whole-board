@@ -60,6 +60,8 @@ export function validDoc(d: unknown): d is Doc {
           "rect",
           "ellipse",
           "diamond",
+          "triangle",
+          "arrow",
           "icon",
           "mermaid",
           "math",
@@ -129,6 +131,8 @@ export function validDoc(d: unknown): d is Doc {
       (e) =>
         e != null &&
         typeof e.id === "string" &&
+        (e.text === undefined ||
+          (typeof e.text === "string" && e.text.length <= 500)) &&
         typeof e.from === "string" &&
         typeof e.to === "string" &&
         typeof e.color === "string" &&

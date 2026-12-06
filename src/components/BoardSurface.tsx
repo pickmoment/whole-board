@@ -22,7 +22,11 @@ import {
   type Tool,
 } from "../lib/editor-types";
 import type { Bounds, Port } from "../lib/selection-geometry";
-import { connectionPoint, itemRotation } from "../lib/selection-geometry";
+import {
+  connectionPoint,
+  connectionPortPosition,
+  itemRotation,
+} from "../lib/selection-geometry";
 import { itemLineHeight } from "../lib/typography";
 import type { PathAnchor } from "../lib/vector-path";
 import { pathData, pathPointToWorld } from "../lib/vector-path";
@@ -62,6 +66,7 @@ type Props = {
   docRef: React.RefObject<Doc>;
   updateNode: ReturnType<typeof createBoardCommands>["updateNode"];
   record: () => void;
+  commit: ReturnType<typeof createBoardCommands>["commit"];
   drag: React.RefObject<BoardDrag | null>;
   editing: string | null;
   chooseConnectionPoint: (id: string, port?: Port) => void;
@@ -114,6 +119,7 @@ export function BoardSurface({
   docRef,
   updateNode,
   record,
+  commit,
   drag,
   editing,
   chooseConnectionPoint,
@@ -239,7 +245,7 @@ export function BoardSurface({
           const editable =
             isItemEditable(doc, a, docIndex) &&
             isItemEditable(doc, b, docIndex);
-          const { path } = edgeGeometry(e, a, b);
+          const { path, label } = edgeGeometry(e, a, b);
           return (
             <svg
               className="edges"
@@ -250,6 +256,20 @@ export function BoardSurface({
             >
               <EdgePath
                 edge={e}
+                labelPosition={label}
+                labelBackground={doc.background?.color}
+                onLabelChange={
+                  !presentation && editable
+                    ? (text) => {
+                        commit((current) => ({
+                          ...current,
+                          edges: current.edges.map((edge) =>
+                            edge.id === e.id ? { ...edge, text } : edge,
+                          ),
+                        }));
+                      }
+                    : undefined
+                }
                 markerId={`edge-arrow-${e.id}`}
                 opacity={Math.min(
                   layerOpacity(doc, a, docIndex),
@@ -413,6 +433,8 @@ export function BoardSurface({
                   "rect",
                   "ellipse",
                   "diamond",
+                  "triangle",
+                  "arrow",
                   "frame",
                 ].includes(n.type) &&
                 (n.richText !== undefined ? (
@@ -506,6 +528,8 @@ export function BoardSurface({
                       data-node-id={n.id}
                       data-connection-port={port}
                       style={{
+                        left: `${connectionPortPosition(n, port).x * 100}%`,
+                        top: `${connectionPortPosition(n, port).y * 100}%`,
                         width: 16 / view.zoom,
                         height: 16 / view.zoom,
                       }}

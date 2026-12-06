@@ -1,4 +1,4 @@
-import type { PathPart } from "../components/PathHandles";
+import type { PathPart } from "./vector-path";
 import type { AIProposal } from "./ai";
 import type { Doc, Edge, Item, View } from "./board-types";
 import type { Bounds, Port } from "./selection-geometry";
@@ -30,35 +30,42 @@ export function resizeCornerCursor(
   return ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"][index];
 }
 
-export type BoardDrag = {
-  type:
-    | "pan"
-    | "node"
-    | "pen"
-    | "resize"
-    | "marquee"
-    | "group-resize"
-    | "rotate"
-    | "connect"
-    | "path-anchor"
-    | "path-edit"
-    | "scene-region";
+type DragOrigin = {
   startX: number;
   startY: number;
   view: View;
   nodes: Item[];
-  ids?: string[];
   moved?: boolean;
-  id?: string;
-  bounds?: Bounds;
-  pivot?: { x: number; y: number };
-  startAngle?: number;
-  port?: Port;
-  pointIndex?: number;
-  pathPart?: PathPart;
-  resizeAxis?: "x" | "y";
-  corner?: ResizeCorner;
 };
+
+/** Every gesture carries the fields its handler requires. */
+export type BoardDrag = DragOrigin &
+  (
+    | { type: "pan" | "scene-region" }
+    | { type: "node" | "marquee"; ids: string[] }
+    | { type: "pen"; id: string }
+    | {
+        type: "resize";
+        id: string;
+        corner: ResizeCorner;
+        resizeAxis?: "x" | "y";
+      }
+    | {
+        type: "group-resize";
+        ids: string[];
+        bounds: Bounds;
+        corner: ResizeCorner;
+      }
+    | {
+        type: "rotate";
+        ids: string[];
+        pivot: { x: number; y: number };
+        startAngle: number;
+      }
+    | { type: "connect"; id: string; port?: Port }
+    | { type: "path-anchor"; pointIndex: number }
+    | { type: "path-edit"; id: string; pointIndex: number; pathPart: PathPart }
+  );
 export type TouchGesture = {
   points: Map<number, { x: number; y: number }>;
   pinching: boolean;

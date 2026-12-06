@@ -84,3 +84,22 @@ test("dragging between ports creates one connection and releasing on blank cance
   await expect(page.locator(".edge-path")).toHaveCount(3);
   await expect(page.locator(".connection-preview")).toHaveCount(0);
 });
+
+test("triangle and arrow ports lie on their outlines and follow rotation", async () => {
+  const triangle = {
+    id: "triangle",
+    type: "triangle",
+    x: 100,
+    y: 200,
+    w: 200,
+    h: 160,
+  };
+  expect(connectionPoint(triangle, "left")).toMatchObject({ x: 150, y: 280 });
+  expect(connectionPoint(triangle, "right")).toMatchObject({ x: 250, y: 280 });
+  const rotated = connectionPoint({ ...triangle, rotation: 90 }, "right");
+  expect(rotated.x).toBeCloseTo(200);
+  expect(rotated.y).toBeCloseTo(330);
+  const arrow = { ...triangle, type: "arrow" };
+  expect(connectionPoint(arrow, "top")).toMatchObject({ x: 230, y: 200 });
+  expect(connectionPoint(arrow, "bottom")).toMatchObject({ x: 230, y: 360 });
+});

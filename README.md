@@ -37,9 +37,10 @@ npm run preview
 - 일반 패널·메뉴는 바깥을 클릭하면 닫히며 내부 조작과 여는 버튼의 토글은 유지됩니다. 속성 패널을 바깥 클릭으로 닫아도 요소 선택은 유지됩니다. 팝업은 Escape로도 닫을 수 있습니다. 발표 여정과 AI 패널은 보드를 조작하는 동안 유지됩니다. 발표 여정은 X 버튼으로만 닫고, AI 패널은 닫기 버튼 또는 패널에 포커스가 있을 때 Esc로 닫습니다.
 
 - 보드 배경: 상단 페인트 아이콘에서 배경색, 점·격자·가로줄·패턴 없음, 패턴 색과 간격을 설정합니다. 보드마다 따로 저장되고 발표·JSON·SVG·URL 공유에 유지됩니다.
+- 연결선 텍스트: 연결선을 더블클릭하거나 연결선 속성의 텍스트 입력란에서 라벨을 편집합니다. Enter로 적용하고 Escape로 취소하며, 빈 문자열로 지울 수 있습니다. 텍스트는 선의 곡선 중앙을 따라 이동하고 자동 저장·실행 취소·URL 공유·발표·SVG 내보내기에 유지됩니다.
 - 무한 캔버스: 선택 도구의 드래그 영역 선택, 손 도구·Space 드래그로 이동, 포인터 기준 확대·축소, 화면에 전체 보드 맞추기
 - 패널·목록·텍스트 편집기 위에서는 해당 영역만 스크롤하고, 캔버스 위에서만 보드를 이동·확대합니다.
-- 텍스트, 스티키 노트, 사각형, 타원, 마름모, 자유 곡선
+- 텍스트, 스티키 노트, 사각형, 타원, 마름모, 삼각형, 화살표, 자유 곡선. 삼각형은 위쪽, 화살표는 오른쪽을 향하며 회전으로 방향을 바꿀 수 있습니다.
 - 날짜·시간 약속 단어: 텍스트 입력 위치에서 `!날짜`는 현재 날짜(`YYYY-MM-DD`), `!시간`은 현재 시간(`HH:mm:ss`), `!현재`는 현재 날짜와 시간(`YYYY-MM-DD HH:mm:ss`)으로 변환됩니다. 공백·Enter·Tab 또는 입력 위치를 벗어날 때 적용되며 기기의 현지 시간을 사용합니다. 한글 조합 중에는 변환하지 않고, `\!날짜`처럼 앞에 역슬래시를 붙이면 그대로 남깁니다.
 - Markdown: 제목, 강조, 목록, 체크리스트, 코드 블록, 인용, 링크, 이미지, 표. 더블클릭으로 원문을 제자리에서 편집합니다. 원시 HTML은 실행하지 않습니다.
 - Markdown 체크박스는 표시된 상태에서 클릭하거나 키보드 Space로 체크·해제할 수 있습니다. `[ ]` / `[x]` 원문, 자동 저장과 실행 취소에 반영되며 중첩 목록과 번호 목록도 지원합니다.
@@ -175,15 +176,18 @@ AI에는 모든 개체 도구의 필수 필드와 예제, 현재 벡터 아이�
 
 ## 코드 구조
 
+- `src/hooks/useLayerActions.ts`, `usePresentation.ts`, `useBoardTransfer.ts`: 레이어 명령·발표 상태와 장면 이동·공유 및 파일 입출력을 기능별로 관리합니다.
+- `src/hooks/useOverlayMetrics.ts`: 속성창과 선택 메뉴의 크기 측정, 콘텐츠 및 모바일 가시 영역 변경 추적을 공통 처리합니다.
+- `src/components/TypographyInspector.tsx`, `AppearanceInspector.tsx`: 요소 속성창의 글자·정렬 및 색상·선·불투명도 설정.
 - `src/hooks/useWorkspace.ts`: 보드 전환, 자동 저장과 현재 문서·화면 상태. 저장 형식과 기존 단일 보드 복원은 `src/lib/workspace-storage.ts`에서 처리합니다.
 - `src/hooks/useBoardHistory.ts`, `src/lib/board-history.ts`: 불변 문서 버전을 최대 50개 보관하는 실행 취소·다시 실행, 연속 편집의 시작 스냅샷, 터치 제스처 취소 시 이력 복원. 변경하지 않은 항목·텍스트는 버전 사이에서 공유하므로 기존 문서·배열·항목은 직접 수정하지 않고 새 객체로 변경합니다.
 - `src/hooks/useBoardPointer.ts`, `useBoardTouch.ts`, `useBoardKeyboard.ts`, `useBoardClipboard.ts`, `useCanvasWheel.ts`: 포인터 편집·핀치·단축키·클립보드·휠 조작. 키보드·클립보드·휠 리스너는 한 번 등록하고 최신 상태를 읽으며, 해제 시 같은 리스너를 제거합니다.
 - `src/lib/board-commands.ts`: 이력을 남기는 `commit`과 연속 편집용 `updateDocument`·`updateNode`. 일반 편집은 레이어 잠금과 삽입 위치를 공통으로 적용하고, 레이어 변경과 문서 교체는 명시적인 모드로 구분합니다.
 - `src/lib/board-layers.ts`: 레이어 규칙과 문서별 노드·레이어·편집 가능 항목 인덱스. 인덱스는 해당 문서 버전에서만 사용합니다.
 - `src/lib/board-rendering.ts`, `src/components/BoardNodeContent.tsx`: 보드·장면·AI 미리보기의 공통 요소 스타일, 연결선 경로와 콘텐츠 렌더링.
-- `src/lib/board-svg.ts`: 현재 문서와 렌더링된 콘텐츠로 SVG 문자열을 생성합니다. 빈 보드는 `null`을 반환하며 다운로드·알림은 앱에서 처리합니다. 연결선은 화면과 같은 경로 계산을 사용합니다.
+- `src/lib/board-svg.ts`: 현재 문서와 렌더링된 콘텐츠로 SVG 문자열을 생성합니다. 빈 보드는 `null`을 반환하며 다운로드·알림은 `useBoardTransfer`에서 처리합니다. 연결선은 화면과 같은 경로 계산을 사용합니다.
 - `src/components/BoardSurface.tsx`, `BoardInspector.tsx`, `BoardSidebar.tsx`, `BoardLibraryPanel.tsx`, `BoardDialogs.tsx`: 캔버스 요소·속성·보드 목록·라이브러리·대화상자의 표시와 사용자 입력. 문서 변경은 전달받은 명령과 콜백으로 처리합니다.
-- `src/lib/editor-types.ts`, `board-templates.ts`: 조작 상태·공유 타입과 초기 보드·템플릿 데이터. `src/main.tsx`는 상태와 명령, 훅, 화면을 연결합니다.
+- `src/lib/editor-types.ts`, `board-templates.ts`: 동작별 필수 필드를 구분한 드래그 상태·공유 타입과 초기 보드·템플릿 데이터. `src/main.tsx`는 상태와 명령, 훅, 화면을 연결합니다.
 - `src/components/DeferredContent.tsx`: 수학·AI 도구와 편집기의 지연 로딩 경계. 수학 라이브러리는 수학 콘텐츠나 관련 도구가 필요할 때 불러옵니다.
 - `src/components/BoardNodeContent.tsx`: 요소 객체와 표시 설정·편집 콜백이 같으면 렌더링을 재사용합니다. 보드 이동·확대 중에도 콜백의 참조를 유지하되, 레이어 등 편집 조건이 바뀌면 최신 명령을 전달합니다.
 - `src/styles.css`: 기능별 스타일의 진입점. 중복·덮어쓰기 선언과 flex 속성 패널의 이전 grid 배치를 정리했습니다. `src/styles/`의 import 순서는 기존 캐스케이드를 유지하므로 순서를 바꿀 때 화면 회귀 테스트를 확인합니다.

@@ -4,6 +4,8 @@ for (const [label, type] of [
   ["사각형", "rect"],
   ["원", "ellipse"],
   ["마름모", "diamond"],
+  ["삼각형", "triangle"],
+  ["화살표", "arrow"],
 ]) {
   test(`choosing ${label} adds exactly one shape and returns to selection`, async ({
     page,
@@ -27,7 +29,11 @@ for (const [label, type] of [
         (el) =>
           getComputedStyle(
             el,
-            el.classList.contains("node-diamond") ? "::before" : null,
+            ["node-diamond", "node-triangle", "node-arrow"].some((name) =>
+              el.classList.contains(name),
+            )
+              ? "::before"
+              : null,
           ).backgroundColor,
       ),
     ).toBe("rgb(220, 233, 244)");
@@ -125,3 +131,67 @@ test("type conversion keeps diagram connections and supports undo/redo and reloa
   await expect(page.locator("#node-step1")).toHaveClass(/node-ellipse/);
   await expect(page.locator(".edge-path")).toHaveCount(2);
 });
+
+for (const type of ["triangle", "arrow"]) {
+  test(`${type} conversion survives undo, sharing, SVG export and reload`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const node = page.locator("#node-step1");
+    await node.click();
+    await page
+      .getByRole("combobox", { name: "요소 종류", exact: true })
+      .selectOption(type);
+    await expect(node).toHaveClass(new RegExp("node-" + type));
+    await node.dblclick();
+    await node.locator("textarea").fill("방향");
+    await node.locator("textarea").press("Control+Enter");
+    await expect(node).toContainText("방향");
+    const result = await page.evaluate(async () => {
+      const node = document.getElementById("node-step1")!;
+      return getComputedStyle(node).getPropertyValue("--shape-clip");
+    });
+    expect(result).toContain("polygon(");
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            JSON.parse(localStorage.getItem("thoughtspace-board")!).nodes.find(
+              (n: { id: string }) => n.id === "step1",
+            ).text,
+        ),
+      )
+      .toBe("방향");
+    const exported = await page.evaluate(async () => {
+      const { createBoardSvg } = await import("/src/lib/board-svg.ts");
+      const { createShareUrl, readShareHash } =
+        await import("/src/lib/share-url.ts");
+      const doc = JSON.parse(localStorage.getItem("thoughtspace-board")!);
+      const shared = await readShareHash(
+        new URL(await createShareUrl(doc)).hash,
+      );
+      return { svg: createBoardSvg(doc), shared };
+    });
+    expect(exported.svg).toContain("<polygon points=");
+    expect(
+      exported.shared.nodes.find((n: { id: string }) => n.id === "step1").type,
+    ).toBe(type);
+    await page.getByTitle("실행 취소 (⌘Z)").click();
+    await expect(node).not.toContainText("방향");
+    await page.getByTitle("다시 실행 (⌘⇧Z)").click();
+    await expect(node).toContainText("방향");
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            JSON.parse(localStorage.getItem("thoughtspace-board")!).nodes.find(
+              (n: { id: string }) => n.id === "step1",
+            ).text,
+        ),
+      )
+      .toBe("방향");
+    await page.reload();
+    await expect(node).toHaveClass(new RegExp("node-" + type));
+    await expect(node).toContainText("방향");
+  });
+}

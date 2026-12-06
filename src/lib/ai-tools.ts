@@ -91,6 +91,10 @@ const guides: Record<Kind, string> = {
     "Native ellipse; text is optional Markdown, color is fill. Set w=h for a circle.",
   diamond:
     "Native diamond; text is optional Markdown, color is fill. Leave ample room for text.",
+  triangle:
+    "Native upward triangle; text is optional Markdown, color is fill. Rotate to change direction.",
+  arrow:
+    "Native filled right arrow; text is optional Markdown, color is fill. Rotate to change direction.",
   frame:
     "Frame with Markdown title in text. variant:column creates a column heading instead of a decorative frame.",
   icon: "Choose icon from the supplied vector catalog OR emoji containing one Unicode emoji grapheme; emoji takes precedence. Set text to an empty string unless a caption was requested. Technical vectors use color for strokes and strokeWidth:0.5..4.",

@@ -5,6 +5,7 @@ import { paintColor, textBackgroundColor, textBackgroundInk } from "./colors";
 import { fontFamily } from "./fonts";
 import { connectionPoint, itemRotation } from "./selection-geometry";
 import { itemLineHeight } from "./typography";
+import { shapePoints } from "./basic-shapes";
 
 const origin = { x: 0, y: 0 };
 
@@ -16,7 +17,19 @@ export function boardItemStyle(
   index?: BoardIndex,
 ): CSSProperties {
   const scale = node.scale ?? 1;
+  const polygon = shapePoints(node.type);
   return {
+    "--shape-clip": polygon
+      ? `polygon(${polygon
+          .split(" ")
+          .map((point) =>
+            point
+              .split(",")
+              .map((value) => `${value}%`)
+              .join(" "),
+          )
+          .join(",")})`
+      : undefined,
     left: node.x - offset.x,
     top: node.y - offset.y,
     width: node.w / scale,
@@ -26,7 +39,15 @@ export function boardItemStyle(
     background:
       node.type === "text"
         ? textBackgroundColor(node)
-        : ["pen", "path", "diamond", "image", "mindmap"].includes(node.type)
+        : [
+              "pen",
+              "path",
+              "diamond",
+              "triangle",
+              "arrow",
+              "image",
+              "mindmap",
+            ].includes(node.type)
           ? "transparent"
           : paintColor(node.color, node.opacity),
     color:
@@ -66,5 +87,12 @@ export function edgeGeometry(
   const end = connectionPoint(to, edge.toPort ?? !right);
   const length = Math.max(45, Math.hypot(end.x - start.x, end.y - start.y) / 2);
   const path = `M${start.x - offset.x} ${start.y - offset.y} C${start.x + start.dx * length - offset.x} ${start.y + start.dy * length - offset.y},${end.x + end.dx * length - offset.x} ${end.y + end.dy * length - offset.y},${end.x - offset.x} ${end.y - offset.y}`;
-  return { start, end, length, path };
+  // Cubic Bezier midpoint at t=0.5, including both control points.
+  const label = {
+    x:
+      (start.x + end.x) / 2 + (3 * length * (start.dx + end.dx)) / 8 - offset.x,
+    y:
+      (start.y + end.y) / 2 + (3 * length * (start.dy + end.dy)) / 8 - offset.y,
+  };
+  return { start, end, length, path, label };
 }

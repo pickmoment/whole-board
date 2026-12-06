@@ -348,7 +348,7 @@ export function AIBoardPreview({
             !isItemVisible(docIndex.nodesById.has(b.id) ? doc : before, b)
           )
             return null;
-          const { path: d } = edgeGeometry(edge, a, b);
+          const { path: d, label } = edgeGeometry(edge, a, b);
           const kind = edgeChanges.get(edge.id);
           return (
             <svg
@@ -383,7 +383,13 @@ export function AIBoardPreview({
                     opacity=".3"
                   />
                 )}
-                <EdgePath edge={edge} d={d} markerId={`ai-board-${edge.id}`} />
+                <EdgePath
+                  labelPosition={label}
+                  labelBackground={doc.background?.color}
+                  edge={edge}
+                  d={d}
+                  markerId={`ai-board-${edge.id}`}
+                />
               </g>
             </svg>
           );

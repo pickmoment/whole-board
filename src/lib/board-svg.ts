@@ -1,3 +1,4 @@
+import { shapePoints } from "./basic-shapes";
 import { arrowMarkerSvg, shaftMaskSvg } from "./arrowheads";
 import { backgroundSvg } from "./board-background";
 import {
@@ -132,6 +133,15 @@ export function createBoardSvg(doc: Doc): string | null {
         const size = Math.min(w, h) * 0.84;
         return `<g transform="${transform}" color="${esc(paintColor(n.color, n.opacity))}">${icon ? `<svg x="${(w - size) / 2}" y="${(h - size) / 2}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${n.strokeWidth ?? 1.5}" stroke-linecap="round" stroke-linejoin="round">${icon.innerHTML}</svg>` : ""}${n.text.trim() ? `<text x="${w / 2}" y="${h + 22}" text-anchor="middle" font-family="sans-serif" font-size="${n.fontSize ?? doc.fontSize ?? 16}" fill="#344b3c">${esc(n.text)}</text>` : ""}</g>`;
       }
+      const polygon = shapePoints(n.type, w, h);
+      if (polygon) {
+        const text =
+          document.getElementById("node-" + n.id)?.innerText || n.text;
+        const x = n.type === "arrow" ? w * 0.325 : w / 2;
+        const y = n.type === "triangle" ? h * 0.65 : h / 2;
+        const lines = text.split("\n");
+        return `<g transform="${transform}"><polygon points="${polygon}" fill="${esc(paintColor(n.color, n.opacity))}"/>${lines.map((line, i) => `<text x="${x}" y="${y + (i - (lines.length - 1) / 2) * 24}" text-anchor="middle" dominant-baseline="central" font-family="${esc(fontFamily(n.font || doc.font))}" font-size="${n.fontSize ?? doc.fontSize ?? 16}" fill="#344b3c">${esc(line)}</text>`).join("")}</g>`;
+      }
       if (n.richText !== undefined)
         return `<g transform="${transform}">${n.type === "text" ? `<rect width="${w}" height="${h}" fill="${esc(textBackgroundColor(n))}"/>` : ""}<foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="color:${n.type === "text" ? textBackgroundInk(n, doc.background?.color) : "#344b3c"};font-family:sans-serif;font-size:${n.fontSize ?? doc.fontSize ?? 16}px;line-height:${n.lineHeight ?? doc.lineHeight ?? 1.8};overflow-wrap:anywhere">${richHtmlForSvg(n.richText)}</div></foreignObject></g>`;
       const el = document.getElementById("node-" + n.id);
@@ -163,10 +173,13 @@ export function createBoardSvg(doc: Doc): string | null {
     const a = visibleNodes.get(e.from),
       b = visibleNodes.get(e.to);
     if (!a || !b) return null;
-    const { path } = edgeGeometry(e, a, b);
+    const { path, label } = edgeGeometry(e, a, b);
+    const labelSvg = e.text
+      ? `<text x="${label.x}" y="${label.y}" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="14" fill="${esc(e.color)}" stroke="${esc(doc.background?.color || "#ffffff")}" stroke-width="6" stroke-linejoin="round" paint-order="stroke">${esc(e.text)}</text>`
+      : "";
     return {
       z: edgeZIndex(doc, a, b, docIndex),
-      body: `<g opacity="${Math.min(layerOpacity(doc, a, docIndex), layerOpacity(doc, b, docIndex))}"><defs>${arrowMarkerSvg("export-start-" + e.id, e.startArrow ?? "none", e.color, e.strokeWidth ?? 1.5)}${arrowMarkerSvg("export-end-" + e.id, e.endArrow ?? "open", e.color, e.strokeWidth ?? 1.5)}${shaftMaskSvg("export-mask-" + e.id, path, e.startArrow ?? "none", e.endArrow ?? "open", e.strokeWidth ?? 1.5)}</defs><path d="${path}" fill="none" stroke="${esc(e.color)}" stroke-width="${e.strokeWidth ?? 1.5}" stroke-dasharray="${edgeDash(e) ?? "none"}" stroke-linecap="round" mask="${shaftMaskSvg("export-mask-" + e.id, path, e.startArrow ?? "none", e.endArrow ?? "open", e.strokeWidth ?? 1.5) ? `url(#export-mask-${esc(e.id)})` : "none"}"/><path d="${path}" fill="none" stroke="none" marker-start="${(e.startArrow ?? "none") === "none" ? "none" : `url(#export-start-${esc(e.id)})`}" marker-end="${(e.endArrow ?? "open") === "none" ? "none" : `url(#export-end-${esc(e.id)})`}"/></g>`,
+      body: `<g opacity="${Math.min(layerOpacity(doc, a, docIndex), layerOpacity(doc, b, docIndex))}"><defs>${arrowMarkerSvg("export-start-" + e.id, e.startArrow ?? "none", e.color, e.strokeWidth ?? 1.5)}${arrowMarkerSvg("export-end-" + e.id, e.endArrow ?? "open", e.color, e.strokeWidth ?? 1.5)}${shaftMaskSvg("export-mask-" + e.id, path, e.startArrow ?? "none", e.endArrow ?? "open", e.strokeWidth ?? 1.5)}</defs><path d="${path}" fill="none" stroke="${esc(e.color)}" stroke-width="${e.strokeWidth ?? 1.5}" stroke-dasharray="${edgeDash(e) ?? "none"}" stroke-linecap="round" mask="${shaftMaskSvg("export-mask-" + e.id, path, e.startArrow ?? "none", e.endArrow ?? "open", e.strokeWidth ?? 1.5) ? `url(#export-mask-${esc(e.id)})` : "none"}"/><path d="${path}" fill="none" stroke="none" marker-start="${(e.startArrow ?? "none") === "none" ? "none" : `url(#export-start-${esc(e.id)})`}" marker-end="${(e.endArrow ?? "open") === "none" ? "none" : `url(#export-end-${esc(e.id)})`}"/>${labelSvg}</g>`,
     };
   });
   const body = [...nodeBodies, ...edgeBodies.filter((entry) => entry !== null)]

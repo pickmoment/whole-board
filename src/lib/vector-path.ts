@@ -1,3 +1,4 @@
+export type PathPart = "anchor" | "in" | "out";
 import { itemRotation, rotatePoint } from "./selection-geometry";
 export type Point = { x: number; y: number };
 export type PathAnchor = Point & { in?: Point; out?: Point };

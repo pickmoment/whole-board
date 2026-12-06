@@ -1,8 +1,9 @@
 import { shaftMask } from "../lib/arrowheads";
 import { ArrowMarker } from "./ArrowMarker";
-import type { PointerEventHandler } from "react";
+import { useState, type PointerEventHandler } from "react";
 import type { Edge } from "../lib/board-types";
 import { edgeDash } from "../lib/edge-style";
+import { EdgeLabelEditor } from "./EdgeLabel";
 export function EdgePath({
   edge,
   d,
@@ -11,6 +12,9 @@ export function EdgePath({
   preview,
   opacity,
   onPointerDown,
+  labelPosition,
+  labelBackground = "#ffffff",
+  onLabelChange,
 }: {
   edge: Edge;
   d: string;
@@ -18,14 +22,28 @@ export function EdgePath({
   selected?: boolean;
   preview?: boolean;
   opacity?: number;
-  onPointerDown?: PointerEventHandler<SVGPathElement>;
+  onPointerDown?: PointerEventHandler<SVGElement>;
+  labelPosition?: { x: number; y: number };
+  labelBackground?: string;
+  onLabelChange?: (text: string) => void;
 }) {
+  const [editingLabel, setEditingLabel] = useState(false);
   const width = edge.strokeWidth ?? 1.5;
   const start = edge.startArrow ?? "none",
     end = edge.endArrow ?? "open";
   const mask = shaftMask(d, start, end, width);
   return (
-    <g opacity={opacity}>
+    <g
+      opacity={opacity}
+      onDoubleClick={
+        onLabelChange
+          ? (event) => {
+              event.stopPropagation();
+              setEditingLabel(true);
+            }
+          : undefined
+      }
+    >
       <defs>
         <ArrowMarker
           id={markerId + "-start"}
@@ -103,6 +121,35 @@ export function EdgePath({
           onPointerDown={onPointerDown}
         />
       )}
+      {labelPosition &&
+        (editingLabel && onLabelChange ? (
+          <EdgeLabelEditor
+            text={edge.text ?? ""}
+            {...labelPosition}
+            onCommit={onLabelChange}
+            onClose={() => setEditingLabel(false)}
+          />
+        ) : edge.text ? (
+          <text
+            className="edge-label"
+            data-edge-id={edge.id}
+            x={labelPosition.x}
+            y={labelPosition.y}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontFamily="sans-serif"
+            fontSize="14"
+            fill={edge.color}
+            stroke={labelBackground}
+            strokeWidth="6"
+            strokeLinejoin="round"
+            paintOrder="stroke"
+            pointerEvents={onPointerDown ? "auto" : "none"}
+            onPointerDown={onPointerDown}
+          >
+            {edge.text}
+          </text>
+        ) : null)}
     </g>
   );
 }

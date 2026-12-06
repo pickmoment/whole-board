@@ -7,6 +7,8 @@ export const SEARCH_TYPES: Record<Kind | "tree" | "column", string> = {
   rect: "사각형",
   ellipse: "원",
   diamond: "마름모",
+  triangle: "삼각형",
+  arrow: "화살표",
   icon: "아이콘",
   mermaid: "다이어그램",
   math: "수식",

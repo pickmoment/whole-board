@@ -1,3 +1,7 @@
+import { useOverlayMetrics } from "./hooks/useOverlayMetrics";
+import { useBoardTransfer } from "./hooks/useBoardTransfer";
+import { usePresentation } from "./hooks/usePresentation";
+import { useLayerActions } from "./hooks/useLayerActions";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowDownToLine,
@@ -102,12 +106,9 @@ import {
   createBoardIndex,
   isItemEditable,
   isItemVisible,
-  itemLayer,
   layerDisplayOpacity,
-  orderedLayerItems,
 } from "./lib/board-layers";
 import type { SearchType } from "./lib/board-search";
-import { createBoardSvg } from "./lib/board-svg";
 import { initialDoc, mermaidDefault, templateDoc } from "./lib/board-templates";
 import { chartError, readChart, type ChartSpec } from "./lib/chart";
 import {
@@ -129,12 +130,7 @@ import { expandGroupSelection, groupItems, ungroupItems } from "./lib/grouping";
 import { uid } from "./lib/id";
 import { inspectorPlacement } from "./lib/inspector-placement";
 import { parseMindMap } from "./lib/mindmap";
-import {
-  activeJourney,
-  captureViewport,
-  journeyScenes,
-  sceneView,
-} from "./lib/presentation";
+import { journeyScenes, sceneView } from "./lib/presentation";
 import {
   ASSET_SELECTION_TYPE,
   ASSETS_KEY,
@@ -144,13 +140,12 @@ import {
   writeSavedAssets,
   type SavedAsset,
 } from "./lib/saved-assets";
-import type { Bounds, Port } from "./lib/selection-geometry";
+import type { Port } from "./lib/selection-geometry";
 import {
   itemBounds,
   rotateSelection,
   selectionBounds,
 } from "./lib/selection-geometry";
-import { createShareUrl, readShareHash } from "./lib/share-url";
 import { installTextDateShortcuts } from "./lib/text-date-shortcuts";
 import { measureTextFit } from "./lib/text-fit";
 import type { PathAnchor } from "./lib/vector-path";
@@ -158,7 +153,6 @@ import { normalizeAnchors } from "./lib/vector-path";
 import "./styles.css";
 
 import type {
-  BoardLayer,
   Doc,
   Edge,
   Item,
@@ -166,7 +160,6 @@ import type {
   StoredBoard,
   BoardBookmark,
   BookmarkTarget,
-  View,
 } from "./lib/board-types";
 function App() {
   useEffect(installTextDateShortcuts, []);
@@ -288,27 +281,9 @@ function App() {
   } | null>(null);
   const inspectorRef = useRef<HTMLDivElement>(null);
   const selectionMenuRef = useRef<HTMLDivElement>(null);
-  const [selectionMenuMetrics, setSelectionMenuMetrics] = useState({
-    w: 500,
-    h: 42,
-    canvasW: 1200,
-    canvasH: 800,
-  });
   const pasteSequence = useRef({ text: "", count: 0 });
-  const [inspectorMetrics, setInspectorMetrics] = useState({
-    w: 232,
-    h: 540,
-    canvasW: 1200,
-    canvasH: 800,
-  });
   const [drawingSettings, setDrawingSettings] = useState(readDrawingSettings);
   const drawingStyle = drawingSettings.style;
-  const [shareOpen, setShareOpen] = useState(false);
-  const [shareUrl, setShareUrl] = useState("");
-  const [shareBusy, setShareBusy] = useState(false);
-  const shareInputRef = useRef<HTMLTextAreaElement>(null);
-  const shareImportStarted = useRef(false);
-  const [exportOpen, setExportOpen] = useState(false);
   const [toolbarCollapsed, setToolbarCollapsed] = useState(() => {
     try {
       return localStorage.getItem("whole-board-toolbar-collapsed") === "true";
@@ -357,14 +332,6 @@ function App() {
   }, []);
   const [deleteBoardId, setDeleteBoardId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
-  const [presentation, setPresentation] = useState(false);
-  const [presentationJourney, setPresentationJourney] = useState(false);
-  const [sceneTransition, setSceneTransition] = useState(false);
-  useAutoFit(doc, setDoc, editing, !aiPreview && !presentation);
-  const [sceneIndex, setSceneIndex] = useState(0);
-  const [sceneRegionMode, setSceneRegionMode] = useState(false);
-  const [sceneRegion, setSceneRegion] = useState<Bounds | null>(null);
-  const beforePresentationView = useRef<View | null>(null);
   const [marquee, setMarquee] = useState<{
     x: number;
     y: number;
@@ -372,7 +339,6 @@ function App() {
     h: number;
   } | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const boardHistory = useBoardHistory(docRef, setDoc);
   const {
     record,
@@ -390,12 +356,39 @@ function App() {
   const suppressTouchClick = useRef(false);
   const spaceRef = useRef(false);
   const suppressDoubleClick = useRef(false);
+  const {
+    presentation,
+    setPresentation,
+    presentationJourney,
+    sceneTransition,
+    setSceneTransition,
+    sceneIndex,
+    setSceneIndex,
+    sceneRegionMode,
+    setSceneRegionMode,
+    sceneRegion,
+    setSceneRegion,
+    viewportScene,
+    showScene,
+    startPresentation,
+    exitPresentation,
+  } = usePresentation({
+    doc,
+    docRef,
+    viewRef,
+    canvasRef,
+    drag,
+    activeBoardId,
+    setView,
+    fit: () => fit(),
+    resetEditorInteraction: () => resetEditorInteraction(),
+  });
+  useAutoFit(doc, setDoc, editing, !aiPreview && !presentation);
   useOutsideDismiss(
     !!panel && panel !== "journey",
     ".library-panel,[data-panel-trigger]",
     () => setPanel(null),
   );
-  useOutsideDismiss(exportOpen, ".export-wrap", () => setExportOpen(false));
   useOutsideDismiss(
     bookmarksOpen,
     ".bookmarks-panel,.bookmarks-trigger,[data-bookmark-trigger]",
@@ -444,150 +437,43 @@ function App() {
       }),
     [docRef, setDoc, record, activeLayer.id, insertionLayer?.id, notify],
   );
-  const changeLayer = (
-    id: string,
-    patch: Partial<BoardLayer>,
-    history = true,
-  ) => {
-    const update = (d: Doc) => ({
-      ...d,
-      layers: boardLayers(d).map((layer) =>
-        layer.id === id ? { ...layer, ...patch } : layer,
-      ),
-    });
-    if (history) commit(update, "layers");
-    else updateDocument(update, "layers");
+  const resetSelectionInteraction = () => {
     setSelected([]);
     setEditing(null);
     setEdgeSelection(null);
     setConnectFrom(null);
+    setConnectFromPort(undefined);
+    setConnectionPreview(null);
+    setConnectionTarget(null);
     drag.current = null;
   };
-  const showOnlyLayer = (id: string) => {
-    const currentLayers = boardLayers(docRef.current);
-    if (!currentLayers.some((layer) => layer.id === id)) return;
-    const nextLayers = currentLayers.map((layer) => ({
-      ...layer,
-      visibility: layer.id === id ? ("visible" as const) : ("hidden" as const),
-      opacity: layerDisplayOpacity(layer) || layer.opacity || 1,
-    }));
-    if (
-      nextLayers.some(
-        (layer, index) =>
-          layer.visibility !== currentLayers[index].visibility ||
-          layer.opacity !== currentLayers[index].opacity,
-      )
-    )
-      commit((d) => ({ ...d, layers: nextLayers }), "layers");
-    setChosenLayerId(id);
-    setSelected([]);
-    setEditing(null);
-    setEdgeSelection(null);
-    setConnectFrom(null);
-    drag.current = null;
+  const resetEditorInteraction = () => {
+    resetSelectionInteraction();
+    setPathDraft([]);
+    setPanel(null);
+    setTool("select");
+    setMarquee(null);
   };
-  const unlockOnlyLayer = (id: string) => {
-    const currentLayers = boardLayers(docRef.current);
-    if (!currentLayers.some((layer) => layer.id === id)) return;
-    const nextLayers = currentLayers.map((layer) => ({
-      ...layer,
-      locked: layer.id !== id,
-    }));
-    if (
-      nextLayers.some(
-        (layer, index) => layer.locked !== currentLayers[index].locked,
-      )
-    )
-      commit((d) => ({ ...d, layers: nextLayers }), "layers");
-    setChosenLayerId(id);
-    setSelected([]);
-    setEditing(null);
-    setEdgeSelection(null);
-    setConnectFrom(null);
-    drag.current = null;
-  };
-  const addLayer = () => {
-    if (layers.length >= 100) return;
-    const layer = {
-      id: uid(),
-      name: `레이어 ${layers.length + 1}`,
-      visibility: "visible" as const,
-      locked: false,
-    };
-    commit((d) => ({ ...d, layers: [...boardLayers(d), layer] }), "layers");
-    setChosenLayerId(layer.id);
-  };
-  const reorderLayer = (id: string, targetId: string) => {
-    const next = [...boardLayers(docRef.current)];
-    const index = next.findIndex((layer) => layer.id === id);
-    const target = next.findIndex((layer) => layer.id === targetId);
-    if (index < 0 || target < 0 || index === target) return;
-    const [moved] = next.splice(index, 1);
-    next.splice(target, 0, moved);
-    commit((d) => ({ ...d, layers: next }), "layers");
-  };
-  const deleteLayer = (id: string) => {
-    const current = docRef.current;
-    const entries = boardLayers(current);
-    const layer = entries.find((entry) => entry.id === id);
-    if (entries.length < 2 || !layer || layer.locked) return;
-    const removedIds = new Set(
-      current.nodes
-        .filter((node) => itemLayer(current, node).id === id)
-        .map((node) => node.id),
-    );
-    commit(
-      (d) => ({
-        ...d,
-        layers: boardLayers(d).filter((entry) => entry.id !== id),
-        nodes: d.nodes.filter((node) => !removedIds.has(node.id)),
-        edges: d.edges.filter(
-          (edge) => !removedIds.has(edge.from) && !removedIds.has(edge.to),
-        ),
-      }),
-      "layers",
-    );
-    setSelected([]);
-    setEditing(null);
-    setEdgeSelection(null);
-    setConnectFrom(null);
-    drag.current = null;
-  };
-  const mergeLayerDown = (id: string) => {
-    const current = docRef.current;
-    const entries = boardLayers(current);
-    const index = entries.findIndex((layer) => layer.id === id);
-    if (index < 1 || entries[index].locked || entries[index - 1].locked) return;
-    const target = entries[index - 1];
-    commit(
-      (d) => ({
-        ...d,
-        layers: boardLayers(d).filter((layer) => layer.id !== id),
-        nodes: orderedLayerItems(d).map((node) =>
-          itemLayer(d, node).id === id ? { ...node, layerId: target.id } : node,
-        ),
-      }),
-      "layers",
-    );
-    setChosenLayerId(target.id);
-    setSelected([]);
-    setEditing(null);
-    setEdgeSelection(null);
-    setConnectFrom(null);
-    drag.current = null;
-  };
-  const moveSelectionToLayer = (id: string) => {
-    const layer = layers.find((entry) => entry.id === id);
-    if (!layer || layer.locked || layerDisplayOpacity(layer) === 0) return;
-    const ids = expandEditableSelection(doc.nodes, selected);
-    commit((d) => ({
-      ...d,
-      nodes: d.nodes.map((node) =>
-        ids.includes(node.id) ? { ...node, layerId: id } : node,
-      ),
-    }));
-    setChosenLayerId(id);
-  };
+  const {
+    changeLayer,
+    showOnlyLayer,
+    unlockOnlyLayer,
+    addLayer,
+    reorderLayer,
+    deleteLayer,
+    mergeLayerDown,
+    moveSelectionToLayer,
+  } = useLayerActions({
+    doc,
+    docRef,
+    layers,
+    selected,
+    commit,
+    updateDocument,
+    setChosenLayerId,
+    resetSelectionInteraction,
+    expandEditableSelection,
+  });
   const undo = () => {
     if (boardHistory.undo()) setSelected([]);
   };
@@ -598,21 +484,40 @@ function App() {
     if (!activateWorkspaceBoard(id, entries)) return false;
     setAiPreview(null);
     setBookmarksOpen(false);
-    setEdgeSelection(null);
     setChosenLayerId("default");
     setBoardQuery("");
     setBoardSearchTypes([]);
-    setSelected([]);
-    setPathDraft([]);
-    setEditing(null);
-    setPanel(null);
-    setTool("select");
-    setConnectFrom(null);
-    drag.current = null;
-    setMarquee(null);
+    resetEditorInteraction();
     resetHistory();
     return true;
   };
+  const {
+    shareOpen,
+    setShareOpen,
+    shareUrl,
+    shareBusy,
+    shareInputRef,
+    exportOpen,
+    setExportOpen,
+    fileRef,
+    exportUrl,
+    copyShareUrl,
+    exportJson,
+    exportSvg,
+    importJson,
+  } = useBoardTransfer({
+    docRef,
+    boardsRef,
+    commit,
+    activateBoard,
+    notify,
+    fit: (nodes) => fit(nodes),
+    resetAfterImport: () => {
+      setChosenLayerId("default");
+      resetEditorInteraction();
+    },
+  });
+  useOutsideDismiss(exportOpen, ".export-wrap", () => setExportOpen(false));
   const deleteBoard = () => {
     if (!deleteBoardId) return;
     let remaining = boardsRef.current.filter((b) => b.id !== deleteBoardId);
@@ -666,7 +571,9 @@ function App() {
     const dismiss = (event: PointerEvent) => {
       if (
         event.target instanceof Element &&
-        !event.target.closest(".edge-inspector,.edge-hit")
+        !event.target.closest(
+          ".edge-inspector,.edge-hit,.edge-label,.edge-label-editor",
+        )
       )
         setEdgeSelection(null);
     };
@@ -863,16 +770,20 @@ function App() {
                       ? { w: 280, h: 70 }
                       : type === "sticky"
                         ? { w: 210, h: 180 }
-                        : type === "ellipse"
-                          ? { w: 140, h: 140 }
-                          : { w: 200, h: 110 };
+                        : type === "triangle"
+                          ? { w: 200, h: 180 }
+                          : type === "arrow"
+                            ? { w: 240, h: 120 }
+                            : type === "ellipse"
+                              ? { w: 140, h: 140 }
+                              : { w: 200, h: 110 };
     const n: Item = {
       id: uid(),
       type,
       x: p.x - size.w / 2,
       y: p.y - size.h / 2,
       ...size,
-      ...(["rect", "ellipse", "diamond"].includes(type)
+      ...(["rect", "ellipse", "diamond", "triangle", "arrow"].includes(type)
         ? { textAlign: "center" as const, verticalAlign: "middle" as const }
         : {}),
       text:
@@ -971,7 +882,15 @@ function App() {
   }, [tool]);
   const changeNodeType = (id: string, type: Kind) => {
     const original = docRef.current.nodes.find((n) => n.id === id);
-    const allowed = ["text", "sticky", "rect", "ellipse", "diamond"];
+    const allowed = [
+      "text",
+      "sticky",
+      "rect",
+      "ellipse",
+      "diamond",
+      "triangle",
+      "arrow",
+    ];
     if (
       !original ||
       !allowed.includes(type) ||
@@ -984,7 +903,7 @@ function App() {
         ? { w: 180, h: 150 }
         : type === "ellipse"
           ? { w: 140, h: 100 }
-          : type === "diamond"
+          : ["diamond", "triangle", "arrow"].includes(type)
             ? { w: 160, h: 110 }
             : type === "rect"
               ? { w: 140, h: 100 }
@@ -1084,74 +1003,6 @@ function App() {
     observer.observe(canvas);
     return () => observer.disconnect();
   }, [panel, presentation]);
-  const viewportScene = () => {
-    const el = canvasRef.current!;
-    return captureViewport(viewRef.current, {
-      w: el.clientWidth,
-      h: el.clientHeight,
-    });
-  };
-  const showScene = (index: number) => {
-    if (presentation && !presentationJourney) return;
-    const scenes = journeyScenes(docRef.current);
-    const next = Math.max(0, Math.min(scenes.length - 1, index)),
-      scene = scenes[next],
-      canvas = canvasRef.current;
-    if (!scene || !canvas) return;
-    drag.current = null;
-    setSceneTransition(true);
-    setSceneIndex(next);
-    setView(
-      sceneView(scene, { w: canvas.clientWidth, h: canvas.clientHeight }),
-    );
-  };
-  const startPresentation = (withJourney = false) => {
-    setPresentationJourney(withJourney);
-    beforePresentationView.current = { ...viewRef.current };
-    setSceneIndex(0);
-    setSelected([]);
-    setEditing(null);
-    setPathDraft([]);
-    setPanel(null);
-    setConnectFrom(null);
-    setTool("select");
-    setPresentation(true);
-  };
-  const exitPresentation = () => {
-    setPresentation(false);
-    if (beforePresentationView.current) setView(beforePresentationView.current);
-    beforePresentationView.current = null;
-  };
-  useLayoutEffect(() => {
-    if (!presentation) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const layout = () => {
-      const scene = presentationJourney
-        ? journeyScenes(docRef.current)[sceneIndex]
-        : null;
-      setSceneTransition(!!scene);
-      if (scene)
-        setView(
-          sceneView(scene, { w: canvas.clientWidth, h: canvas.clientHeight }),
-        );
-      else fit();
-    };
-    layout();
-    const observer = new ResizeObserver(layout);
-    observer.observe(canvas);
-    return () => observer.disconnect();
-  }, [presentation, presentationJourney, sceneIndex]);
-  useEffect(() => {
-    setSceneIndex((i) =>
-      Math.min(i, Math.max(0, journeyScenes(doc).length - 1)),
-    );
-  }, [journeyScenes(doc).length, activeBoardId]);
-  useEffect(() => {
-    setSceneIndex(0);
-    setSceneRegionMode(false);
-    setSceneRegion(null);
-  }, [activeJourney(doc)?.id, activeBoardId]);
   useBoardKeyboard({
     contentEditorId,
     newChart,
@@ -1396,111 +1247,6 @@ function App() {
     setTimeout(() => fit(t.nodes), 0);
     notify("템플릿 전체를 선택했어요. 드래그해 함께 옮겨 보세요.");
   };
-  const download = (name: string, body: string, type: string) => {
-    const url = URL.createObjectURL(new Blob([body], { type }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-  const exportUrl = async () => {
-    setExportOpen(false);
-    setShareOpen(true);
-    setShareBusy(true);
-    setShareUrl("");
-    try {
-      setShareUrl(await createShareUrl(docRef.current));
-    } catch (e) {
-      notify(
-        e instanceof Error && e.message === "too-large"
-          ? "URL로 담기에는 보드가 너무 큽니다. JSON 파일로 내보내 주세요."
-          : "공유 URL을 만들지 못했습니다. 다시 시도하거나 JSON으로 내보내 주세요.",
-      );
-      setShareOpen(false);
-    } finally {
-      setShareBusy(false);
-    }
-  };
-  const copyShareUrl = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      notify("보드 URL을 복사했어요.");
-    } catch {
-      shareInputRef.current?.focus();
-      shareInputRef.current?.select();
-      notify("URL을 선택했어요. 복사 단축키로 복사해 주세요.");
-    }
-  };
-  useEffect(() => {
-    if (
-      shareImportStarted.current ||
-      !new URLSearchParams(location.hash.slice(1)).has("board")
-    )
-      return;
-    shareImportStarted.current = true;
-    const hash = location.hash;
-    void (async () => {
-      try {
-        const data = await readShareHash(hash);
-        if (!validDoc(data)) throw new Error("invalid-board");
-        const entry: StoredBoard = { id: uid(), doc: data };
-        if (!activateBoard(entry.id, [...boardsRef.current, entry])) return;
-        const remaining = new URLSearchParams(location.hash.slice(1));
-        remaining.delete("board");
-        history.replaceState(
-          null,
-          "",
-          location.pathname +
-            location.search +
-            (remaining.size ? `#${remaining}` : ""),
-        );
-        setTimeout(() => fit(data.nodes), 80);
-        notify("공유 링크의 보드를 새 보드로 가져왔어요.");
-      } catch {
-        notify(
-          "공유 링크가 올바르지 않거나 손상되었습니다. 링크 전체를 확인해 주세요.",
-        );
-      }
-    })();
-  }, []);
-  const exportJson = () => {
-    download(
-      doc.title + ".json",
-      JSON.stringify(doc, null, 2),
-      "application/json",
-    );
-    setExportOpen(false);
-    notify("보드를 JSON 파일로 내보냈어요.");
-  };
-  const exportSvg = () => {
-    const svg = createBoardSvg(docRef.current);
-    if (!svg) {
-      notify("먼저 보드에 요소를 추가해 주세요.");
-      return;
-    }
-    download(docRef.current.title + ".svg", svg, "image/svg+xml");
-    setExportOpen(false);
-    notify("SVG 파일로 내보냈어요.");
-  };
-  const importJson = async (file?: File) => {
-    if (!file) return;
-    try {
-      if (file.size > 10_000_000) throw Error();
-      const data = JSON.parse(await file.text());
-      if (!validDoc(data)) throw Error();
-      commit(() => data, "replace");
-      setChosenLayerId("default");
-      setEditing(null);
-      setEdgeSelection(null);
-      setSelected([]);
-      setTimeout(() => fit(data.nodes), 50);
-      notify("보드를 불러왔어요.");
-    } catch {
-      notify("올바른 Whole Board JSON 파일을 선택해 주세요.");
-    }
-    if (fileRef.current) fileRef.current.value = "";
-  };
   const selectedItems = doc.nodes.filter((n) => selected.includes(n.id));
   const selectedGroupIds = new Set(
     selectedItems.flatMap((n) => (n.groupId ? [n.groupId] : [])),
@@ -1599,83 +1345,19 @@ function App() {
   const editingNode = docIndex.nodesById.get(editing ?? "");
   const editingTreeMemo =
     editingNode?.type === "text" && editingNode.variant === "tree";
-  useLayoutEffect(() => {
-    const el = inspectorRef.current,
-      canvas = canvasRef.current;
-    if (!el || !canvas) return;
-    const measure = () => {
-      const next = {
-        w: el.offsetWidth,
-        h: Math.max(el.scrollHeight + 2, el.offsetHeight),
-        canvasW: canvas.clientWidth,
-        canvasH: Math.max(
-          1,
-          Math.min(
-            canvas.clientHeight,
-            (window.visualViewport?.offsetTop ?? 0) +
-              (window.visualViewport?.height ?? window.innerHeight) -
-              canvas.getBoundingClientRect().top,
-          ),
-        ),
-      };
-      setInspectorMetrics((old) =>
-        Object.keys(next).every(
-          (k) => old[k as keyof typeof old] === next[k as keyof typeof next],
-        )
-          ? old
-          : next,
-      );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    observer.observe(canvas);
-    const changes = new MutationObserver(measure);
-    changes.observe(el, {
-      childList: true,
-      characterData: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["open", "hidden"],
-    });
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure);
-    window.visualViewport?.addEventListener("resize", measure);
-    window.visualViewport?.addEventListener("scroll", measure);
-    return () => {
-      observer.disconnect();
-      changes.disconnect();
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure);
-      window.visualViewport?.removeEventListener("resize", measure);
-      window.visualViewport?.removeEventListener("scroll", measure);
-    };
-  }, [activeNode?.id, inspectorVisible, panel, editing, contentEditorId, tool]);
-  useLayoutEffect(() => {
-    const menu = selectionMenuRef.current,
-      canvas = canvasRef.current;
-    if (!menu || !canvas) return;
-    const measure = () => {
-      const next = {
-        w: menu.offsetWidth,
-        h: menu.offsetHeight,
-        canvasW: canvas.clientWidth,
-        canvasH: canvas.clientHeight,
-      };
-      setSelectionMenuMetrics((old) =>
-        Object.keys(next).every(
-          (k) => old[k as keyof typeof old] === next[k as keyof typeof next],
-        )
-          ? old
-          : next,
-      );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(menu);
-    observer.observe(canvas);
-    return () => observer.disconnect();
-  }, [selected.length, isSingleGroup, sidebar]);
+  const inspectorMetrics = useOverlayMetrics(
+    inspectorRef,
+    canvasRef,
+    { w: 232, h: 540, canvasW: 1200, canvasH: 800 },
+    [activeNode?.id, inspectorVisible, panel, editing, contentEditorId, tool],
+    true,
+  );
+  const selectionMenuMetrics = useOverlayMetrics(
+    selectionMenuRef,
+    canvasRef,
+    { w: 500, h: 42, canvasW: 1200, canvasH: 800 },
+    [selected.length, isSingleGroup, sidebar],
+  );
   const selectionMenuPosition = groupBounds
     ? inspectorPlacement(
         {
@@ -2456,6 +2138,7 @@ function App() {
               </>
             )}
             <BoardSurface
+              commit={commit}
               sceneTransition={sceneTransition}
               view={view}
               edgeStyle={edgeStyle}
@@ -2578,6 +2261,29 @@ function App() {
                     </button>
                   )}
                 </div>
+                {activeEdge && (
+                  <label className="edge-text-field">
+                    텍스트
+                    <input
+                      aria-label="연결선 텍스트"
+                      placeholder="선 가운데에 표시할 텍스트"
+                      maxLength={500}
+                      value={activeEdge.text ?? ""}
+                      onFocus={record}
+                      onChange={(event) => {
+                        const text = event.target.value;
+                        updateDocument((current) => ({
+                          ...current,
+                          edges: current.edges.map((edge) =>
+                            edge.id === activeEdge.id
+                              ? { ...edge, text }
+                              : edge,
+                          ),
+                        }));
+                      }}
+                    />
+                  </label>
+                )}
                 <div className="edge-style-controls">
                   <label>
                     색상

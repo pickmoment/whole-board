@@ -423,7 +423,7 @@ export function useBoardPointer({
       if (d.id) previewConnection(e, d.id);
       return;
     }
-    if (d.type === "path-anchor" && d.pointIndex !== undefined) {
+    if (d.type === "path-anchor") {
       if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 3) return;
       const p = toWorld(e);
       d.moved = true;
@@ -436,7 +436,7 @@ export function useBoardPointer({
       );
       return;
     }
-    if (d.type === "path-edit" && d.id && d.pointIndex !== undefined) {
+    if (d.type === "path-edit") {
       const original = d.nodes.find((n) => n.id === d.id);
       if (!original?.path) return;
       if (
@@ -465,7 +465,7 @@ export function useBoardPointer({
         const other = d.pathPart === "in" ? "out" : "in";
         return {
           ...a,
-          [d.pathPart!]: p,
+          [d.pathPart]: p,
           ...(e.altKey
             ? {}
             : { [other]: { x: 2 * a.x - p.x, y: 2 * a.y - p.y } }),
@@ -508,7 +508,7 @@ export function useBoardPointer({
         })
         .map((n) => n.id);
       setSelected(
-        expandEditableSelection(d.nodes, [...(d.ids || []), ...hits]),
+        expandEditableSelection(d.nodes, [...d.ids, ...hits]),
       );
       return;
     }
@@ -522,7 +522,7 @@ export function useBoardPointer({
       });
       return;
     }
-    if (d.type === "rotate" && d.pivot && d.ids && d.startAngle !== undefined) {
+    if (d.type === "rotate") {
       if (
         !d.moved &&
         Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 2
@@ -541,17 +541,17 @@ export function useBoardPointer({
       if (e.shiftKey) {
         const base =
           d.ids.length === 1
-            ? itemRotation(d.nodes.find((n) => n.id === d.ids![0])!)
+            ? itemRotation(d.nodes.find((n) => n.id === d.ids[0])!)
             : 0;
         degrees = Math.round((base + degrees) / 15) * 15 - base;
       }
       updateDocument((current) => ({
         ...current,
-        nodes: rotateSelection(d.nodes, d.ids!, d.pivot!, degrees),
+        nodes: rotateSelection(d.nodes, d.ids, d.pivot, degrees),
       }));
       return;
     }
-    if (d.type === "group-resize" && d.bounds && d.ids) {
+    if (d.type === "group-resize") {
       if (
         !d.moved &&
         Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 2
@@ -581,7 +581,7 @@ export function useBoardPointer({
             y: d.bounds.y + (corner.sy < 0 ? h : 0),
           };
       const scaled = scaleSelection(d.nodes, d.ids, origin, factor).map((n) =>
-        d.ids!.includes(n.id) ? { ...n, autoFit: undefined } : n,
+        d.ids.includes(n.id) ? { ...n, autoFit: undefined } : n,
       );
       updateDocument((current) => ({ ...current, nodes: scaled }));
       return;
@@ -688,7 +688,7 @@ export function useBoardPointer({
           ...v,
           nodes: v.nodes.map((n) => {
             const start = d.nodes.find((a) => a.id === n.id);
-            return d.ids?.includes(n.id) && start
+            return d.ids.includes(n.id) && start
               ? { ...n, x: start.x + dx, y: start.y + dy }
               : n;
           }),
@@ -725,12 +725,12 @@ export function useBoardPointer({
     ) {
       saveAssetFrom(
         { ...docRef.current, nodes: current.nodes },
-        current.ids || [],
+        current.ids,
       );
       updateDocument((doc) => ({
         ...doc,
         nodes: doc.nodes.map((n) =>
-          current.ids?.includes(n.id)
+          current.ids.includes(n.id)
             ? current.nodes.find((original) => original.id === n.id) || n
             : n,
         ),
