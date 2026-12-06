@@ -1,3 +1,4 @@
+import { ShapeInspector } from "./ShapeInspector";
 import { TypographyInspector } from "./TypographyInspector";
 import { AppearanceInspector } from "./AppearanceInspector";
 import {
@@ -292,6 +293,11 @@ export function BoardInspector({
             record={record}
           />
         )}
+        <ShapeInspector
+          activeNode={activeNode}
+          updateNode={updateNode}
+          record={record}
+        />
         <AppearanceInspector
           activeNode={activeNode}
           updateNode={updateNode}

@@ -114,6 +114,19 @@ export function validDoc(d: unknown): d is Doc {
           (Number.isFinite(n.lineHeight) && n.lineHeight > 0)) &&
         (n.scale === undefined || (Number.isFinite(n.scale) && n.scale > 0)) &&
         (n.rotation === undefined || Number.isFinite(n.rotation)) &&
+        (n.rotateText === undefined || typeof n.rotateText === "boolean") &&
+        (n.cornerRadius === undefined ||
+          (Number.isFinite(n.cornerRadius) &&
+            n.cornerRadius >= 0 &&
+            n.cornerRadius <= 1000)) &&
+        (n.arrowHeadLength === undefined ||
+          (Number.isFinite(n.arrowHeadLength) &&
+            n.arrowHeadLength >= 0.1 &&
+            n.arrowHeadLength <= 0.8)) &&
+        (n.arrowShaftWidth === undefined ||
+          (Number.isFinite(n.arrowShaftWidth) &&
+            n.arrowShaftWidth >= 0.1 &&
+            n.arrowShaftWidth <= 0.9)) &&
         (n.groupId === undefined ||
           (typeof n.groupId === "string" && n.groupId.length > 0)) &&
         (n.path === undefined ||

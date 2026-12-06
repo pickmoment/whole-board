@@ -1,4 +1,10 @@
-import { shapePoints } from "./basic-shapes";
+import {
+  isBasicShape,
+  roundedShapePath,
+  shapeCornerRadius,
+  shapePoints,
+  shapeTextBox,
+} from "./basic-shapes";
 import { arrowMarkerSvg, shaftMaskSvg } from "./arrowheads";
 import { backgroundSvg } from "./board-background";
 import {
@@ -133,14 +139,65 @@ export function createBoardSvg(doc: Doc): string | null {
         const size = Math.min(w, h) * 0.84;
         return `<g transform="${transform}" color="${esc(paintColor(n.color, n.opacity))}">${icon ? `<svg x="${(w - size) / 2}" y="${(h - size) / 2}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${n.strokeWidth ?? 1.5}" stroke-linecap="round" stroke-linejoin="round">${icon.innerHTML}</svg>` : ""}${n.text.trim() ? `<text x="${w / 2}" y="${h + 22}" text-anchor="middle" font-family="sans-serif" font-size="${n.fontSize ?? doc.fontSize ?? 16}" fill="#344b3c">${esc(n.text)}</text>` : ""}</g>`;
       }
-      const polygon = shapePoints(n.type, w, h);
-      if (polygon) {
-        const text =
-          document.getElementById("node-" + n.id)?.innerText || n.text;
-        const x = n.type === "arrow" ? w * 0.325 : w / 2;
-        const y = n.type === "triangle" ? h * 0.65 : h / 2;
-        const lines = text.split("\n");
-        return `<g transform="${transform}"><polygon points="${polygon}" fill="${esc(paintColor(n.color, n.opacity))}"/>${lines.map((line, i) => `<text x="${x}" y="${y + (i - (lines.length - 1) / 2) * 24}" text-anchor="middle" dominant-baseline="central" font-family="${esc(fontFamily(n.font || doc.font))}" font-size="${n.fontSize ?? doc.fontSize ?? 16}" fill="#344b3c">${esc(line)}</text>`).join("")}</g>`;
+      if (isBasicShape(n.type)) {
+        const polygon = shapePoints(n.type, w, h, n);
+        const rounded = roundedShapePath(n, w, h);
+        const fill = esc(paintColor(n.color, n.opacity));
+        const radius = Math.min(shapeCornerRadius(n), w / 2, h / 2);
+        const shape =
+          n.type === "rect"
+            ? `<rect width="${w}" height="${h}" rx="${radius}" fill="${fill}" stroke="#d8ded2"/>`
+            : n.type === "ellipse"
+              ? `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${fill}" stroke="#c7d3c1"/>`
+              : rounded
+                ? `<path d="${rounded}" fill="${fill}"/>`
+                : `<polygon points="${polygon}" fill="${fill}"/>`;
+        const box = shapeTextBox(n, w, h);
+        const cx = box.x + box.w / 2,
+          cy = box.y + box.h / 2;
+        const rotation = n.rotateText === false ? -itemRotation(n) : 0;
+        const ink =
+          n.color === "#243e35" && (n.opacity ?? 1) > 0.6
+            ? "#ffffff"
+            : "#344b3c";
+        const fontSize = n.fontSize ?? doc.fontSize ?? 16;
+        const font = esc(fontFamily(n.font || doc.font));
+        const align = n.textAlign ?? "center";
+        const vertical = n.verticalAlign ?? "middle";
+        let content: string;
+        if (n.richText !== undefined) {
+          const position =
+            vertical === "top"
+              ? "flex-start"
+              : vertical === "bottom"
+                ? "flex-end"
+                : "center";
+          content = `<foreignObject x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;align-items:${position};font-family:${font};font-size:${fontSize}px;line-height:${itemLineHeight(n, doc)};text-align:${align};color:${ink};overflow-wrap:anywhere"><div style="width:100%">${richHtmlForSvg(n.richText)}</div></div></foreignObject>`;
+        } else {
+          const text =
+            document
+              .getElementById("node-" + n.id)
+              ?.querySelector<HTMLElement>(".node-text")?.innerText ?? n.text;
+          const lines = text.split("\n");
+          const lineHeight = fontSize * itemLineHeight(n, doc);
+          const startY =
+            vertical === "top"
+              ? box.y + lineHeight / 2
+              : vertical === "bottom"
+                ? box.y + box.h - (lines.length - 0.5) * lineHeight
+                : cy - ((lines.length - 1) * lineHeight) / 2;
+          const x =
+            align === "left" ? box.x : align === "right" ? box.x + box.w : cx;
+          const anchor =
+            align === "left" ? "start" : align === "right" ? "end" : "middle";
+          content = lines
+            .map(
+              (line, index) =>
+                `<text x="${x}" y="${startY + index * lineHeight}" text-anchor="${anchor}" dominant-baseline="central" font-family="${font}" font-size="${fontSize}" fill="${ink}">${esc(line)}</text>`,
+            )
+            .join("");
+        }
+        return `<g data-shape-id="${esc(n.id)}" transform="${transform}">${shape}<g class="shape-text" transform="rotate(${rotation} ${cx} ${cy})">${content}</g></g>`;
       }
       if (n.richText !== undefined)
         return `<g transform="${transform}">${n.type === "text" ? `<rect width="${w}" height="${h}" fill="${esc(textBackgroundColor(n))}"/>` : ""}<foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="color:${n.type === "text" ? textBackgroundInk(n, doc.background?.color) : "#344b3c"};font-family:sans-serif;font-size:${n.fontSize ?? doc.fontSize ?? 16}px;line-height:${n.lineHeight ?? doc.lineHeight ?? 1.8};overflow-wrap:anywhere">${richHtmlForSvg(n.richText)}</div></foreignObject></g>`;

@@ -155,7 +155,7 @@
   z-index: -1;
   pointer-events: none;
   background: var(--node-color);
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  clip-path: var(--shape-clip, polygon(50% 0, 100% 50%, 50% 100%, 0 50%));
 }
 .node-triangle,
 .node-arrow {
@@ -168,7 +168,7 @@
   padding: 50px 40px 12px;
 }
 .node-arrow {
-  padding: 30px 70px 30px 12px;
+  padding: var(--shape-content-padding, 30px 70px 30px 12px);
 }
 .node-triangle::before,
 .node-arrow::before {
@@ -184,7 +184,7 @@
   padding: 50px 40px 12px;
 }
 .node-arrow > .inline-editor {
-  padding: 30px 70px 30px 12px;
+  padding: var(--shape-content-padding, 30px 70px 30px 12px);
 }
 .board-list {
   display: flex;

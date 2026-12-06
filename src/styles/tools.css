@@ -2047,3 +2047,27 @@ textarea::placeholder {
   width: 100%;
   min-width: 0;
 }
+
+/* Counter-rotate only content; the shape, selection and connection points keep their angle. */
+.board-node:is(
+    .node-rect,
+    .node-ellipse,
+    .node-diamond,
+    .node-triangle,
+    .node-arrow
+  )
+  > .node-text {
+  transform: var(--item-text-transform, none);
+  transform-origin: center;
+}
+.board-node:is(
+    .node-rect,
+    .node-ellipse,
+    .node-diamond,
+    .node-triangle,
+    .node-arrow
+  )
+  > :is(.inline-editor, .rich-editor-wrap) {
+  transform: var(--item-text-transform, none);
+  transform-origin: var(--item-text-editor-origin, center);
+}

@@ -1,3 +1,9 @@
+import {
+  arrowHeadLength,
+  roundedShapePort,
+  type ShapeGeometry,
+  type ShapeOptions,
+} from "./basic-shapes";
 export type Bounds = { x: number; y: number; w: number; h: number };
 type ScalableItem = Bounds & { id: string; scale?: number };
 
@@ -36,7 +42,8 @@ export function scaleSelection<T extends ScalableItem>(
   );
 }
 
-export type RotatableItem = ScalableItem & { rotation?: number; type?: string };
+export type RotatableItem = ScalableItem &
+  ShapeOptions & { rotation?: number; type?: string };
 export const itemRotation = (item: RotatableItem) =>
   item.rotation ?? (item.type === "sticky" ? -3 : 0);
 export const normalizeAngle = (angle: number) =>
@@ -85,11 +92,13 @@ export function rotateSelection<T extends RotatableItem>(
 }
 export type Port = "top" | "right" | "bottom" | "left";
 /** Normalized outline positions, shared by visible ports and edge geometry. */
-export function connectionPortPosition(item: { type?: string }, port: Port) {
+export function connectionPortPosition(item: ShapeGeometry, port: Port) {
+  const rounded = roundedShapePort(item, port);
+  if (rounded) return rounded;
   if (item.type === "triangle" && (port === "left" || port === "right"))
     return { x: port === "left" ? 0.25 : 0.75, y: 0.5 };
   if (item.type === "arrow" && (port === "top" || port === "bottom"))
-    return { x: 0.65, y: port === "top" ? 0 : 1 };
+    return { x: 1 - arrowHeadLength(item), y: port === "top" ? 0 : 1 };
   return {
     x: port === "left" ? 0 : port === "right" ? 1 : 0.5,
     y: port === "top" ? 0 : port === "bottom" ? 1 : 0.5,

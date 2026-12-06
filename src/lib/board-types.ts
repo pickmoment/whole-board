@@ -1,3 +1,4 @@
+import type { ShapeOptions } from "./basic-shapes";
 import type { ArrowHead } from "./arrowheads";
 import type { BoardBackground } from "./board-background";
 import type { FontId } from "./fonts";
@@ -23,7 +24,7 @@ export type Kind =
   | "canvas"
   | "embed"
   | "mindmap";
-export type Item = {
+export type Item = ShapeOptions & {
   id: string;
   type: Kind;
   x: number;

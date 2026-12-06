@@ -94,7 +94,7 @@ const guides: Record<Kind, string> = {
   triangle:
     "Native upward triangle; text is optional Markdown, color is fill. Rotate to change direction.",
   arrow:
-    "Native filled right arrow; text is optional Markdown, color is fill. Rotate to change direction.",
+    "Native filled right arrow; text is optional Markdown, color is fill. Rotate to change direction. Optional arrowHeadLength:0.1..0.8 (default 0.35, fraction of total width), arrowShaftWidth:0.1..0.9 (default 0.5, fraction of total height).",
   frame:
     "Frame with Markdown title in text. variant:column creates a column heading instead of a decorative frame.",
   icon: "Choose icon from the supplied vector catalog OR emoji containing one Unicode emoji grapheme; emoji takes precedence. Set text to an empty string unless a caption was requested. Technical vectors use color for strokes and strokeWidth:0.5..4.",
@@ -116,7 +116,7 @@ export const AI_TOOL_GUIDE = `Native tool contracts (all node types):\n${Object.
   .map(([type, guide]) => `${type}: ${guide}`)
   .join(
     "\n",
-  )}\nShared fields: id,type,x,y,w,h,text,color are required; w,h>0. Optional rotation (degrees), scale (positive; world w/h divided by scale is intrinsic size), groupId (same value groups related items), fontSize, lineHeight, autoFit:width|height|both, textAlign, verticalAlign, opacity. Never invent unsupported types such as line, svg, emoji, rectangle, circle, image-url. Use type:path for standalone lines, edges for connections, ellipse for circles, icon+emoji for emoji. Respect the tool explicitly requested by the user. A success summary must describe actual renderable nodes/edges returned.\nVector icon IDs and labels:\n${vectorAssets.map((a) => `${a.id}:${a.label}`).join(", ")}\nExample native path face (outline, two eyes and smile; all remain editable paths):\n${JSON.stringify(PATH_FACE_EXAMPLE)}`;
+  )}\nShared fields: id,type,x,y,w,h,text,color are required; w,h>0. Basic shapes rect/ellipse/diamond/triangle/arrow accept rotateText:boolean (default true; false keeps labels horizontal). rect/diamond/triangle/arrow accept cornerRadius:0..1000 in intrinsic pixels (rect defaults 8, others 0). Optional rotation (degrees), scale (positive; world w/h divided by scale is intrinsic size), groupId (same value groups related items), fontSize, lineHeight, autoFit:width|height|both, textAlign, verticalAlign, opacity. Never invent unsupported types such as line, svg, emoji, rectangle, circle, image-url. Use type:path for standalone lines, edges for connections, ellipse for circles, icon+emoji for emoji. Respect the tool explicitly requested by the user. A success summary must describe actual renderable nodes/edges returned.\nVector icon IDs and labels:\n${vectorAssets.map((a) => `${a.id}:${a.label}`).join(", ")}\nExample native path face (outline, two eyes and smile; all remain editable paths):\n${JSON.stringify(PATH_FACE_EXAMPLE)}`;
 
 export function validateAITool(node: Item) {
   const fail = (message: string): never => {

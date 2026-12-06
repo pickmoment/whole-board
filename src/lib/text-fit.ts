@@ -84,6 +84,7 @@ export function measureTextFit(
   }
   const clone = original.cloneNode(true) as HTMLElement;
   clone.removeAttribute("id");
+  clone.style.setProperty("--item-text-transform", "none");
   clone.dataset.autoFit = mode;
   clone.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
   clone

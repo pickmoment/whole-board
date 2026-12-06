@@ -5,7 +5,13 @@ import { paintColor, textBackgroundColor, textBackgroundInk } from "./colors";
 import { fontFamily } from "./fonts";
 import { connectionPoint, itemRotation } from "./selection-geometry";
 import { itemLineHeight } from "./typography";
-import { shapePoints } from "./basic-shapes";
+import {
+  isBasicShape,
+  roundedShapePath,
+  shapeCornerRadius,
+  shapePoints,
+  shapeTextBox,
+} from "./basic-shapes";
 
 const origin = { x: 0, y: 0 };
 
@@ -17,19 +23,37 @@ export function boardItemStyle(
   index?: BoardIndex,
 ): CSSProperties {
   const scale = node.scale ?? 1;
-  const polygon = shapePoints(node.type);
+  const w = node.w / scale,
+    h = node.h / scale;
+  const polygon = shapePoints(node.type, 100, 100, node);
+  const roundedPath = roundedShapePath(node, w, h);
+  const textBox = shapeTextBox(node, w, h);
+  const keepTextHorizontal =
+    isBasicShape(node.type) && node.rotateText === false;
   return {
-    "--shape-clip": polygon
-      ? `polygon(${polygon
-          .split(" ")
-          .map((point) =>
-            point
-              .split(",")
-              .map((value) => `${value}%`)
-              .join(" "),
-          )
-          .join(",")})`
+    borderRadius:
+      node.type === "rect"
+        ? Math.min(shapeCornerRadius(node), w / 2, h / 2)
+        : undefined,
+    "--item-text-transform": keepTextHorizontal
+      ? `rotate(${-itemRotation(node)}deg)`
       : undefined,
+    "--item-text-editor-origin": `${textBox.x + textBox.w / 2}px ${textBox.y + textBox.h / 2}px`,
+    "--shape-content-padding":
+      node.type === "arrow" ? textBox.padding : undefined,
+    "--shape-clip": roundedPath
+      ? `path("${roundedPath}")`
+      : polygon
+        ? `polygon(${polygon
+            .split(" ")
+            .map((point) =>
+              point
+                .split(",")
+                .map((value) => `${value}%`)
+                .join(" "),
+            )
+            .join(",")})`
+        : undefined,
     left: node.x - offset.x,
     top: node.y - offset.y,
     width: node.w / scale,
