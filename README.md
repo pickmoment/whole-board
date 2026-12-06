@@ -22,6 +22,14 @@ npm run preview
 
 `dist/`를 정적 호스팅에 배포할 수 있습니다. Google Fonts를 사용할 수 없는 환경에서는 시스템 글꼴로 표시됩니다.
 
+### GitHub Pages
+
+서비스 주소: **https://pickmoment.github.io/whole-board/**
+
+`main`에 푸시하면 `.github/workflows/deploy-pages.yml`이 Node.js 24에서 의존성 설치·빌드를 수행하고, `dist/`를 GitHub Pages에 배포합니다. GitHub Actions의 **Deploy to GitHub Pages**에서 수동 실행할 수도 있습니다. 저장소의 **Settings → Pages → Source**는 **GitHub Actions**를 사용합니다.
+
+상대 경로 빌드를 유지하므로 `/whole-board/` 하위에서도 이미지·동적 모듈·공유용 Worker를 불러올 수 있습니다. 보드는 접속한 브라우저에 저장되며, 다른 주소에서 사용하던 보드를 옮기려면 JSON 파일로 내보낸 뒤 새 주소에서 가져오세요.
+
 ### VS Code Live Server로 열기
 
 먼저 `npm run build`를 실행한 뒤 **`dist/index.html`**을 Live Server로 여세요. 프로젝트 전체를 서버 루트로 사용한다면 `http://127.0.0.1:5500/dist/`로 접속합니다. 빌드 결과는 상대 경로로 정적 파일을 불러오므로 하위 폴더에서도 동작합니다. `dist/index.html`과 `dist/assets/`, `dist/favicon.svg`는 함께 배포해야 합니다.
