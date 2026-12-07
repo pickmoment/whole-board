@@ -1,14 +1,20 @@
+import { WorksheetExamplePicker } from "./WorksheetExamplePicker";
+import { MathStudyEditor } from "./MathStudyEditor";
 import { useLayoutEffect, useMemo } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import {
   createMathWorksheet,
   createEquationWorksheet,
+  createQuadraticWorksheet,
   WORKSHEET_LIMITS,
   type MathWorksheet,
 } from "../lib/math-worksheet";
 import { evaluateMathWorksheet } from "../lib/math-worksheet-evaluation";
 import { FormulaInput } from "./FormulaInput";
 import { MathWorksheetView } from "./MathWorksheetView";
+import { WorksheetVariableExplorer } from "./WorksheetVariableExplorer";
+import { WorksheetGraphEditor } from "./WorksheetGraphEditor";
+import type { MathEntry } from "../lib/math-catalog";
 import { TextareaEditor } from "./TextareaEditor";
 
 type Props = {
@@ -22,6 +28,32 @@ export function MathWorksheetEditor({
   onValidityChange,
 }: Props) {
   const evaluation = useMemo(() => evaluateMathWorksheet(sheet), [sheet]);
+  const context = useMemo(
+    (): MathEntry[] =>
+      [
+        ...sheet.variables.map((row, i) => ({
+          key: row.name,
+          kind: "variable" as const,
+          label: row.note || "주어진 변수",
+          detail: evaluation.variables[i].error
+            ? "입력 오류"
+            : evaluation.variables[i].value,
+          category: "변수",
+          example: row.name,
+        })),
+        ...sheet.steps.map((row, i) => ({
+          key: row.name,
+          kind: "variable" as const,
+          label: row.note || `${i + 1}단계 결과`,
+          detail: evaluation.steps[i].error
+            ? "입력 오류"
+            : evaluation.steps[i].value,
+          category: "변수",
+          example: row.name,
+        })),
+      ].filter((entry) => !!entry.key),
+    [sheet.variables, sheet.steps, evaluation],
+  );
   useLayoutEffect(
     () => onValidityChange(evaluation.valid),
     [evaluation.valid, onValidityChange],
@@ -46,8 +78,12 @@ export function MathWorksheetEditor({
             <button onClick={() => onChange(createEquationWorksheet())}>
               방정식 검산 예제
             </button>
+            <button onClick={() => onChange(createQuadraticWorksheet())}>
+              이차함수 탐구 예제
+            </button>
           </div>
         </div>
+        <WorksheetExamplePicker onUse={onChange} />
         <label className="worksheet-field">
           제목
           <input
@@ -67,6 +103,12 @@ export function MathWorksheetEditor({
             rows={3}
           />
         </label>
+        <MathStudyEditor
+          sheet={sheet}
+          onChange={onChange}
+          context={context}
+          results={evaluation.studies}
+        />
         <section className="worksheet-edit-section" aria-label="변수 편집">
           <div className="worksheet-section-heading">
             <h3>변수표</h3>
@@ -113,14 +155,19 @@ export function MathWorksheetEditor({
               </label>
               <label>
                 값·식
-                <input
-                  aria-label={`변수 ${i + 1} 값`}
+                <FormulaInput
+                  label={`변수 ${i + 1} 값`}
+                  context={context.filter(
+                    (entry) =>
+                      entry.key !== row.name &&
+                      sheet.variables.some((v) => v.name === entry.key),
+                  )}
                   maxLength={1000}
                   value={row.value}
-                  onChange={(e) =>
+                  onChange={(value) =>
                     patch({
                       variables: sheet.variables.map((v, j) =>
-                        j === i ? { ...v, value: e.target.value } : v,
+                        j === i ? { ...v, value } : v,
                       ),
                     })
                   }
@@ -168,6 +215,17 @@ export function MathWorksheetEditor({
               >
                 <Trash2 size={14} />
               </button>
+              <WorksheetVariableExplorer
+                row={row}
+                index={i}
+                onChange={(value) =>
+                  patch({
+                    variables: sheet.variables.map((v, j) =>
+                      j === i ? { ...v, ...value } : v,
+                    ),
+                  })
+                }
+              />
               {evaluation.variables[i].error && (
                 <p className="worksheet-error worksheet-row-message">
                   {evaluation.variables[i].error}
@@ -263,6 +321,11 @@ export function MathWorksheetEditor({
               <FormulaInput
                 maxLength={1000}
                 label={`${i + 1}단계 계산식`}
+                context={context.filter(
+                  (entry) =>
+                    sheet.variables.some((v) => v.name === entry.key) ||
+                    sheet.steps.slice(0, i).some((s) => s.name === entry.key),
+                )}
                 value={row.expression}
                 onChange={(expression) =>
                   patch({
@@ -287,14 +350,21 @@ export function MathWorksheetEditor({
         </section>
         <label className="worksheet-field">
           최종 답의 이름 또는 식
-          <input
-            aria-label="최종 답 계산식"
+          <FormulaInput
+            label="최종 답 계산식"
+            context={context}
             value={sheet.answer}
             maxLength={1000}
             placeholder="비워 두면 마지막 단계의 결과"
-            onChange={(e) => patch({ answer: e.target.value })}
+            onChange={(answer) => patch({ answer })}
           />
         </label>
+        <WorksheetGraphEditor
+          graphs={sheet.graphs ?? []}
+          values={evaluation.graphs}
+          context={context}
+          onChange={(graphs) => patch({ graphs })}
+        />
         <section className="worksheet-edit-section" aria-label="검산 편집">
           <div className="worksheet-section-heading">
             <h3>검산</h3>
@@ -317,29 +387,31 @@ export function MathWorksheetEditor({
           {sheet.checks.map((row, i) => (
             <div className="worksheet-check-editor" key={i}>
               <div className="worksheet-check-inputs">
-                <input
-                  aria-label={`검산 ${i + 1} 왼쪽 식`}
+                <FormulaInput
+                  label={`검산 ${i + 1} 왼쪽 식`}
+                  context={context}
                   maxLength={1000}
                   placeholder="왼쪽 식"
                   value={row.left}
-                  onChange={(e) =>
+                  onChange={(left) =>
                     patch({
                       checks: sheet.checks.map((c, j) =>
-                        j === i ? { ...c, left: e.target.value } : c,
+                        j === i ? { ...c, left } : c,
                       ),
                     })
                   }
                 />
                 <span>=</span>
-                <input
-                  aria-label={`검산 ${i + 1} 오른쪽 식`}
+                <FormulaInput
+                  label={`검산 ${i + 1} 오른쪽 식`}
+                  context={context}
                   maxLength={1000}
                   placeholder="오른쪽 식"
                   value={row.right}
-                  onChange={(e) =>
+                  onChange={(right) =>
                     patch({
                       checks: sheet.checks.map((c, j) =>
-                        j === i ? { ...c, right: e.target.value } : c,
+                        j === i ? { ...c, right } : c,
                       ),
                     })
                   }

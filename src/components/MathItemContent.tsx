@@ -1,10 +1,38 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { readMathWorksheet } from "../lib/math-worksheet";
+import {
+  readMathWorksheet,
+  writeMathWorksheet,
+  type MathWorksheet,
+} from "../lib/math-worksheet";
 import { MathResult, MathWorksheetView } from "./DeferredContent";
 
 /** Fit the expression and result together, keeping their intrinsic size measurable. */
-export function MathItemContent({ text }: { text: string }) {
-  const sheet = useMemo(() => readMathWorksheet(text), [text]);
+export function MathItemContent({
+  text,
+  onChange,
+  explore = false,
+}: {
+  text: string;
+  onChange?: (text: string, history?: boolean) => void;
+  explore?: boolean;
+}) {
+  const saved = useMemo(() => readMathWorksheet(text), [text]);
+  const [exploration, setExploration] = useState<{
+    source: string;
+    sheet: MathWorksheet;
+  } | null>(null);
+  const sheet =
+    explore && exploration?.source === text ? exploration.sheet : saved;
+  const history = useRef(true);
+  const change = (next: MathWorksheet) => {
+    if (explore) setExploration({ source: text, sheet: next });
+    else {
+      const value = writeMathWorksheet(next);
+      if (value === text) return;
+      onChange?.(value, history.current);
+      history.current = false;
+    }
+  };
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(1);
@@ -40,7 +68,13 @@ export function MathItemContent({ text }: { text: string }) {
         style={{ transform: `translate(-50%, -50%) scale(${fit})` }}
       >
         {sheet ? (
-          <MathWorksheetView sheet={sheet} />
+          <MathWorksheetView
+            sheet={sheet}
+            onChange={onChange || explore ? change : undefined}
+            onInteractionStart={() => {
+              history.current = true;
+            }}
+          />
         ) : (
           <>
             <div className="math-expression">{text}</div>

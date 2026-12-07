@@ -1,8 +1,16 @@
+import { MathNotation } from "./MathNotation";
+import { finiteMathValue, mathValueNotation } from "../lib/math-values";
 import React from "react";
-import { compileExpression, evaluateExpression } from "../lib/math-evaluation";
+import {
+  compileExpression,
+  evaluateExpression,
+  mathErrorMessage,
+} from "../lib/math-evaluation";
 export function MathResult({ value }: { value: string }) {
   try {
-    const result = evaluateExpression(value);
+    const result = finiteMathValue(evaluateExpression(value));
+    const notation = mathValueNotation(result);
+    if (notation) return <MathNotation expression={notation} />;
     return (
       <>
         {typeof result === "number"
@@ -12,8 +20,8 @@ export function MathResult({ value }: { value: string }) {
           : String(result)}
       </>
     );
-  } catch {
-    return <span className="error-text">수식을 확인해 주세요</span>;
+  } catch (error) {
+    return <span className="error-text">{mathErrorMessage(error)}</span>;
   }
 }
 export const Graph = React.memo(function Graph({

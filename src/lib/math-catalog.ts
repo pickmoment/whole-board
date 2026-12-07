@@ -3,7 +3,7 @@ import { evaluateExpression } from "./math-evaluation";
 
 export type MathEntry = {
   key: string;
-  kind: "function" | "constant" | "unit" | "keyword";
+  kind: "function" | "constant" | "unit" | "keyword" | "variable";
   label: string;
   category: string;
   detail: string;
@@ -11,6 +11,21 @@ export type MathEntry = {
 };
 
 const functions: [string, string, string, string][] = [
+  [
+    "fraction",
+    "분수",
+    "fraction(분자, 분모)",
+    "fraction(1, 3) + fraction(1, 6)",
+  ],
+  ["rationalize", "다항식 전개", 'rationalize("식")', 'rationalize("(x+1)^3")'],
+  [
+    "lusolve",
+    "연립 일차방정식",
+    "lusolve(계수 행렬, 우변 벡터)",
+    "lusolve([2, 1; 1, -1], [5, 1])",
+  ],
+  ["combinations", "조합", "combinations(n, k)", "combinations(10, 3)"],
+  ["permutations", "순열", "permutations(n, k)", "permutations(5, 2)"],
   ["sqrt", "제곱근", "sqrt(값)", "sqrt(144)"],
   ["cbrt", "세제곱근", "cbrt(값)", "cbrt(27)"],
   ["abs", "절댓값", "abs(값)", "abs(-12)"],
@@ -372,6 +387,7 @@ export const CONVERSION_EXAMPLES = Object.entries(groups)
 export function getSuggestions(
   value: string,
   caret: number,
+  context: MathEntry[] = [],
 ): { entries: MathEntry[]; start: number; end: number } {
   const before = value.slice(0, caret);
   const token =
@@ -383,7 +399,12 @@ export function getSuggestions(
   const unitsOnly = /\bto\s+[^\s]*$/.test(before);
   if (!token && !unitsOnly) return { entries: [], start, end };
   const lower = token.toLowerCase();
-  let candidates = unitsOnly ? UNIT_ENTRIES : MATH_ENTRIES;
+  let candidates = unitsOnly
+    ? UNIT_ENTRIES
+    : [
+        ...context,
+        ...MATH_ENTRIES.filter((e) => !context.some((c) => c.key === e.key)),
+      ];
   if (unitsOnly) {
     try {
       const source = evaluateExpression(
@@ -414,7 +435,9 @@ export function getSuggestions(
       const score = (e: MathEntry) =>
         (e.key.startsWith(token) ? 0 : 5) +
         (e.key === token ? -2 : 0) +
-        (e.kind === "function" && !unitsOnly ? -1 : 0);
+        (e.kind === "variable" ? -10 : 0) +
+        (e.kind === "function" && !unitsOnly ? -1 : 0) +
+        e.key.length / 100;
       return score(a) - score(b);
     });
   return { entries: ranked.slice(0, 7), start, end };

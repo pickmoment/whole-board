@@ -394,3 +394,339 @@
 .worksheet-examples button {
   white-space: nowrap;
 }
+
+.math-notation {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.25em 0;
+  font-size: 1.15em;
+}
+.math-notation math {
+  font-family: "STIX Two Math", "Cambria Math", math;
+}
+.worksheet-substitution {
+  color: #718163;
+  margin: 0.2em 0;
+}
+.worksheet-substitution > span:first-child {
+  font-size: 0.75em;
+}
+.worksheet-graph {
+  margin: 0.6em 0;
+  padding: 0.8em;
+  border: 1px solid #dfe7d7;
+  border-radius: 6px;
+}
+.worksheet-graph figcaption {
+  font-size: 0.95em;
+}
+.worksheet-graph svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.worksheet-graph svg text {
+  font-size: 9px;
+  fill: #586d53;
+}
+.worksheet-graph-point {
+  margin: 0.4em 0;
+  color: #885b28;
+  font-size: 0.9em;
+}
+.worksheet-value-table {
+  font-size: 0.85em;
+}
+.worksheet-value-table summary {
+  cursor: pointer;
+  color: #57704a;
+}
+.worksheet-value-table table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 0.5em;
+}
+.worksheet-value-table :is(td, th) {
+  padding: 0.25em;
+  text-align: right;
+  border-bottom: 1px solid #e4eade;
+}
+.worksheet-graph-editor {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  margin: 8px 0;
+  border: 1px solid #e1e8da;
+  border-radius: 7px;
+  background: #fbfcf9;
+}
+.worksheet-graph-editor .worksheet-field {
+  margin-bottom: 0;
+}
+.worksheet-graph-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.worksheet-compose input[type="range"] {
+  padding: 0;
+  border: 0;
+  accent-color: #487454;
+  min-height: 28px;
+}
+.worksheet-check-inputs .formula-input-wrap {
+  min-width: 0;
+}
+.worksheet-editor .formula-suggestions {
+  min-width: min(310px, 75vw);
+}
+.worksheet-variable-explorer {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 7px;
+  padding: 5px 0;
+}
+.worksheet-variable-explorer > button {
+  justify-self: start;
+  text-decoration: underline;
+}
+.worksheet-slider-label {
+  display: grid;
+  gap: 3px;
+  color: #487454;
+  font-size: 11px;
+}
+.worksheet-y-range > label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #65765c;
+}
+.worksheet-y-range input[type="checkbox"] {
+  width: auto;
+}
+
+/* Board controls own their gestures; the rest of the card remains draggable. */
+.worksheet-board-variable {
+  display: grid;
+  gap: 4px;
+  width: 150px;
+  max-width: 100%;
+}
+.worksheet-board-variable-result {
+  display: block;
+  margin-top: 3px;
+}
+.worksheet-board-variable-input {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.worksheet-board-variable-input input {
+  width: 105px;
+  min-width: 0;
+  padding: 3px 5px;
+  border: 1px solid #cedbc4;
+  border-radius: 4px;
+  background: #fff;
+  color: #344b3c;
+  font: inherit;
+  text-align: right;
+  cursor: text;
+}
+.worksheet-board-variable-input > span {
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.worksheet-board-variable input[type="range"],
+.worksheet-board-point input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  padding: 0;
+  accent-color: #487454;
+  cursor: pointer;
+  user-select: none;
+}
+.worksheet-board-point {
+  display: grid;
+  gap: 3px;
+  margin-top: 0.4em;
+  color: #65765c;
+  font-size: 0.8em;
+}
+.worksheet-graph svg[data-worksheet-control] {
+  touch-action: none;
+  cursor: crosshair;
+  border-radius: 3px;
+}
+.worksheet-graph svg[data-worksheet-control]:focus-visible {
+  outline: 2px solid #71935e;
+  outline-offset: 2px;
+}
+
+.math-value-notation {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.math-value-notation .math-notation {
+  display: inline-block;
+  padding: 0.1em 0;
+}
+.worksheet-compose select {
+  min-width: 0;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid #dce5d4;
+  border-radius: 5px;
+  background: white;
+  color: #344b3c;
+  font: inherit;
+}
+.study-add-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.study-add-controls select {
+  width: auto;
+  flex: 1;
+  min-width: 110px;
+  font-size: 12px;
+}
+.study-add-controls button,
+.study-tool-fields .worksheet-section-heading > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.study-tool-fields {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #dfe7d7;
+  border-radius: 7px;
+  background: #fbfcf9;
+}
+.study-tool-fields .worksheet-field {
+  margin: 0;
+}
+.math-study-result {
+  padding: 0.8em;
+  border: 1px solid #dfe7d7;
+  border-radius: 6px;
+}
+.study-result-rows {
+  display: grid;
+  gap: 0.5em;
+  margin: 0.7em 0;
+}
+.study-result-rows > div {
+  border-bottom: 1px solid #eef2e9;
+  padding-bottom: 0.4em;
+}
+.study-result-rows dt {
+  font-size: 0.85em;
+  color: #6d7f60;
+}
+.study-result-rows dd {
+  margin: 0.15em 0 0;
+  overflow-wrap: anywhere;
+}
+.study-result-rows dd .math-notation {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 95%;
+}
+.study-approximation {
+  color: #876535;
+}
+.study-result-notes {
+  margin: 0.8em 0 0;
+  padding-left: 1.3em;
+  font-size: 0.8em;
+  color: #738369;
+}
+.study-number-line {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.study-number-line text {
+  font-size: 11px;
+  fill: #52674c;
+}
+.worksheet-graph-legend {
+  list-style: none;
+  margin: 0.4em 0;
+  padding: 0;
+  font-size: 0.8em;
+}
+.worksheet-graph-legend li::before {
+  content: "━";
+  margin-right: 0.5em;
+}
+
+.worksheet-example-picker {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 10px;
+  border: 1px solid #dfe7d7;
+  border-radius: 6px;
+  background: #f7faf3;
+  font-size: 11px;
+  color: #536d47;
+}
+.worksheet-example-picker > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.worksheet-example-picker select {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+.worksheet-example-picker button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.worksheet-example-picker p {
+  margin: 0;
+  color: #74866a;
+  line-height: 1.6;
+}
+@media (max-width: 450px) {
+  .worksheet-example-picker > div {
+    flex-wrap: wrap;
+  }
+  .worksheet-example-picker select {
+    flex-basis: 100%;
+  }
+  .worksheet-example-picker button {
+    margin-left: auto;
+  }
+}
+.worksheet-example-ai {
+  font-size: 10px;
+}
+.worksheet-example-ai summary {
+  cursor: pointer;
+}
+.worksheet-example-ai p {
+  margin-top: 5px;
+  user-select: text;
+}

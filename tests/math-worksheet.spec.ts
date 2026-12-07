@@ -10,6 +10,7 @@ import { evaluateMathWorksheet } from "../src/lib/math-worksheet-evaluation";
 const numeric = () => ({
   ...createMathWorksheet(),
   title: "대입 검산",
+  graphs: [] as NonNullable<ReturnType<typeof createMathWorksheet>["graphs"]>,
   variables: [{ name: "x", value: "4", unit: "", note: "후보 해" }],
   steps: [{ name: "lhs", expression: "2 * x + 3", note: "원래 식에 대입" }],
   answer: "x",
@@ -109,7 +110,6 @@ for (const source of [
   "1; 2",
   'evaluate("x = 9")',
   "1 / 0",
-  "sqrt(-1)",
 ]) {
   test(`unsupported worksheet expression reports an error: ${source}`, () => {
     const sheet = numeric();
@@ -131,4 +131,193 @@ test("floating-point computations and fractions verify within the stated toleran
     "pass",
     "pass",
   ]);
+});
+
+test("legacy worksheets without graphs remain valid and round-trip unchanged", () => {
+  const sheet = createMathWorksheet();
+  delete sheet.graphs;
+  const restored = readMathWorksheet(writeMathWorksheet(sheet))!;
+  expect(restored.graphs).toBeUndefined();
+  expect(evaluateMathWorksheet(restored).valid).toBe(true);
+  expect(evaluateMathWorksheet(restored).graphs).toEqual([]);
+});
+
+test("unit-aware worksheet graphs use current constants and highlight the given time", () => {
+  const sheet = createMathWorksheet();
+  let result = evaluateMathWorksheet(sheet);
+  expect(result.graphs[0].error).toBeUndefined();
+  expect(result.graphs[0].point).toEqual({ x: 3, y: 60 });
+  expect(result.steps[0].substitution).toContain("20");
+  expect(result.steps[0].substitution).toContain("3");
+  sheet.variables[0].value = "10";
+  result = evaluateMathWorksheet(sheet);
+  expect(result.graphs[0].point).toEqual({ x: 3, y: 30 });
+  sheet.graphs![0].yUnit = "km";
+  expect(evaluateMathWorksheet(sheet).graphs[0].point?.y).toBeCloseTo(0.03);
+  expect(worksheetPlainText(writeMathWorksheet(sheet))).toContain("v * x");
+});
+
+test("plotting a worksheet variable does not overwrite its value or the final answer", () => {
+  const sheet = numeric();
+  sheet.graphs = [
+    {
+      title: "일차함수",
+      expression: "2*x+3",
+      variable: "x",
+      min: -2,
+      max: 6,
+      xUnit: "",
+      yUnit: "",
+      point: "x",
+    },
+  ] as typeof sheet.graphs;
+  const result = evaluateMathWorksheet(sheet);
+  expect(result.graphs[0].point).toEqual({ x: 4, y: 11 });
+  expect(result.answer.value).toBe("4");
+  expect(result.scope.get("x")).toBe(4);
+  expect(result.checks[0].status).toBe("pass");
+});
+
+test("graphs distinguish partial domains and split a discontinuity between samples", async () => {
+  const { evaluateWorksheetGraph } =
+    await import("../src/lib/math-worksheet-graph");
+  const { createWorksheetGraph } = await import("../src/lib/math-worksheet");
+  const graph = createWorksheetGraph();
+  graph.expression = "sqrt(x)";
+  let result = evaluateWorksheetGraph(graph, new Map());
+  expect(result.error).toBeUndefined();
+  expect(result.points.some((p) => p === null)).toBe(true);
+  expect(result.points.some((p) => p && p.x > 0)).toBe(true);
+  graph.expression = "1 / (x - 0.013)";
+  graph.min = -1;
+  graph.max = 1;
+  result = evaluateWorksheetGraph(graph, new Map());
+  expect(result.error).toBeUndefined();
+  expect(result.points.some((p) => p === null)).toBe(true);
+  for (let i = 1; i < result.points.length; i++) {
+    const a = result.points[i - 1],
+      b = result.points[i];
+    if (a && b) expect(a.x < 0.013 && b.x > 0.013).toBe(false);
+  }
+});
+
+test("invalid graph formulas, ranges and incompatible units prevent saving", () => {
+  const sheet = createMathWorksheet();
+  for (const patch of [
+    { expression: "missing_value * x" },
+    { expression: "x = 9" },
+    { variable: "sin" },
+    { min: 10, max: -10 },
+    { yUnit: "kg" },
+    { expression: "sqrt(-1)" },
+  ]) {
+    const candidate = { ...sheet, graphs: [{ ...sheet.graphs![0], ...patch }] };
+    const result = evaluateMathWorksheet(candidate);
+    expect(result.graphs[0].error, JSON.stringify(patch)).toBeTruthy();
+    expect(result.valid).toBe(false);
+  }
+  expect(
+    readMathWorksheet(
+      JSON.stringify({ ...sheet, graphs: [{ title: "incomplete" }] }),
+    ),
+  ).toBeNull();
+  expect(
+    readMathWorksheet(
+      JSON.stringify({ ...sheet, graphs: Array(4).fill(sheet.graphs![0]) }),
+    ),
+  ).toBeNull();
+});
+
+test("a point outside the domain is explained without removing the valid graph", () => {
+  const sheet = numeric();
+  sheet.graphs = [
+    {
+      title: "제곱근",
+      expression: "sqrt(x)",
+      variable: "x",
+      min: -2,
+      max: 6,
+      xUnit: "",
+      yUnit: "",
+      point: "-1",
+    },
+  ] as typeof sheet.graphs;
+  const result = evaluateMathWorksheet(sheet);
+  expect(result.graphs[0].error).toBeUndefined();
+  expect(result.graphs[0].pointError).toBeTruthy();
+  expect(result.graphs[0].point).toBeUndefined();
+  expect(result.graphs[0].pointX).toBe(-1);
+  expect(result.valid).toBe(true);
+});
+
+test("later step references and upstream mistakes identify the place to fix", () => {
+  const sheet = numeric();
+  sheet.steps = [
+    { name: "first", expression: "later * 2", note: "" },
+    { name: "later", expression: "2", note: "" },
+  ];
+  expect(evaluateMathWorksheet(sheet).steps[0].error).toContain(
+    "앞에 놓으세요",
+  );
+  sheet.steps = [
+    { name: "first", expression: "missing", note: "" },
+    { name: "later", expression: "first * 2", note: "" },
+  ];
+  expect(evaluateMathWorksheet(sheet).steps[1].error).toContain(
+    "앞 단계 first",
+  );
+});
+
+test("quadratic exploration keeps fixed axes as coefficients change and persists slider ranges", async () => {
+  const { createQuadraticWorksheet } =
+    await import("../src/lib/math-worksheet");
+  const sheet = createQuadraticWorksheet();
+  let result = evaluateMathWorksheet(sheet);
+  expect(result.valid).toBe(true);
+  expect(result.graphs[0].yMin).toBe(-30);
+  expect(result.graphs[0].yMax).toBe(30);
+  sheet.variables[0].value = "-2";
+  result = evaluateMathWorksheet(sheet);
+  expect(result.answer.value).toBe("-8");
+  expect(result.graphs[0].point).toEqual({ x: 2, y: -8 });
+  expect(result.graphs[0].yMin).toBe(-30);
+  expect(result.checks[0].status).toBe("pass");
+  expect(
+    readMathWorksheet(writeMathWorksheet(sheet))!.variables[0].range,
+  ).toEqual({ min: -3, max: 3, step: 0.25 });
+  sheet.variables[0].range!.step = 0;
+  expect(evaluateMathWorksheet(sheet).valid).toBe(false);
+  sheet.variables[0].range!.step = 0.25;
+  sheet.graphs![0].yMax = -40;
+  expect(evaluateMathWorksheet(sheet).graphs[0].error).toContain("세로축");
+});
+
+test("scoped suggestions prefer current variables over matching dictionary entries", async () => {
+  const { getSuggestions } = await import("../src/lib/math-catalog");
+  const entries = getSuggestions("tra", 3, [
+    {
+      key: "travel",
+      kind: "variable",
+      label: "거리",
+      detail: "60 m",
+      category: "변수",
+      example: "travel",
+    },
+  ]).entries;
+  expect(entries[0].key).toBe("travel");
+  expect(entries[0].detail).toBe("60 m");
+});
+
+test("zero and constant graphs retain a usable finite vertical range", async () => {
+  const { createWorksheetGraph } = await import("../src/lib/math-worksheet");
+  const { evaluateWorksheetGraph } =
+    await import("../src/lib/math-worksheet-graph");
+  for (const expression of ["0", "5", "-5"]) {
+    const graph = { ...createWorksheetGraph(), expression };
+    const result = evaluateWorksheetGraph(graph, new Map());
+    expect(result.error).toBeUndefined();
+    expect(result.yMax).toBeGreaterThan(result.yMin);
+    expect(result.yMin).toBeLessThan(Number(expression));
+    expect(result.yMax).toBeGreaterThan(Number(expression));
+  }
 });

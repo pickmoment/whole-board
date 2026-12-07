@@ -22,6 +22,7 @@ export const NodeContent = memo(function NodeContent({
   onTreeChange,
   onTreeEditStart,
   onSheetChange,
+  presentation = false,
   defaultFont,
   defaultFontSize,
   boardColor,
@@ -33,7 +34,8 @@ export const NodeContent = memo(function NodeContent({
   onTaskToggle: (id: string, offset: number, checked: boolean) => void;
   onTreeChange?: (id: string, text: string) => void;
   onTreeEditStart?: () => void;
-  onSheetChange?: (id: string, text: string) => void;
+  onSheetChange?: (id: string, text: string, history?: boolean) => void;
+  presentation?: boolean;
 }) {
   const renderMarkdown = (text = n.text, sourceOffset = 0) => (
     <MarkdownText
@@ -106,7 +108,19 @@ export const NodeContent = memo(function NodeContent({
         <Graph expression={n.text} />
       </>
     );
-  if (n.type === "math") return <MathItemContent text={n.text} />;
+  if (n.type === "math")
+    return (
+      <MathItemContent
+        key={presentation ? "presentation" : "board"}
+        text={n.text}
+        explore={presentation}
+        onChange={
+          onSheetChange
+            ? (text, history) => onSheetChange(n.id, text, history)
+            : undefined
+        }
+      />
+    );
   if (n.type === "mermaid")
     return (
       <>

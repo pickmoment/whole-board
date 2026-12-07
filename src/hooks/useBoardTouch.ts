@@ -95,7 +95,7 @@ export function useBoardTouch({
       !gesture.points.size &&
       e.target instanceof Element &&
       e.target.closest(
-        '.canvas-overlay,.tree-memo-outliner,.data-sheet-scroll,.flashcard-body,button,input,textarea,select,iframe,[contenteditable="true"]',
+        '.canvas-overlay,.tree-memo-outliner,.data-sheet-scroll,.flashcard-body,[data-worksheet-control],button,input,textarea,select,iframe,[contenteditable="true"]',
       )
     )
       return;

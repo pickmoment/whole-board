@@ -140,7 +140,8 @@ export function BoardSurface({
   center,
 }: Props) {
   const changeSheet = useCallback(
-    (id: string, text: string) => updateNode(id, { text }),
+    (id: string, text: string, history = true) =>
+      updateNode(id, { text }, history),
     [updateNode],
   );
   const changeTree = useCallback(
@@ -323,7 +324,7 @@ export function BoardSurface({
               inert={
                 !linkModifier &&
                 (presentation
-                  ? !["canvas", "embed", "flashcard"].includes(n.type)
+                  ? !["canvas", "embed", "flashcard", "math"].includes(n.type)
                   : !isItemEditable(doc, n, docIndex))
               }
               key={n.id}
@@ -334,7 +335,9 @@ export function BoardSurface({
                   pointerEvents: linkModifier
                     ? "auto"
                     : presentation
-                      ? ["canvas", "embed", "flashcard"].includes(n.type)
+                      ? ["canvas", "embed", "flashcard", "math"].includes(
+                          n.type,
+                        )
                         ? "auto"
                         : "none"
                       : isItemEditable(doc, n, docIndex)
@@ -369,6 +372,7 @@ export function BoardSurface({
             >
               <NodeContent
                 node={n}
+                presentation={presentation}
                 onSheetChange={
                   !presentation && isItemEditable(doc, n, docIndex)
                     ? changeSheet

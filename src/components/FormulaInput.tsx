@@ -25,6 +25,7 @@ type Props = {
   autoFocus?: boolean;
   onFocus?: () => void;
   maxLength?: number;
+  context?: MathEntry[];
 };
 export function FormulaInput({
   value,
@@ -36,6 +37,7 @@ export function FormulaInput({
   autoFocus,
   onFocus,
   maxLength,
+  context,
 }: Props) {
   const ref = useRef<HTMLInputElement>(null),
     listId = useId();
@@ -44,8 +46,8 @@ export function FormulaInput({
     [active, setActive] = useState(0),
     [composing, setComposing] = useState(false);
   const { entries, start, end } = useMemo(
-    () => getSuggestions(value, caret),
-    [value, caret],
+    () => getSuggestions(value, caret, context),
+    [value, caret, context],
   );
   const visible = open && !composing && entries.length > 0;
   const apply = (entry: MathEntry) => {
@@ -187,7 +189,9 @@ export function FormulaInput({
                     ? "함수"
                     : entry.kind === "constant"
                       ? "상수"
-                      : "변환"}
+                      : entry.kind === "variable"
+                        ? "변수"
+                        : "변환"}
               </span>
             </button>
           ))}
