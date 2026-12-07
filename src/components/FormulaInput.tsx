@@ -24,6 +24,7 @@ type Props = {
   placeholder?: string;
   autoFocus?: boolean;
   onFocus?: () => void;
+  maxLength?: number;
 };
 export function FormulaInput({
   value,
@@ -34,6 +35,7 @@ export function FormulaInput({
   placeholder = "예: sin(x), sqrt(144), 2 inch to cm",
   autoFocus,
   onFocus,
+  maxLength,
 }: Props) {
   const ref = useRef<HTMLInputElement>(null),
     listId = useId();
@@ -71,6 +73,7 @@ export function FormulaInput({
         id={id}
         className={className}
         value={value}
+        maxLength={maxLength}
         autoFocus={autoFocus}
         placeholder={placeholder}
         aria-label={label}

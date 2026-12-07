@@ -1,4 +1,3 @@
-import { TextareaEditor } from "./TextareaEditor";
 import {
   activeJourney,
   boardJourneys,
@@ -10,7 +9,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   Check,
   Circle,
-  Code2,
   Diamond,
   Triangle,
   ArrowBigRight,
@@ -24,7 +22,7 @@ import {
 } from "lucide-react";
 import React from "react";
 import type { createBoardCommands } from "../lib/board-commands";
-import { mermaidDefault, templates } from "../lib/board-templates";
+import { templates } from "../lib/board-templates";
 import type { Doc, Item, Kind, StoredBoard } from "../lib/board-types";
 import { boardPalette as palette } from "../lib/colors";
 import { type Panel, type Tool } from "../lib/editor-types";
@@ -34,8 +32,6 @@ import type { Bounds } from "../lib/selection-geometry";
 import type { PathAnchor } from "../lib/vector-path";
 import { AssetLibrary } from "./AssetLibrary";
 import { NodeContent } from "./BoardNodeContent";
-import { MathPanel } from "./DeferredContent";
-import { MermaidView } from "./MermaidView";
 import { PresentationJourney } from "./PresentationJourney";
 import { SavedAssetLibrary } from "./SavedAssetLibrary";
 import { TemplatePreview } from "./TemplatePreview";
@@ -106,10 +102,6 @@ type Props = {
     position?: { x: number; y: number },
   ) => Item;
   notify: (s: string) => void;
-  mathInput: string;
-  setMathInput: React.Dispatch<React.SetStateAction<string>>;
-  setMermaidInput: React.Dispatch<React.SetStateAction<string>>;
-  mermaidInput: string;
 };
 
 export function BoardLibraryPanel({
@@ -158,14 +150,10 @@ export function BoardLibraryPanel({
   setColor,
   addNode,
   notify,
-  mathInput,
-  setMathInput,
-  setMermaidInput,
-  mermaidInput,
 }: Props) {
   return (
     <>
-      {panel && !presentation && (
+      {panel && panel !== "math" && panel !== "mermaid" && !presentation && (
         <section
           ref={journeyPanelRef}
           style={
@@ -254,15 +242,11 @@ export function BoardLibraryPanel({
                     ? "내 에셋"
                     : panel === "icons"
                       ? "생각을 표현하는 모양"
-                      : panel === "math"
-                        ? "수식과 그래프"
-                        : panel === "mermaid"
-                          ? "코드로 그리는 다이어그램"
-                          : panel === "journey"
-                            ? "발표 여정"
-                            : panel === "boards"
-                              ? "나의 보드"
-                              : "기본 도형"}
+                      : panel === "journey"
+                        ? "발표 여정"
+                        : panel === "boards"
+                          ? "나의 보드"
+                          : "기본 도형"}
               </h2>
             </div>
             <button
@@ -593,69 +577,6 @@ export function BoardLibraryPanel({
               </div>
               <p className="panel-hint">
                 <MoveUpRight size={13} />C 키로 요소 사이를 연결할 수 있어요.
-              </p>
-            </>
-          )}
-          {panel === "math" && (
-            <MathPanel
-              mathInput={mathInput}
-              setMathInput={setMathInput}
-              onAdd={(type, text) => {
-                addNode(type, { text });
-                setPanel(null);
-              }}
-            />
-          )}
-          {panel === "mermaid" && (
-            <>
-              <p className="panel-description">
-                구조는 코드로, 아이디어는 한눈에.
-              </p>
-              <div className="example-chips">
-                {["플로차트", "시퀀스", "마인드맵"].map((s, i) => (
-                  <button
-                    key={s}
-                    onClick={() =>
-                      setMermaidInput(
-                        [
-                          mermaidDefault,
-                          "sequenceDiagram\n  사용자->>앱: 아이디어 기록\n  앱->>브라우저: 자동 저장\n  브라우저-->>사용자: 저장 완료",
-                          "mindmap\n  root((새로운 생각))\n    발견\n      관찰\n      질문\n    연결\n    실행",
-                        ][i],
-                      )
-                    }
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-              <TextareaEditor
-                className="code-editor"
-                aria-label="Mermaid 코드"
-                value={mermaidInput}
-                onValueChange={setMermaidInput}
-                spellCheck={false}
-              />
-              <div className="mermaid-preview">
-                <MermaidView
-                  source={mermaidInput}
-                  font={doc.font}
-                  fontSize={doc.fontSize}
-                />
-              </div>
-              <button
-                className="primary-button full-width"
-                onClick={() => {
-                  addNode("mermaid", { text: mermaidInput });
-                  setPanel(null);
-                }}
-              >
-                <Plus size={15} />
-                다이어그램 추가
-              </button>
-              <p className="panel-hint">
-                <Code2 size={13} />
-                Mermaid 문법으로 자유롭게 표현하세요.
               </p>
             </>
           )}

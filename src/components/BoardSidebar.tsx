@@ -92,7 +92,11 @@ export function BoardSidebar({
           !!aiPreview ||
           !!contentEditorId ||
           newChart ||
-          ["canvas", "mermaid", "chart"].includes(editingNode?.type ?? "")
+          panel === "math" ||
+          panel === "mermaid" ||
+          ["canvas", "mermaid", "chart", "math", "graph"].includes(
+            editingNode?.type ?? "",
+          )
         }
       >
         <a

@@ -67,8 +67,17 @@ export function useAutoFit(
           attributeFilter: ["viewBox"],
         });
       }
+      const mermaid = el?.querySelector(".mermaid-content");
+      if (mermaid) {
+        treeChanges.observe(mermaid, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["viewBox"],
+        });
+      }
       el?.querySelectorAll(
-        ".markdown-body,.rich-text-content,.frame-title,.sticky-content,.tree-memo-content,.data-sheet-view table",
+        ".markdown-body,.rich-text-content,.frame-title,.sticky-content,.tree-memo-content,.data-sheet-view table,.math-item-content",
       ).forEach((c) => observer.observe(c));
       const tree = el?.querySelector<HTMLElement>(
         ".tree-memo-outliner,.data-sheet-view",

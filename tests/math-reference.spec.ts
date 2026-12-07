@@ -76,14 +76,14 @@ test("an existing calculation also offers completion in its editor", async ({
 }) => {
   await page.goto("/");
   await page.locator("#node-graph").dblclick({ position: { x: 90, y: 65 } });
-  const input = page.locator(".edit-code-modal input[role=combobox]");
+  const input = page.locator(".math-create-dialog input[role=combobox]");
   await input.fill("co");
   await expect(
-    page.locator(".edit-code-modal [role=option]").first(),
+    page.locator(".math-create-dialog [role=option]").first(),
   ).toContainText("cos");
   await input.press("Enter");
   await page.keyboard.type("x");
   await expect(input).toHaveValue("cos(x)");
-  await page.getByRole("button", { name: "완료", exact: true }).click();
+  await page.getByRole("button", { name: "적용", exact: true }).click();
   await expect(page.locator("#node-graph")).toContainText("cos(x)");
 });

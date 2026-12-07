@@ -261,9 +261,7 @@ function App() {
   const [search, setSearch] = useState("");
   const [templateFilter, setTemplateFilter] = useState("전체");
   const [color, setColor] = useState("#e1ebdd");
-  const [mathInput, setMathInput] = useState("sin(x)");
   const [newChart, setNewChart] = useState(false);
-  const [mermaidInput, setMermaidInput] = useState(mermaidDefault);
   const [pathDraft, setPathDraft] = useState<PathAnchor[]>([]);
   const pathDraftRef = useRef(pathDraft);
   pathDraftRef.current = pathDraft;
@@ -390,7 +388,7 @@ function App() {
   });
   useAutoFit(doc, setDoc, editing, !aiPreview && !presentation);
   useOutsideDismiss(
-    !!panel && panel !== "journey",
+    !!panel && !["journey", "math", "mermaid"].includes(panel),
     ".library-panel,[data-panel-trigger]",
     () => setPanel(null),
   );
@@ -404,7 +402,7 @@ function App() {
   );
   useOutsideDismiss(
     selected.length === 1 && inspectorVisible,
-    ".inspector,.board-node,.rotation-overlay,.ai-panel,.ai-launcher,.ai-board-review,.tree-memo-touch-toolbar,.item-content-backdrop,.edit-code-modal",
+    ".inspector,.board-node,.rotation-overlay,.ai-panel,.ai-launcher,.ai-board-review,.tree-memo-touch-toolbar,.item-content-backdrop,.edit-code-modal,.math-create-dialog",
     () => setInspectorVisible(false),
   );
   useEffect(() => setInspectorVisible(true), [selected]);
@@ -1199,7 +1197,9 @@ function App() {
       }
     >();
     for (const node of docRef.current.nodes.filter((n) => ids.includes(n.id))) {
-      const size = measureTextFit(node, mode);
+      const size =
+        measureTextFit(node, mode) ??
+        (node.type === "mermaid" ? { w: node.w, h: node.h } : null);
       if (size)
         patches.set(node.id, {
           ...size,
@@ -1504,7 +1504,11 @@ function App() {
         inert={
           !!contentEditorId ||
           newChart ||
-          ["canvas", "mermaid", "chart"].includes(editingNode?.type ?? "")
+          panel === "math" ||
+          panel === "mermaid" ||
+          ["canvas", "mermaid", "chart", "math", "graph"].includes(
+            editingNode?.type ?? "",
+          )
         }
       >
         {!presentation && (
@@ -2233,10 +2237,6 @@ function App() {
               setColor={setColor}
               addNode={addNode}
               notify={notify}
-              mathInput={mathInput}
-              setMathInput={setMathInput}
-              setMermaidInput={setMermaidInput}
-              mermaidInput={mermaidInput}
             />{" "}
             {!presentation && !panel && (activeEdge || tool === "connect") && (
               <div
@@ -2707,6 +2707,8 @@ function App() {
         </div>
       )}
       <BoardDialogs
+        creationType={panel === "math" || panel === "mermaid" ? panel : null}
+        closeCreation={() => setPanel(null)}
         help={help}
         setHelp={setHelp}
         toolItems={toolItems}

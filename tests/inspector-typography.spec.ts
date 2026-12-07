@@ -70,6 +70,7 @@ for (const example of cases) {
               {
                 id: "item",
                 type: example.type,
+                autoFit: example.type === "math" ? "both" : undefined,
                 variant: "variant" in example ? example.variant : undefined,
                 x: 180,
                 y: 180,

@@ -1,3 +1,4 @@
+import { worksheetPlainText } from "./math-worksheet";
 import type { BoardBookmark, BookmarkTarget, Doc, Item } from "./board-types";
 import { SEARCH_TYPES, searchType } from "./board-search";
 
@@ -41,7 +42,9 @@ export function bookmarkTitle(items: Item[], target: BookmarkTarget) {
   const content =
     first && ["chart", "canvas", "mermaid", "pen", "path"].includes(first.type)
       ? ""
-      : first?.text;
+      : first
+        ? worksheetPlainText(first.text)
+        : undefined;
   const label = content
     ?.split("\n")
     .find((line) => line.trim())

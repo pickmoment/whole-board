@@ -81,6 +81,9 @@ export function BoardInspector({
   fitSelectedText,
   ungroupSelected,
 }: Props) {
+  const fittedDiagram = ["mindmap", "mermaid", "math"].includes(
+    activeNode.type,
+  );
   const [pinnedPosition, setPinnedPosition] = useState<{
     key: string;
     position: NonNullable<Props["inspectorPosition"]>;
@@ -341,17 +344,17 @@ export function BoardInspector({
                   className="auto-fit-control"
                   role="group"
                   aria-label={
-                    activeNode.type === "mindmap"
-                      ? "마인드맵 크기 조절 방식"
+                    fittedDiagram
+                      ? `${activeNode.type === "mindmap" ? "마인드맵" : activeNode.type === "math" ? "수식" : "Mermaid"} 크기 조절 방식`
                       : "내용 자동 맞춤"
                   }
                 >
                   <div className="auto-fit-buttons">
-                    {activeNode.type === "mindmap" && (
+                    {fittedDiagram && (
                       <button
                         aria-label="영역에 맞춤"
                         aria-pressed={!activeNode.autoFit}
-                        title="영역에 맞춤 · 영역 크기를 유지하고 글자와 가지를 자동 확대·축소"
+                        title="영역에 맞춤 · 영역 크기를 유지하고 내용을 자동 확대·축소"
                         onClick={() =>
                           updateNode(activeNode.id, { autoFit: undefined })
                         }
@@ -384,13 +387,13 @@ export function BoardInspector({
                       <button
                         key={mode}
                         aria-label={
-                          activeNode.type === "mindmap" && mode === "both"
+                          fittedDiagram && mode === "both"
                             ? "내용에 맞춤"
                             : `${label} 맞춤`
                         }
                         aria-pressed={activeNode.autoFit === mode}
                         title={
-                          activeNode.type === "mindmap" && mode === "both"
+                          fittedDiagram && mode === "both"
                             ? "내용에 맞춤 · 지정한 글자 크기를 유지하고 내용에 따라 영역 조절"
                             : `${hint} · 다시 누르면 해제`
                         }

@@ -108,3 +108,32 @@ export function ItemContentEditor(
     </Suspense>
   );
 }
+
+const LazyMathWorksheetEditor = lazy(() =>
+  import("./MathWorksheetEditor").then((module) => ({
+    default: module.MathWorksheetEditor,
+  })),
+);
+export function MathWorksheetEditor(
+  props: ComponentProps<typeof LazyMathWorksheetEditor>,
+) {
+  return (
+    <Suspense fallback={<span role="status">풀이 편집기 불러오는 중…</span>}>
+      <LazyMathWorksheetEditor {...props} />
+    </Suspense>
+  );
+}
+const LazyMathWorksheetView = lazy(() =>
+  import("./MathWorksheetView").then((module) => ({
+    default: module.MathWorksheetView,
+  })),
+);
+export function MathWorksheetView(
+  props: ComponentProps<typeof LazyMathWorksheetView>,
+) {
+  return (
+    <Suspense fallback={<span role="status">풀이 계산 중…</span>}>
+      <LazyMathWorksheetView {...props} />
+    </Suspense>
+  );
+}

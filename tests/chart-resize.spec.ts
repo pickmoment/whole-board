@@ -1,23 +1,35 @@
 import { expect, test } from "@playwright/test";
 import { DEFAULT_CHART } from "../src/lib/chart";
 
-for (const { zoom, rotation, scale } of [
-  { zoom: 1, rotation: 0, scale: 1 },
-  { zoom: 0.75, rotation: 25, scale: 1.2 },
-]) {
-  test(`chart corner handles remain exposed and draggable at zoom ${zoom}`, async ({
+for (const { type, zoom, rotation, scale } of (
+  ["chart", "mermaid", "math", "graph"] as const
+).flatMap((type) =>
+  [
+    { zoom: 1, rotation: 0, scale: 1 },
+    { zoom: 0.75, rotation: 25, scale: 1.2 },
+  ].map((configuration) => ({ type, ...configuration })),
+)) {
+  test(`${type} corner handles remain exposed and draggable at zoom ${zoom}`, async ({
     page,
   }) => {
     const original = {
       id: "chart",
-      type: "chart",
+      type,
+      font: "d2coding",
       x: 240,
       y: 220,
       w: rotation ? 420 : 600,
       h: rotation ? 260 : 180,
       scale,
       rotation,
-      text: JSON.stringify(DEFAULT_CHART),
+      text:
+        type === "chart"
+          ? JSON.stringify(DEFAULT_CHART)
+          : type === "mermaid"
+            ? "flowchart LR\n  A[Start] --> B[Finish]"
+            : type === "math"
+              ? "sqrt(144)"
+              : "sin(x)",
       color: "#ffffff",
     };
     await page.addInitScript(
@@ -29,7 +41,11 @@ for (const { zoom, rotation, scale } of [
             boards: [
               {
                 id: "chart-board",
-                doc: { title: "차트 크기 조절", nodes: [original], edges: [] },
+                doc: {
+                  title: "차트 크기 조절",
+                  nodes: [original],
+                  edges: [],
+                },
                 view: { x: 0, y: 0, zoom },
               },
             ],
@@ -39,6 +55,8 @@ for (const { zoom, rotation, scale } of [
     );
     await page.goto("/");
     const node = page.locator("#node-chart");
+    if (type === "mermaid")
+      await expect(node.locator(".mermaid-content > svg")).toHaveCount(1);
     const corners = [
       { id: "tl", sx: -1, sy: -1 },
       { id: "tr", sx: 1, sy: -1 },
@@ -52,10 +70,18 @@ for (const { zoom, rotation, scale } of [
       expect(
         await handle.evaluate((el) => {
           const box = el.getBoundingClientRect();
-          return el.contains(
-            document.elementFromPoint(
-              box.x + box.width / 2,
-              box.y + box.height / 2,
+          return [
+            [0, 0],
+            [-3, 0],
+            [3, 0],
+            [0, -3],
+            [0, 3],
+          ].every(([dx, dy]) =>
+            el.contains(
+              document.elementFromPoint(
+                box.x + box.width / 2 + dx,
+                box.y + box.height / 2 + dy,
+              ),
             ),
           );
         }),
@@ -80,41 +106,56 @@ for (const { zoom, rotation, scale } of [
       }));
       expect(dimensions.w * scale).toBeCloseTo(original.w + 60, 1);
       expect(dimensions.h * scale).toBeCloseTo(original.h + 40, 1);
-      const chart = node.locator("svg.data-chart");
-      // Text keeps the board's uniform zoom/scale, independently of the chart's aspect ratio.
-      await expect
-        .poll(async () =>
-          chart.locator("text").evaluateAll(
-            (texts, expected) =>
-              Math.max(
-                ...texts.map((text) => {
-                  const matrix = (text as SVGTextElement).getScreenCTM()!;
-                  return Math.max(
-                    Math.abs(Math.hypot(matrix.a, matrix.b) - expected),
-                    Math.abs(Math.hypot(matrix.c, matrix.d) - expected),
-                  );
-                }),
-              ),
-            zoom * scale,
-          ),
-        )
-        .toBeLessThan(0.005);
-      // Plot content must fill the viewport after nonuniform resizing, without letterboxing.
-      const content = await chart.evaluate((svg) => {
-        const viewport = svg.getBoundingClientRect(),
-          background = svg.querySelector("rect")!.getBoundingClientRect();
-        return {
-          viewport: { w: viewport.width, h: viewport.height },
-          background: { w: background.width, h: background.height },
-        };
-      });
-      expect(content.background.w).toBeCloseTo(content.viewport.w, 1);
-      expect(content.background.h).toBeCloseTo(content.viewport.h, 1);
+      if (type === "chart") {
+        const chart = node.locator("svg.data-chart");
+        // Text keeps the board's uniform zoom/scale, independently of the chart's aspect ratio.
+        await expect
+          .poll(async () =>
+            chart.locator("text").evaluateAll(
+              (texts, expected) =>
+                Math.max(
+                  ...texts.map((text) => {
+                    const matrix = (text as SVGTextElement).getScreenCTM()!;
+                    return Math.max(
+                      Math.abs(Math.hypot(matrix.a, matrix.b) - expected),
+                      Math.abs(Math.hypot(matrix.c, matrix.d) - expected),
+                    );
+                  }),
+                ),
+              zoom * scale,
+            ),
+          )
+          .toBeLessThan(0.005);
+        // Plot content must fill the viewport after nonuniform resizing, without letterboxing.
+        const content = await chart.evaluate((svg) => {
+          const viewport = svg.getBoundingClientRect(),
+            background = svg.querySelector("rect")!.getBoundingClientRect();
+          return {
+            viewport: { w: viewport.width, h: viewport.height },
+            background: { w: background.width, h: background.height },
+          };
+        });
+        expect(content.background.w).toBeCloseTo(content.viewport.w, 1);
+        expect(content.background.h).toBeCloseTo(content.viewport.h, 1);
+      } else if (type === "mermaid") {
+        await expect(node.locator(".mermaid-content")).toHaveCSS(
+          "overflow",
+          "hidden",
+        );
+        await expect(node.locator(".mermaid-content > svg")).toBeVisible();
+      }
+      if (type === "math")
+        await expect(node.locator(".math-item-viewport")).toHaveCSS(
+          "overflow",
+          "hidden",
+        );
+      if (type === "graph")
+        await expect(node.locator(".graph-svg")).toBeVisible();
       await page.getByTitle("실행 취소 (⌘Z)", { exact: true }).click();
     }
     await node.click();
     await page.screenshot({
-      path: `/tmp/whole-board-chart-resize-${zoom}.png`,
+      path: `/tmp/whole-board-${type}-resize-${zoom}.png`,
     });
   });
 }

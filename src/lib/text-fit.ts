@@ -24,6 +24,8 @@ export const supportsTextFit = (node: TextItem) => {
       "diamond",
       "frame",
       "mindmap",
+      "mermaid",
+      "math",
     ].includes(node.type) && node.variant !== "column"
   );
 };
@@ -37,9 +39,18 @@ export function measureTextFit(
   const original = document.getElementById("node-" + node.id);
   if (!original) return null;
   if (node.type === "chart") return measureSheetFit(original, node, mode);
-  if (node.type === "mindmap") {
-    const svg = original.querySelector<SVGSVGElement>("svg.mindmap-content");
-    const bounds = svg?.viewBox.baseVal;
+  if (["mindmap", "mermaid", "math"].includes(node.type)) {
+    const svg = original.querySelector<SVGSVGElement>(
+      "svg.mindmap-content, .mermaid-content > svg",
+    );
+    const formula = original.querySelector<HTMLElement>(".math-item-content");
+    const formulaStyle = formula ? getComputedStyle(formula) : null;
+    const bounds = formulaStyle
+      ? {
+          width: parseFloat(formulaStyle.width),
+          height: parseFloat(formulaStyle.height),
+        }
+      : svg?.viewBox.baseVal;
     if (!bounds?.width || !bounds.height) return null;
     const style = getComputedStyle(original);
     const horizontal =

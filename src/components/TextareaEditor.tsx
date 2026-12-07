@@ -1,5 +1,11 @@
-import { useLayoutEffect, useRef, type ComponentPropsWithRef } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type ComponentPropsWithRef,
+} from "react";
 import { indentText, newlineWithIndent } from "../lib/text-indentation";
+import { revealTextareaCaret } from "../lib/textarea-caret";
 
 type Props = Omit<ComponentPropsWithRef<"textarea">, "value" | "onChange"> & {
   value: string;
@@ -13,6 +19,8 @@ export function TextareaEditor({
   onKeyDown,
   ...props
 }: Props) {
+  const revealFrame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(revealFrame.current), []);
   const pending = useRef<{
     element: HTMLTextAreaElement;
     start: number;
@@ -96,6 +104,10 @@ export function TextareaEditor({
           end: next.end,
           direction,
         };
+        cancelAnimationFrame(revealFrame.current);
+        revealFrame.current = requestAnimationFrame(() =>
+          revealTextareaCaret(element),
+        );
       }}
     />
   );

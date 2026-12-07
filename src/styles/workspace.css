@@ -370,14 +370,26 @@
   margin: 0 0 5px;
   padding: 0 2px;
 }
+.node-mermaid {
+  overflow: visible;
+}
 .node-mermaid > .mermaid-content {
   height: 100%;
   padding: 0;
+  /* Clip the diagram itself while keeping corner controls outside the item. */
+  overflow: hidden;
 }
-.node-math > .math-expression {
+.node-mermaid > .mermaid-content > svg {
+  width: 100%;
+  height: 100%;
+  /* Mermaid's inline intrinsic max-width otherwise prevents area-fit upscaling. */
+  max-width: none !important;
+  max-height: none;
+}
+.node-math .math-expression {
   padding: 0 0 4px;
 }
-.node-math > .math-result {
+.node-math .math-result {
   line-height: 1.4;
 }
 .node-frame .frame-title,
@@ -631,10 +643,10 @@
   min-height: 0;
   height: auto;
 }
-.node-math > .math-expression {
+.node-math .math-expression {
   font-size: var(--item-font-size, 16px);
 }
-.node-math > .math-result {
+.node-math .math-result {
   font-size: calc(var(--item-font-size, 16px) * 1.75);
 }
 .typography-control {
@@ -737,6 +749,32 @@
   font-size: var(--item-font-size, 12px);
   line-height: var(--item-line-height, 1.5);
 }
-.node-math > :is(.math-expression, .math-result) {
+.node-math :is(.math-expression, .math-result) {
   line-height: var(--item-line-height, 1.5);
+}
+
+/* Only formula content is clipped; selection handles remain outside the frame. */
+.node-math,
+.node-graph {
+  overflow: visible;
+}
+.math-item-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.math-item-content {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max-content;
+  height: max-content;
+  transform-origin: center;
+}
+.node-graph > .graph-equation {
+  overflow: hidden;
+}
+.node-graph > .graph-svg {
+  overflow: hidden;
 }

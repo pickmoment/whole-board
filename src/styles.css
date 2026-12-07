@@ -9,6 +9,7 @@
 @import "./styles/layout.css";
 @import "./styles/inspector.css";
 @import "./styles/code-editor.css";
+@import "./styles/math-worksheet.css";
 @import "./styles/charts.css";
 @import "./styles/bookmarks.css";
 @import "./styles/chrome.css";

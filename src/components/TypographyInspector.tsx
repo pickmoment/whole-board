@@ -6,7 +6,7 @@ import { FontOptions } from "./FontOptions";
 import type { Item, Doc } from "../lib/board-types";
 import type { createBoardCommands } from "../lib/board-commands";
 import { NumberInput } from "./NumberInput";
-import { useMindMapFontSize } from "../hooks/useMindMapFontSize";
+import { useDiagramFontSize } from "../hooks/useDiagramFontSize";
 
 type Props = {
   activeNode: Item;
@@ -25,9 +25,10 @@ export function TypographyInspector({
   const controls = typographyControls(activeNode, isDataSheet);
   const baseSize =
     activeNode.fontSize ?? doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE;
-  const renderedSize = useMindMapFontSize(activeNode, baseSize);
+  const renderedSize = useDiagramFontSize(activeNode, baseSize);
   const automaticSize =
-    activeNode.type === "mindmap" && activeNode.autoFit !== "both";
+    ["mindmap", "mermaid", "math"].includes(activeNode.type) &&
+    activeNode.autoFit !== "both";
   if (!controls) return null;
   const sizeScale = (activeNode.scale ?? 1) * controls.sizeMultiplier;
   return (

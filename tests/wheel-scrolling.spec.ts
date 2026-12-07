@@ -18,6 +18,7 @@ test("wheel scrolls reference lists and panels without moving the board", async 
   // Exhausting an inner list should scroll the enclosing panel, never the board.
   await page.mouse.wheel(0, 3000);
   expect(await page.locator(".world").getAttribute("style")).toBe(worldBefore);
+  await page.getByRole("button", { name: "닫기", exact: true }).click();
   await page.mouse.move(1050, 850);
   await page.mouse.wheel(0, 150);
   await expect

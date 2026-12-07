@@ -68,6 +68,15 @@ export function MermaidView({
               fontSize: `${fontSize}px`,
             },
             flowchart: { htmlLabels: false },
+            sequence: {
+              actorFontSize: fontSize,
+              noteFontSize: fontSize,
+              messageFontSize: fontSize,
+              actorFontFamily: family,
+              noteFontFamily: family,
+              messageFontFamily: family,
+            },
+            er: { fontSize },
           });
           return m.default.render("mermaid-" + crypto.randomUUID(), source);
         });

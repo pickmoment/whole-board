@@ -3,8 +3,6 @@ import { expect, test } from "@playwright/test";
 for (const [name, title] of [
   ["templates", "템플릿 라이브러리"],
   ["icons", "벡터 에셋"],
-  ["math", "수식과 그래프"],
-  ["mermaid", "Mermaid 다이어그램"],
   ["shapes", "도형"],
 ] as const) {
   test(`${name} closes outside and its own launcher still toggles it`, async ({
@@ -50,9 +48,12 @@ test("interacting inside a panel keeps it open; switching and Escape dismiss cor
   await page.getByTitle("수식과 그래프", { exact: true }).click();
   await page.locator("#math-input").fill("sqrt(144)");
   await page.getByRole("tab", { name: "함수·상수", exact: true }).click();
-  await expect(page.locator(".panel-math")).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "수식과 그래프 추가", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByTitle("벡터 에셋", { exact: true }).click();
-  await expect(page.locator(".panel-math")).toHaveCount(0);
   await expect(page.locator(".panel-icons")).toBeVisible();
   await page.getByRole("textbox", { name: "에셋 검색" }).fill("사람");
   await page.keyboard.press("Escape");

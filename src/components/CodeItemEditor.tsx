@@ -7,12 +7,16 @@ import { indentMindMap } from "../lib/mindmap";
 /** Keep experimental code local until the user applies it to the board. */
 export function CodeItemEditor({
   code,
+  creating = false,
+  examples,
   kind,
   renderPreview,
   onApply,
   onClose,
 }: {
   code: string;
+  creating?: boolean;
+  examples?: { label: string; code: string }[];
   kind: "canvas" | "mermaid";
   renderPreview: (code: string) => ReactNode;
   onApply: (code: string) => void;
@@ -35,6 +39,7 @@ export function CodeItemEditor({
   const numbers = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const label = kind === "canvas" ? "JavaScript Canvas" : "Mermaid";
+  const action = creating ? "추가" : "편집";
   const lines = draft.split("\n").length;
   const stale = draft !== preview;
   useEffect(() => {
@@ -110,7 +115,7 @@ export function CodeItemEditor({
         className={`edit-code-modal code-item-dialog${expanded ? " is-expanded" : ""}`}
         role="dialog"
         aria-modal="true"
-        aria-label={`${label} 편집`}
+        aria-label={`${label} ${action}`}
         data-mobile-view={view}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
@@ -149,7 +154,9 @@ export function CodeItemEditor({
           <div className="code-item-title">
             <Code2 size={21} />
             <div>
-              <h2>{label} 편집</h2>
+              <h2>
+                {label} {action}
+              </h2>
               <p>미리보기로 확인한 뒤 보드에 적용하세요</p>
             </div>
           </div>
@@ -166,6 +173,21 @@ export function CodeItemEditor({
             </button>
           </div>
         </header>
+        {examples && (
+          <div
+            className="example-chips code-item-examples"
+            aria-label="다이어그램 예제"
+          >
+            {examples.map((example) => (
+              <button
+                key={example.label}
+                onClick={() => setDraft(example.code)}
+              >
+                {example.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="code-item-toolbar">
           <div
             className="code-item-mobile-tabs"
@@ -317,7 +339,7 @@ export function CodeItemEditor({
               onClick={() => onApply(draft)}
             >
               <Check size={15} />
-              적용
+              {creating ? "다이어그램 추가" : "적용"}
             </button>
           </div>
         </footer>

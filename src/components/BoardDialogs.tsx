@@ -1,3 +1,6 @@
+import { readMathWorksheet } from "../lib/math-worksheet";
+import { MathEditor } from "./MathEditor";
+import { NewItemDialog } from "./NewItemDialog";
 import {
   DEFAULT_BOARD_FONT_SIZE,
   DEFAULT_BOARD_LINE_HEIGHT,
@@ -23,11 +26,7 @@ import { fontFamily } from "../lib/fonts";
 import {
   ChartEditor,
   CodeItemEditor,
-  FormulaInput,
-  Graph,
   ItemContentEditor,
-  MathReference,
-  MathResult,
 } from "./DeferredContent";
 import { JavaScriptCanvas } from "./JavaScriptCanvas";
 import { MermaidView } from "./MermaidView";
@@ -35,6 +34,8 @@ import { MindMap } from "./MindMap";
 import { TreeMemoEditor } from "./TreeMemoEditor";
 
 type Props = {
+  creationType: "math" | "mermaid" | null;
+  closeCreation: () => void;
   help: boolean;
   setHelp: React.Dispatch<React.SetStateAction<boolean>>;
   toolItems: {
@@ -77,6 +78,8 @@ type Props = {
 };
 
 export function BoardDialogs({
+  creationType,
+  closeCreation,
   help,
   setHelp,
   toolItems,
@@ -110,6 +113,22 @@ export function BoardDialogs({
 }: Props) {
   return (
     <>
+      {creationType && (
+        <NewItemDialog
+          key={creationType}
+          kind={creationType}
+          doc={doc}
+          onClose={closeCreation}
+          onAdd={(type, text) => {
+            addNode(type, {
+              text,
+              color: "#ffffff",
+              ...(readMathWorksheet(text) ? { autoFit: "both" } : {}),
+            });
+            closeCreation();
+          }}
+        />
+      )}
       {help && (
         <div className="modal-backdrop" onClick={() => setHelp(false)}>
           <div className="help-modal" onClick={(e) => e.stopPropagation()}>
@@ -418,106 +437,92 @@ export function BoardDialogs({
             }}
           />
         )}
-      {editingNode &&
-        (["math", "graph", "mindmap"].includes(editingNode.type) ||
-          editingTreeMemo) && (
-          <div className="modal-backdrop" onClick={() => setEditing(null)}>
-            <div
-              className={`edit-code-modal${editingNode.type === "mindmap" || editingTreeMemo ? ` tree-editor-modal${editingTreeMemo ? " tree-editor-only" : ""}` : ""}`}
-              role="dialog"
-              aria-modal="true"
-              aria-label={
-                editingNode.type === "mindmap" || editingTreeMemo
-                  ? "트리 메모 크게 편집"
-                  : "항목 편집"
+      {editingNode && ["math", "graph"].includes(editingNode.type) && (
+        <MathEditor
+          key={editingNode.id}
+          value={editingNode.text}
+          editing
+          onClose={() => setEditing(null)}
+          onApply={(type, text) => {
+            if (type !== editingNode.type || text !== editingNode.text)
+              updateNode(editingNode.id, {
+                type,
+                text,
+                ...(type === "graph"
+                  ? { autoFit: undefined }
+                  : readMathWorksheet(text) &&
+                      !readMathWorksheet(editingNode.text)
+                    ? { autoFit: "both" }
+                    : {}),
+              });
+            setEditing(null);
+          }}
+        />
+      )}
+      {editingNode && (editingNode.type === "mindmap" || editingTreeMemo) && (
+        <div className="modal-backdrop" onClick={() => setEditing(null)}>
+          <div
+            className={`edit-code-modal tree-editor-modal${editingTreeMemo ? " tree-editor-only" : ""}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label="트리 메모 크게 편집"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setEditing(null);
               }
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => {
-                e.stopPropagation();
-                if (e.nativeEvent.isComposing) return;
-                if (e.key === "Escape") {
-                  e.preventDefault();
-                  setEditing(null);
-                }
-              }}
-            >
-              <div className="panel-header">
-                <h2>
-                  {editingNode.type === "mindmap" || editingTreeMemo
-                    ? "마인드맵 · 트리 메모 편집"
-                    : "수식 편집"}
-                </h2>
-                <button
-                  className="icon-button"
-                  title="닫기"
-                  onClick={() => setEditing(null)}
-                >
-                  <X size={19} />
-                </button>
-              </div>
-              {editingNode.type === "mindmap" || editingTreeMemo ? (
-                <TreeMemoEditor
-                  key={editingNode.id}
-                  sourceLabel="마인드맵 트리 메모 편집"
-                  text={editingNode.text}
-                  onEditStart={record}
-                  onTextChange={(text) =>
-                    updateNode(editingNode.id, { text }, false)
-                  }
-                />
-              ) : (
-                <div className="math-edit-input">
-                  <FormulaInput
-                    autoFocus
-                    value={editingNode.text}
-                    onFocus={record}
-                    onChange={(value) =>
-                      updateNode(editingNode.id, { text: value }, false)
-                    }
-                  />
-                </div>
-              )}
-              {!editingTreeMemo && (
-                <div className="edit-preview">
-                  {editingNode.type === "mindmap" ? (
-                    <MindMap
-                      text={editingNode.text}
-                      color={editingNode.color}
-                      font={editingNode.font || doc.font}
-                      fontSize={editingNode.fontSize ?? doc.fontSize}
-                    />
-                  ) : editingNode.type === "graph" ? (
-                    <Graph expression={editingNode.text} />
-                  ) : (
-                    <div className="live-result">
-                      <MathResult value={editingNode.text} />
-                    </div>
-                  )}
-                </div>
-              )}
-              {(editingNode.type === "mindmap" || editingTreeMemo) && (
-                <p className="panel-hint">
-                  항목을 클릭해 바로 입력하세요. Enter: 다음 항목 · Tab /
-                  Shift+Tab: 단계 변경 · Shift+↑/↓: 가지 이동 · ⌘/Ctrl+Enter:
-                  입력 완료. 화살표로 접거나 펼칠 수 있습니다. 들여쓴 메모를 한
-                  번에 붙여 넣으려면 원문 편집을 사용하세요.
-                </p>
-              )}
-              {!editingTreeMemo && editingNode.type !== "mindmap" && (
-                <MathReference
-                  onUse={(value) => updateNode(editingNode.id, { text: value })}
-                />
-              )}
+            }}
+          >
+            <div className="panel-header">
+              <h2>마인드맵 · 트리 메모 편집</h2>
               <button
-                className="primary-button full-width"
+                className="icon-button"
+                title="닫기"
                 onClick={() => setEditing(null)}
               >
-                <Check size={16} />
-                완료
+                <X size={19} />
               </button>
             </div>
+            <TreeMemoEditor
+              key={editingNode.id}
+              sourceLabel="마인드맵 트리 메모 편집"
+              text={editingNode.text}
+              onEditStart={record}
+              onTextChange={(text) =>
+                updateNode(editingNode.id, { text }, false)
+              }
+            />
+            {!editingTreeMemo && (
+              <div className="edit-preview">
+                <MindMap
+                  text={editingNode.text}
+                  color={editingNode.color}
+                  font={editingNode.font || doc.font}
+                  fontSize={editingNode.fontSize ?? doc.fontSize}
+                />
+              </div>
+            )}
+            {(editingNode.type === "mindmap" || editingTreeMemo) && (
+              <p className="panel-hint">
+                항목을 클릭해 바로 입력하세요. Enter: 다음 항목 · Tab /
+                Shift+Tab: 단계 변경 · Shift+↑/↓: 가지 이동 · ⌘/Ctrl+Enter: 입력
+                완료. 화살표로 접거나 펼칠 수 있습니다. 들여쓴 메모를 한 번에
+                붙여 넣으려면 원문 편집을 사용하세요.
+              </p>
+            )}
+            <button
+              className="primary-button full-width"
+              onClick={() => setEditing(null)}
+            >
+              <Check size={16} />
+              완료
+            </button>
           </div>
-        )}
+        </div>
+      )}
     </>
   );
 }

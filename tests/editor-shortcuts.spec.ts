@@ -60,7 +60,7 @@ for (const type of ["mindmap", "tree", "canvas", "mermaid", "math", "graph"]) {
         exact: true,
       })
       .click();
-    const modal = page.locator(".edit-code-modal");
+    const modal = page.getByRole("dialog");
     await expect(modal).toBeVisible();
     await modal.getByRole("button", { name: "닫기", exact: true }).focus();
     await page.keyboard.press("Delete");

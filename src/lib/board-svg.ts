@@ -96,6 +96,72 @@ export function createBoardSvg(doc: Doc): string | null {
       }
       if (n.type === "image")
         return `<g transform="${transform}"><image width="${w}" height="${h}" href="${esc(n.imageSrc || "")}" opacity="${n.opacity ?? 1}" preserveAspectRatio="xMidYMid meet"/></g>`;
+      if (n.type === "math") {
+        const original = document
+          .getElementById("node-" + n.id)
+          ?.querySelector<HTMLElement>(".math-item-viewport");
+        if (original?.querySelector(".math-worksheet-card")) {
+          const clone = original.cloneNode(true) as HTMLElement;
+          const sources = [
+            original,
+            ...original.querySelectorAll<HTMLElement>("*"),
+          ];
+          const targets = [clone, ...clone.querySelectorAll<HTMLElement>("*")];
+          const properties = [
+            "display",
+            "position",
+            "top",
+            "left",
+            "width",
+            "height",
+            "box-sizing",
+            "transform",
+            "transform-origin",
+            "font-family",
+            "font-size",
+            "font-weight",
+            "font-style",
+            "line-height",
+            "color",
+            "background-color",
+            "padding",
+            "margin",
+            "border",
+            "border-left",
+            "border-bottom",
+            "border-radius",
+            "white-space",
+            "overflow",
+            "overflow-wrap",
+            "word-break",
+            "list-style",
+            "gap",
+            "align-items",
+            "align-self",
+            "justify-content",
+            "flex-shrink",
+            "grid-template-columns",
+          ];
+          sources.forEach((source, index) => {
+            const style = getComputedStyle(source);
+            for (const property of properties)
+              targets[index].style.setProperty(
+                property,
+                style.getPropertyValue(property),
+              );
+          });
+          clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+          const nodeStyle = getComputedStyle(original.parentElement!);
+          const x =
+            parseFloat(nodeStyle.paddingLeft) +
+            parseFloat(nodeStyle.borderLeftWidth);
+          const y =
+            parseFloat(nodeStyle.paddingTop) +
+            parseFloat(nodeStyle.borderTopWidth);
+          const style = getComputedStyle(original);
+          return `<g transform="${transform}"><rect width="${w}" height="${h}" rx="9" fill="${esc(paintColor(n.color, n.opacity))}"/><foreignObject x="${x}" y="${y}" width="${parseFloat(style.width)}" height="${parseFloat(style.height)}">${new XMLSerializer().serializeToString(clone)}</foreignObject></g>`;
+        }
+      }
       if (n.type === "chart") {
         const sheet = document
           .getElementById("node-" + n.id)

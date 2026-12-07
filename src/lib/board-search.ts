@@ -1,3 +1,4 @@
+import { worksheetPlainText } from "./math-worksheet";
 import type { Item, Kind } from "./board-types";
 
 export const SEARCH_TYPES: Record<Kind | "tree" | "column", string> = {
@@ -37,7 +38,9 @@ export function matchesBoardSearch(
   types: SearchType[],
 ) {
   if (types.length && !types.includes(searchType(item))) return false;
-  const content = item.text.normalize("NFC").toLocaleLowerCase();
+  const content = worksheetPlainText(item.text)
+    .normalize("NFC")
+    .toLocaleLowerCase();
   return query
     .normalize("NFC")
     .toLocaleLowerCase()
@@ -47,7 +50,7 @@ export function matchesBoardSearch(
 }
 
 export function searchExcerpt(text: string, query: string) {
-  const content = text.replace(/\s+/g, " ").trim();
+  const content = worksheetPlainText(text).replace(/\s+/g, " ").trim();
   const word = query.trim().split(/\s+/)[0]?.toLocaleLowerCase();
   const match = word ? content.toLocaleLowerCase().indexOf(word) : 0;
   const start = Math.max(0, match - 30);

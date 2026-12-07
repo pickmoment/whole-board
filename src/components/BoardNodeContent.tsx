@@ -1,3 +1,4 @@
+import { MathItemContent } from "./MathItemContent";
 import { memo } from "react";
 import { Lightbulb, Sparkles } from "lucide-react";
 import type { Item } from "../lib/board-types";
@@ -6,7 +7,7 @@ import { emojiName } from "../lib/emoji-catalog";
 import { iconMap, vectorById } from "../lib/vector-assets";
 import { pathData } from "../lib/vector-path";
 import { DataChart } from "./DataChart";
-import { Graph, MathResult } from "./DeferredContent";
+import { Graph } from "./DeferredContent";
 import { EmbeddedContent } from "./EmbeddedContent";
 import { JavaScriptCanvas } from "./JavaScriptCanvas";
 import { LinkText } from "./LinkText";
@@ -102,15 +103,7 @@ export const NodeContent = memo(function NodeContent({
         <Graph expression={n.text} />
       </>
     );
-  if (n.type === "math")
-    return (
-      <>
-        <div className="math-expression">{n.text}</div>
-        <div className="math-result">
-          = <MathResult value={n.text} />
-        </div>
-      </>
-    );
+  if (n.type === "math") return <MathItemContent text={n.text} />;
   if (n.type === "mermaid")
     return (
       <>

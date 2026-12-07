@@ -191,3 +191,74 @@ test("rich text indents and outdents paragraphs and keeps indentation on Enter",
     "Second",
   );
 });
+
+test("inline newlines scroll the caret into view at the end and in the middle", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "thoughtspace-board",
+      JSON.stringify({
+        title: "커서 스크롤",
+        nodes: [
+          {
+            id: "edit",
+            type: "text",
+            x: 180,
+            y: 180,
+            w: 300,
+            h: 100,
+            text: "Text",
+            color: "#fff",
+          },
+        ],
+        edges: [],
+      }),
+    ),
+  );
+  await page.goto("/");
+  await page.locator("#node-edit").dblclick();
+  const editor = page.getByRole("textbox", {
+    name: "Markdown 텍스트 편집",
+    exact: true,
+  });
+  const lines = Array.from({ length: 40 }, (_, i) => `Line ${i}`).join("\n");
+  await editor.fill(lines);
+  await editor.evaluate((el: HTMLTextAreaElement) => {
+    el.setSelectionRange(el.value.length, el.value.length);
+    el.scrollTop = 0;
+  });
+  await editor.press("Enter");
+  await expect
+    .poll(() => editor.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      editor.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight),
+    )
+    .toBeLessThan(3);
+  await editor.fill(lines);
+  await editor.evaluate((el: HTMLTextAreaElement) => {
+    const at = el.value.indexOf("Line 20");
+    el.setSelectionRange(at, at);
+    el.scrollTop = 0;
+  });
+  await editor.press("Enter");
+  await expect
+    .poll(() => editor.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  expect(await editor.evaluate((el) => el.scrollTop)).toBeLessThan(
+    await editor.evaluate((el) => el.scrollHeight - el.clientHeight - 50),
+  );
+  await editor.evaluate((el: HTMLTextAreaElement) => {
+    el.setSelectionRange(0, 0);
+    el.scrollTop = el.scrollHeight;
+  });
+  await editor.press("Enter");
+  const lineHeight = await editor.evaluate((el) =>
+    parseFloat(getComputedStyle(el).lineHeight),
+  );
+  await expect
+    .poll(() => editor.evaluate((el) => el.scrollTop))
+    .toBeLessThan(lineHeight * 2);
+});
