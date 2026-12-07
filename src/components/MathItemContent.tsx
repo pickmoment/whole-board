@@ -1,3 +1,8 @@
+import {
+  evaluateCalculation,
+  isMultilineCalculation,
+} from "../lib/math-calculation";
+import { MathValue } from "./MathValue";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   readMathWorksheet,
@@ -75,6 +80,22 @@ export function MathItemContent({
               history.current = true;
             }}
           />
+        ) : isMultilineCalculation(text) ? (
+          <div className="math-calculation-card">
+            {evaluateCalculation(text).map(
+              (result, index) =>
+                text.split(/\r?\n/)[index]?.trim() && (
+                  <div className="math-calculation-row" key={index}>
+                    <div className="math-expression">
+                      {text.split(/\r?\n/)[index]}
+                    </div>
+                    <div className="math-result">
+                      <MathValue value={result} prefix="= " />
+                    </div>
+                  </div>
+                ),
+            )}
+          </div>
         ) : (
           <>
             <div className="math-expression">{text}</div>

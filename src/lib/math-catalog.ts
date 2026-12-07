@@ -444,6 +444,7 @@ export function getSuggestions(
 }
 
 export function isGraphExpression(expression: string): boolean {
+  if (/[\r\n]/.test(expression)) return false;
   try {
     return (
       parse(expression).filter(

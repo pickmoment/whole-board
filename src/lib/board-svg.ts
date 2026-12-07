@@ -101,7 +101,11 @@ export function createBoardSvg(doc: Doc): string | null {
         const original = document
           .getElementById("node-" + n.id)
           ?.querySelector<HTMLElement>(".math-item-viewport");
-        if (original?.querySelector(".math-worksheet-card, math")) {
+        if (
+          original?.querySelector(
+            ".math-worksheet-card, .math-calculation-card, math",
+          )
+        ) {
           const clone = original.cloneNode(true) as HTMLElement;
           const sources = [
             original,

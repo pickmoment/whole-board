@@ -1,3 +1,4 @@
+import { isMultilineCalculation } from "../lib/math-calculation";
 import { readMathWorksheet } from "../lib/math-worksheet";
 import { MathEditor } from "./MathEditor";
 import { NewItemDialog } from "./NewItemDialog";
@@ -130,7 +131,10 @@ export function BoardDialogs({
             addNode(type, {
               text,
               color: "#ffffff",
-              ...(readMathWorksheet(text) ? { autoFit: "both" } : {}),
+              ...(type === "math" &&
+              (readMathWorksheet(text) || isMultilineCalculation(text))
+                ? { autoFit: "both" }
+                : {}),
             });
             closeCreation();
           }}
@@ -457,8 +461,11 @@ export function BoardDialogs({
                 text,
                 ...(type === "graph"
                   ? { autoFit: undefined }
-                  : readMathWorksheet(text) &&
-                      !readMathWorksheet(editingNode.text)
+                  : (readMathWorksheet(text) || isMultilineCalculation(text)) &&
+                      !(
+                        readMathWorksheet(editingNode.text) ||
+                        isMultilineCalculation(editingNode.text)
+                      )
                     ? { autoFit: "both" }
                     : {}),
               });

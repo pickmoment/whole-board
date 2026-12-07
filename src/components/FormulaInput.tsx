@@ -1,3 +1,4 @@
+import type { KeyboardEvent, ClipboardEvent } from "react";
 import { useId, useRef, useState, useMemo } from "react";
 import {
   BookOpen,
@@ -26,6 +27,8 @@ type Props = {
   onFocus?: () => void;
   maxLength?: number;
   context?: MathEntry[];
+  onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
+  onPaste?: (event: ClipboardEvent<HTMLInputElement>) => void;
 };
 export function FormulaInput({
   value,
@@ -38,6 +41,8 @@ export function FormulaInput({
   onFocus,
   maxLength,
   context,
+  onKeyDown,
+  onPaste,
 }: Props) {
   const ref = useRef<HTMLInputElement>(null),
     listId = useId();
@@ -91,6 +96,7 @@ export function FormulaInput({
         autoComplete="off"
         autoCapitalize="off"
         spellCheck={false}
+        onPaste={onPaste}
         onChange={(e) => {
           onChange(e.target.value);
           setCaret(e.target.selectionStart ?? e.target.value.length);
@@ -140,6 +146,7 @@ export function FormulaInput({
             setOpen(true);
             return;
           }
+          onKeyDown?.(e);
           if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
             setOpen(false);
             requestAnimationFrame(() =>
