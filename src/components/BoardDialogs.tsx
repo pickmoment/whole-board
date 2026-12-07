@@ -106,11 +106,18 @@ export function BoardDialogs({
   setEditing,
   addNode,
   updateNode,
-  contentEditorNode,
-  closeContentEditor,
+  contentEditorNode: requestedContentEditorNode,
+  closeContentEditor: closeRequestedContentEditor,
   editingTreeMemo,
   record,
 }: Props) {
+  const contentEditorNode =
+    requestedContentEditorNode ??
+    (editingNode?.type === "flashcard" ? editingNode : undefined);
+  const closeContentEditor = () => {
+    closeRequestedContentEditor();
+    if (editingNode?.type === "flashcard") setEditing(null);
+  };
   return (
     <>
       {creationType && (

@@ -1,3 +1,4 @@
+import { Flashcard } from "./Flashcard";
 import { MathItemContent } from "./MathItemContent";
 import { memo } from "react";
 import { Lightbulb, Sparkles } from "lucide-react";
@@ -41,6 +42,8 @@ export const NodeContent = memo(function NodeContent({
       onTaskToggle={(offset, checked) => onTaskToggle(n.id, offset, checked)}
     />
   );
+  if (n.type === "flashcard")
+    return <Flashcard key={n.text} text={n.text} progressKey={n.id} />;
   if (n.type === "chart")
     return (
       <DataChart

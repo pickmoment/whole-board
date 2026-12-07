@@ -94,7 +94,7 @@ export function BoardSidebar({
           newChart ||
           panel === "math" ||
           panel === "mermaid" ||
-          ["canvas", "mermaid", "chart", "math", "graph"].includes(
+          ["canvas", "mermaid", "chart", "math", "graph", "flashcard"].includes(
             editingNode?.type ?? "",
           )
         }

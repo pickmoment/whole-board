@@ -1,6 +1,6 @@
 import { worksheetPlainText } from "./math-worksheet";
 import type { BoardBookmark, BookmarkTarget, Doc, Item } from "./board-types";
-import { SEARCH_TYPES, searchType } from "./board-search";
+import { SEARCH_TYPES, searchType, searchableItemText } from "./board-search";
 
 export const BOOKMARK_LIMIT = 100;
 export const BOOKMARK_TITLE_LIMIT = 80;
@@ -43,7 +43,7 @@ export function bookmarkTitle(items: Item[], target: BookmarkTarget) {
     first && ["chart", "canvas", "mermaid", "pen", "path"].includes(first.type)
       ? ""
       : first
-        ? worksheetPlainText(first.text)
+        ? worksheetPlainText(searchableItemText(first))
         : undefined;
   const label = content
     ?.split("\n")

@@ -115,6 +115,7 @@ export function isMathWorksheet(value: unknown): value is MathWorksheet {
   );
 }
 export function readMathWorksheet(text: string): MathWorksheet | null {
+  text = text.trim();
   if (!text.startsWith("{") || !text.includes('"math-worksheet"')) return null;
   try {
     const value: unknown = JSON.parse(text);

@@ -12,6 +12,7 @@ import { isItemEditable, isItemVisible, itemLayer } from "../lib/board-layers";
 import {
   matchesBoardSearch,
   searchExcerpt,
+  searchableItemText,
   searchType,
   SEARCH_TYPES,
   type SearchType,
@@ -252,7 +253,7 @@ export function BoardSearch({
                 ) : null}
               </span>
               <span className="board-search-result-text">
-                {searchExcerpt(item.text, query) || `내용 없는 ${name}`}
+                {searchExcerpt(searchableItemText(item), query) || `내용 없는 ${name}`}
               </span>
               {visible && (
                 <ArrowUpRight

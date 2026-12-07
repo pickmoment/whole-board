@@ -4,6 +4,14 @@ import { validAnchor } from "./vector-path";
 import { compileExpression, evaluateExpression } from "./math-evaluation";
 import { vectorAssets, vectorById } from "./vector-assets";
 import { parseMindMap } from "./mindmap";
+import { isFlashcardDeck, MAX_FLASHCARDS } from "./flashcard";
+import {
+  createMathWorksheet,
+  isMathWorksheet,
+  WORKSHEET_LIMITS,
+} from "./math-worksheet";
+import { evaluateMathWorksheet } from "./math-worksheet-evaluation";
+import { embedUrl } from "./embed-url";
 
 export class AIToolError extends Error {}
 const point = (x: number, y: number, controls: object = {}) => ({
@@ -76,8 +84,10 @@ export const PATH_FACE_EXAMPLE: Item[] = [
   },
 ];
 const guides: Record<Kind, string> = {
+  flashcard:
+    'Editable memory-card deck (1–1000 cards). text is JSON: {"version":1,"title":"Study cards","cards":[{"question":"What is retrieval practice?","answer":"Recalling information from memory."}]}. Optional title:string (max 120 characters) names the deck. Every question and answer must be a nonempty string; both sides support Markdown. Use one flashcard node containing all requested pairs, not one sticky/text/canvas per pair. When editing, preserve all existing pairs unless asked to remove them. Study progress, shuffle/filter state and known/unknown flags are local UI state, not fields to generate. Prefer w:360,h:280.',
   chart:
-    'Data sheet with optional chart visualization. type:table displays every raw cell as an editable table and accepts text and blanks without numeric mappings. text is JSON: {"version":1,"type":"table|bar|line|area|pie|donut|scatter|histogram|box|candlestick","title":"Title","data":[["Label","Value"],["A","10"]],"x":0,"series":[1],"open":1,"high":2,"low":3,"close":4}. Data cells must be strings; first row contains headers. x and series are zero-based column indices. Candlesticks require separate x/open/high/low/close columns with valid OHLC values. Optional dateRange:{from:"2026-01-01",to:"2026-12-31"} filters displayed candles inclusively without changing source data. Either bound may be omitted; date cells must include year/month/day. Indicators use the entire source history before filtering. Optional indicators (max 8): [{type:"sma",period:5,color:"#d69a4d"},{type:"ema",period:20,color:"#775caa"},{type:"column",column:5,color:"#31968e"}]. SMA/EMA use closing prices and full windows (1-1000 bars), with EMA seeded by SMA. Column overlays use the same price axis; blank indicator cells create gaps. Optional volume: zero-based column index, different from x/OHLC columns, renders nonnegative values in a separate lower panel sharing the date axis. Blank volume cells are omitted. Optional showRowNumbers:false hides row indices in table view. Optional showLegend:false hides the legend and expands the plot; default is true. Prefer w:600,h:360.',
+    'Data sheet with optional chart visualization. type:table displays every raw cell as an editable table and accepts text and blanks without numeric mappings. text is JSON: {"version":1,"type":"table|bar|line|area|pie|donut|scatter|histogram|box|candlestick","title":"Title","data":[["Label","Value"],["A","10"]],"x":0,"series":[1],"open":1,"high":2,"low":3,"close":4}. All x,series,open,high,low,close fields are required even for tables and non-candlestick charts. For a table, x:0,series:[],open:0,high:0,low:0,close:0 is valid. Data cells must be strings; every row must have the same number of columns and the first row contains headers. x and series are zero-based column indices. Candlesticks require separate x/open/high/low/close columns with valid OHLC values. Optional dateRange:{from:"2026-01-01",to:"2026-12-31"} filters displayed candles inclusively without changing source data. Either bound may be omitted; date cells must include year/month/day. Indicators use the entire source history before filtering. Optional indicators (max 8): [{type:"sma",period:5,color:"#d69a4d"},{type:"ema",period:20,color:"#775caa"},{type:"column",column:5,color:"#31968e"}]. SMA/EMA use closing prices and full windows (1-1000 bars), with EMA seeded by SMA. Column overlays use the same price axis; blank indicator cells create gaps. Optional volume: zero-based column index, different from x/OHLC columns, renders nonnegative values in a separate lower panel sharing the date axis. Blank volume cells are omitted. Optional showRowNumbers:false hides row indices in table view. Optional showLegend:false hides the legend and expands the plot; default is true. Prefer w:600,h:360.',
 
   mindmap:
     "text is a plain indented tree, NOT Mermaid or JSON. One root line, then child lines indented with two spaces per level, e.g. Topic\\n  Idea\\n    Detail\\n  Plan. Max 500 lines and 16 levels. Renders an automatically arranged SVG mind map. Prefer w:900,h:500. Use this type when a mind map is requested.",
@@ -100,7 +110,7 @@ const guides: Record<Kind, string> = {
   icon: "Choose icon from the supplied vector catalog OR emoji containing one Unicode emoji grapheme; emoji takes precedence. Set text to an empty string unless a caption was requested. Technical vectors use color for strokes and strokeWidth:0.5..4.",
   pen: "REQUIRED points:[[x,y],[x,y],...] with at least two distinct finite points, LOCAL to the node origin (NOT board coordinates). w/h must enclose the points at intrinsic scale. color and strokeWidth set line paint; text is not a drawing. No SVG strings.",
   path: "REQUIRED path:[{x,y,in?:{x,y},out?:{x,y}},...] with at least two anchors. All coordinates, including Bezier control handles, are LOCAL intrinsic pixels, not board/world coordinates. Adjacent anchors use a.out and b.in for cubic Bezier curves, or a straight line if no handles. closed:true joins the last anchor back to the first. w/h enclose the anchors and handles. color and strokeWidth set the stroke; optional fillColor is a hex color for the interior, or none (default) for no fill. path is an ARRAY, never an SVG d string; putting geometry in text, d or pathData renders nothing. Use multiple path items (one per disconnected stroke) and a shared groupId for compound illustrations.",
-  math: "text is a valid mathjs expression such as sqrt(144), 2 inch to cm, det([[1,2],[3,4]]). It must evaluate successfully; do not put Markdown, LaTeX or explanatory prose in text.",
+  math: `Two native formats: (1) text is a valid mathjs expression such as sqrt(144), 2 inch to cm, det([[1,2],[3,4]]). (2) When the user asks for a worked solution, variables, steps or verification, text is JSON for a math-worksheet, NOT Markdown or LaTeX. Exact example: ${JSON.stringify(createMathWorksheet())}. All variable name/value/unit/note, step name/expression/note and check left/right/note fields are required strings (unit/note may be empty); version:1, kind:math-worksheet, title,problem,answer are required. Limits: ${WORKSHEET_LIMITS.variables} variables, ${WORKSHEET_LIMITS.steps} steps, ${WORKSHEET_LIMITS.checks} checks. Variable names and step names must be unique, start with a letter or underscore and contain only letters/digits/underscores; do not shadow mathjs functions/constants. Steps reference variables or earlier steps. Expressions and answer must evaluate to finite numeric or unit values; no assignment statements. The UI calculates every result and check; never return fabricated result/pass fields. A deliberate counterexample may have a failed equality check. For worksheets prefer w:520,h:600,autoFit:both.`,
   graph:
     "text is a numeric mathjs function of x, e.g. sin(x), x^2, cos(x)*2. The current plot uses x:-6..6 and approximately y:-4..4. Use an expression visible in that viewport; no plot() command, code or LaTeX.",
   mermaid:
@@ -110,6 +120,8 @@ const guides: Record<Kind, string> = {
   image:
     "Existing embedded images can be moved/resized/rotated or have opacity edited. Retain their ID; imageSrc will be preserved. New external image generation is not available: do not invent URLs or base64 image data. Use native vectors/emoji/path for drawings.",
 };
+export const AI_TOOL_KINDS = Object.keys(guides) as Kind[];
+
 export const AI_TOOL_GUIDE = `Native tool contracts (all node types):\n${Object.entries(
   guides,
 )
@@ -203,6 +215,29 @@ export function validateAITool(node: Item) {
     (typeof node.text !== "string" || !node.text.trim())
   )
     fail("도구의 내용이 비어 있습니다.");
+  if (node.type === "flashcard") {
+    let deck: unknown;
+    try {
+      deck = JSON.parse(node.text);
+    } catch {
+      fail(
+        '암기카드 text는 {"version":1,"title":"제목","cards":[{"question":"질문","answer":"답"}]} 형식의 JSON이어야 합니다.',
+      );
+    }
+    if (!isFlashcardDeck(deck))
+      fail(
+        `암기카드는 version:1, 선택 제목(120자 이하), cards 배열(1~${MAX_FLASHCARDS}개)과 문자열 question/answer가 필요합니다.`,
+      );
+    if (isFlashcardDeck(deck)) {
+      const empty = deck.cards.findIndex(
+        (card) => !card.question.trim() || !card.answer.trim(),
+      );
+      if (empty >= 0)
+        fail(`암기카드 ${empty + 1}행의 질문과 답을 모두 입력해야 합니다.`);
+    }
+  }
+  if (node.type === "embed" && !embedUrl(node.text))
+    fail("외부 콘텐츠에는 유효한 http(s) URL 또는 iframe src가 필요합니다.");
   if (node.type === "chart") {
     try {
       const error = chartError(readChart(node.text));
@@ -214,10 +249,37 @@ export function validateAITool(node: Item) {
     }
   }
   if (node.type === "math") {
-    try {
-      evaluateExpression(node.text);
-    } catch {
-      fail("계산할 수 없는 수식입니다. 유효한 mathjs 식을 사용하세요.");
+    if (node.text.trimStart().startsWith("{")) {
+      let sheet: unknown;
+      try {
+        sheet = JSON.parse(node.text);
+      } catch {
+        fail("수학 풀이 시트의 text는 유효한 JSON이어야 합니다.");
+      }
+      if (!isMathWorksheet(sheet))
+        fail(
+          "수학 풀이 시트는 kind:math-worksheet, version:1, title/problem/variables/steps/checks/answer와 각 행의 필수 문자열 필드가 필요합니다.",
+        );
+      if (isMathWorksheet(sheet)) {
+        const evaluated = evaluateMathWorksheet(sheet);
+        if (!evaluated.valid) {
+          const detail = [
+            ...evaluated.variables,
+            ...evaluated.steps,
+            ...evaluated.checks,
+            evaluated.answer,
+          ].find((value) => value.error)?.error;
+          fail(
+            `수학 풀이 시트를 계산할 수 없습니다: ${detail || "변수·단계·단위·답을 확인해 주세요."}`,
+          );
+        }
+      }
+    } else {
+      try {
+        evaluateExpression(node.text);
+      } catch {
+        fail("계산할 수 없는 수식입니다. 유효한 mathjs 식을 사용하세요.");
+      }
     }
   }
   if (node.type === "graph") {

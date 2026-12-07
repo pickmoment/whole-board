@@ -11,6 +11,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   ArrowDownToLine,
   Bookmark,
+  BookOpen,
   Box,
   Check,
   ChevronDown,
@@ -134,6 +135,7 @@ import { ensureWebFont, WEB_FONTS } from "./lib/fonts";
 import { expandGroupSelection, groupItems, ungroupItems } from "./lib/grouping";
 import { uid } from "./lib/id";
 import { inspectorPlacement } from "./lib/inspector-placement";
+import { DEFAULT_FLASHCARD } from "./lib/flashcard";
 import { parseMindMap } from "./lib/mindmap";
 import { journeyScenes, sceneView } from "./lib/presentation";
 import {
@@ -755,31 +757,33 @@ function App() {
   ) => {
     const p = position || center();
     const size =
-      type === "chart"
-        ? { w: 600, h: 360 }
-        : type === "mindmap"
-          ? { w: 900, h: 500 }
-          : type === "embed"
-            ? { w: 560, h: 350 }
-            : type === "graph"
-              ? { w: 320, h: 250 }
-              : type === "mermaid"
-                ? { w: 440, h: 255 }
-                : type === "math"
-                  ? { w: 300, h: 160 }
-                  : type === "icon"
-                    ? { w: 100, h: 100 }
-                    : type === "text"
-                      ? { w: 280, h: 70 }
-                      : type === "sticky"
-                        ? { w: 210, h: 180 }
-                        : type === "triangle"
-                          ? { w: 200, h: 180 }
-                          : type === "arrow"
-                            ? { w: 240, h: 120 }
-                            : type === "ellipse"
-                              ? { w: 140, h: 140 }
-                              : { w: 200, h: 110 };
+      type === "flashcard"
+        ? { w: 360, h: 280 }
+        : type === "chart"
+          ? { w: 600, h: 360 }
+          : type === "mindmap"
+            ? { w: 900, h: 500 }
+            : type === "embed"
+              ? { w: 560, h: 350 }
+              : type === "graph"
+                ? { w: 320, h: 250 }
+                : type === "mermaid"
+                  ? { w: 440, h: 255 }
+                  : type === "math"
+                    ? { w: 300, h: 160 }
+                    : type === "icon"
+                      ? { w: 100, h: 100 }
+                      : type === "text"
+                        ? { w: 280, h: 70 }
+                        : type === "sticky"
+                          ? { w: 210, h: 180 }
+                          : type === "triangle"
+                            ? { w: 200, h: 180 }
+                            : type === "arrow"
+                              ? { w: 240, h: 120 }
+                              : type === "ellipse"
+                                ? { w: 140, h: 140 }
+                                : { w: 200, h: 110 };
     const n: Item = {
       id: uid(),
       type,
@@ -1506,7 +1510,7 @@ function App() {
           newChart ||
           panel === "math" ||
           panel === "mermaid" ||
-          ["canvas", "mermaid", "chart", "math", "graph"].includes(
+          ["canvas", "mermaid", "chart", "math", "graph", "flashcard"].includes(
             editingNode?.type ?? "",
           )
         }
@@ -2080,6 +2084,20 @@ function App() {
                     >
                       <PanelsTopLeft size={18} />
                       <span className="tooltip">유튜브·웹페이지</span>
+                    </button>
+                    <button
+                      className="tool-button"
+                      title="암기카드 추가"
+                      aria-label="암기카드 추가"
+                      onClick={() =>
+                        addNode("flashcard", {
+                          text: DEFAULT_FLASHCARD,
+                          color: "#ffffff",
+                        })
+                      }
+                    >
+                      <BookOpen size={19} />
+                      <span className="tooltip">암기카드</span>
                     </button>
                     <button
                       className="tool-button"

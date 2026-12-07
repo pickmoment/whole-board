@@ -23,7 +23,8 @@ export type Kind =
   | "image"
   | "canvas"
   | "embed"
-  | "mindmap";
+  | "mindmap"
+  | "flashcard";
 export type Item = ShapeOptions & {
   id: string;
   type: Kind;

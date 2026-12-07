@@ -323,7 +323,7 @@ export function BoardSurface({
               inert={
                 !linkModifier &&
                 (presentation
-                  ? !["canvas", "embed"].includes(n.type)
+                  ? !["canvas", "embed", "flashcard"].includes(n.type)
                   : !isItemEditable(doc, n, docIndex))
               }
               key={n.id}
@@ -334,7 +334,7 @@ export function BoardSurface({
                   pointerEvents: linkModifier
                     ? "auto"
                     : presentation
-                      ? ["canvas", "embed"].includes(n.type)
+                      ? ["canvas", "embed", "flashcard"].includes(n.type)
                         ? "auto"
                         : "none"
                       : isItemEditable(doc, n, docIndex)

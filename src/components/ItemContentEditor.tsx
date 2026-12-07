@@ -1,3 +1,10 @@
+import {
+  readFlashcardDeck,
+  readFlashcards,
+  writeFlashcards,
+} from "../lib/flashcard";
+import { FlashcardSheet } from "./FlashcardSheet";
+import { Flashcard } from "./Flashcard";
 import { TextareaEditor } from "./TextareaEditor";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Check, X } from "lucide-react";
@@ -21,7 +28,10 @@ export function ItemContentEditor({
   onApply: (text: string, richText: string | undefined) => void;
   onClose: () => void;
 }) {
+  const isFlashcard = item.type === "flashcard";
   const [text, setText] = useState(item.text);
+  const [title, setTitle] = useState(() => readFlashcardDeck(item.text).title);
+  const [cards, setCards] = useState(() => readFlashcards(item.text));
   const [html, setHtml] = useState(item.richText);
   const [view, setView] = useState<"edit" | "preview">("edit");
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -52,9 +62,14 @@ export function ItemContentEditor({
     };
   }, []);
   useLayoutEffect(() => {
-    if (view === "edit") textarea.current?.focus();
+    if (view === "edit")
+      (textarea.current ?? dialog.current?.querySelector("textarea"))?.focus();
   }, [view, html === undefined]);
-  const apply = () => onApply(text, html);
+  const apply = () =>
+    onApply(
+      isFlashcard ? writeFlashcards(cards, title) : text,
+      isFlashcard ? undefined : html,
+    );
   return (
     <div
       className="modal-backdrop item-content-backdrop"
@@ -65,7 +80,7 @@ export function ItemContentEditor({
     >
       <div
         ref={dialog}
-        className="item-content-dialog"
+        className={`item-content-dialog${isFlashcard ? " flashcard-editor-dialog" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label="항목 내용 편집"
@@ -79,7 +94,7 @@ export function ItemContentEditor({
           ) {
             const focusable = [
               ...dialog.current!.querySelectorAll<HTMLElement>(
-                'button:not(:disabled),textarea,a[href],[contenteditable="true"],summary',
+                'button:not(:disabled),input,textarea,a[href],[contenteditable="true"],summary',
               ),
             ].filter((el) => el.getClientRects().length > 0);
             const first = focusable[0],
@@ -110,13 +125,15 @@ export function ItemContentEditor({
       >
         <div className="panel-header">
           <div>
-            <h2>내용 편집</h2>
+            <h2>{isFlashcard ? "암기카드 편집" : "내용 편집"}</h2>
             <p>
-              {item.type === "icon"
-                ? "에셋 캡션"
-                : html !== undefined
-                  ? "서식 있는 텍스트"
-                  : "Markdown을 사용할 수 있어요"}
+              {isFlashcard
+                ? "질문과 답을 한 행씩 입력해 카드 묶음을 만드세요"
+                : item.type === "icon"
+                  ? "에셋 캡션"
+                  : html !== undefined
+                    ? "서식 있는 텍스트"
+                    : "Markdown을 사용할 수 있어요"}
             </p>
           </div>
           <button
@@ -148,17 +165,37 @@ export function ItemContentEditor({
             미리보기
           </button>
         </div>
+        {isFlashcard && (
+          <label className="flashcard-title-field">
+            <span>제목</span>
+            <input
+              aria-label="암기카드 제목"
+              value={title}
+              maxLength={120}
+              placeholder="암기카드"
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </label>
+        )}
         <div className="item-content-panes">
           <section className="item-content-write" aria-label="내용 입력">
             <div className="item-content-pane-heading">
-              <span>{html !== undefined ? "서식 편집" : "Markdown 원문"}</span>
+              <span>
+                {isFlashcard
+                  ? "질문과 답 · Markdown 지원"
+                  : html !== undefined
+                    ? "서식 편집"
+                    : "Markdown 원문"}
+              </span>
               {html !== undefined && (
                 <button onClick={() => setHtml(undefined)}>
                   Markdown으로 전환
                 </button>
               )}
             </div>
-            {html !== undefined ? (
+            {isFlashcard ? (
+              <FlashcardSheet cards={cards} onChange={setCards} />
+            ) : html !== undefined ? (
               <RichTextEditor
                 html={html}
                 onStart={() => {}}
@@ -192,7 +229,12 @@ export function ItemContentEditor({
                 textAlign: item.textAlign ?? "left",
               }}
             >
-              {html !== undefined ? (
+              {isFlashcard ? (
+                <Flashcard
+                  key={writeFlashcards(cards, title)}
+                  text={writeFlashcards(cards, title)}
+                />
+              ) : html !== undefined ? (
                 <RichText html={html} />
               ) : text ? (
                 <MarkdownText text={text} />

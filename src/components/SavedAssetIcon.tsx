@@ -19,6 +19,7 @@ import {
   Box,
   PanelsTopLeft,
   Network,
+  BookOpen,
 } from "lucide-react";
 import type { SavedAsset } from "../lib/saved-assets";
 import { iconMap } from "../lib/vector-assets";
@@ -34,6 +35,7 @@ const symbols = {
   canvas: Code2,
   embed: PanelsTopLeft,
   mindmap: Network,
+  flashcard: BookOpen,
   mermaid: GitBranch,
   math: Sigma,
   graph: ChartSpline,

@@ -1,3 +1,4 @@
+import { readFlashcardDeck } from "./flashcard";
 import { worksheetPlainText } from "./math-worksheet";
 import type { Item, Kind } from "./board-types";
 
@@ -23,6 +24,7 @@ export const SEARCH_TYPES: Record<Kind | "tree" | "column", string> = {
   canvas: "코드 캔버스",
   embed: "임베드",
   mindmap: "마인드맵",
+  flashcard: "암기카드",
 };
 export type SearchType = keyof typeof SEARCH_TYPES;
 export const searchType = (item: Item): SearchType =>
@@ -32,13 +34,21 @@ export const searchType = (item: Item): SearchType =>
       ? "column"
       : item.type;
 
+export const searchableItemText = (item: Item) => {
+  if (item.type !== "flashcard") return item.text;
+  const { title, cards } = readFlashcardDeck(item.text);
+  return [title, ...cards.flatMap((card) => [card.question, card.answer])]
+    .filter(Boolean)
+    .join("\n");
+};
+
 export function matchesBoardSearch(
   item: Item,
   query: string,
   types: SearchType[],
 ) {
   if (types.length && !types.includes(searchType(item))) return false;
-  const content = worksheetPlainText(item.text)
+  const content = worksheetPlainText(searchableItemText(item))
     .normalize("NFC")
     .toLocaleLowerCase();
   return query

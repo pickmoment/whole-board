@@ -1,5 +1,11 @@
 import { reviewAndApplyAI } from "./helpers/ai";
 import { expect, test } from "@playwright/test";
+import { AI_TOOL_KINDS } from "../src/lib/ai-tools";
+import {
+  createMathWorksheet,
+  writeMathWorksheet,
+} from "../src/lib/math-worksheet";
+import { writeFlashcards } from "../src/lib/flashcard";
 import type { Item } from "../src/lib/board-types";
 const baseUrl = "https://ai.example.test/v1";
 const png =
@@ -23,6 +29,56 @@ const toolNodes: Item[] = [
   { type: "rect", text: "사각형" },
   { type: "ellipse", text: "원" },
   { type: "diamond", text: "조건" },
+  { type: "triangle", text: "삼각형" },
+  { type: "arrow", text: "방향 화살표" },
+  { type: "text", variant: "tree", text: "트리 메모\n  하위 메모" },
+  { type: "frame", variant: "column", text: "진행 중" },
+  {
+    type: "mindmap",
+    text: "중심 주제\n  첫 가지\n  둘째 가지",
+    w: 500,
+    h: 300,
+  },
+  {
+    type: "chart",
+    text: JSON.stringify({
+      version: 1,
+      type: "table",
+      title: "원본 데이터",
+      data: [
+        ["항목", "값"],
+        ["A", "10"],
+        ["B", "20"],
+      ],
+      x: 0,
+      series: [1],
+      open: 1,
+      high: 2,
+      low: 3,
+      close: 4,
+    }),
+    w: 400,
+    h: 260,
+  },
+  { type: "embed", text: "https://content.example.test/embed" },
+  {
+    type: "flashcard",
+    text: writeFlashcards(
+      [
+        { question: "물의 화학식은?", answer: "H₂O" },
+        { question: "대한민국의 수도는?", answer: "서울" },
+      ],
+      "기초 상식",
+    ),
+    w: 360,
+    h: 280,
+  },
+  {
+    type: "math",
+    text: writeMathWorksheet(createMathWorksheet()),
+    w: 520,
+    h: 600,
+  },
   { type: "icon", icon: "Database", text: "" },
   { type: "icon", emoji: "🧑‍💻", text: "" },
   { type: "frame", text: "구역 제목" },
@@ -56,8 +112,8 @@ const toolNodes: Item[] = [
   { type: "image", id: "photo", text: "기존 이미지 재배치" },
 ].map((node, index) => ({
   id: "tool-" + index,
-  x: (index % 4) * 290,
-  y: Math.floor(index / 4) * 260,
+  x: (index % 4) * 600,
+  y: Math.floor(index / 4) * 700,
   w: 240,
   h: 180,
   color: "#e1ebdd",
@@ -70,6 +126,15 @@ for (const node of toolNodes)
 test("AI native tools render after preview and apply while existing image content is preserved", async ({
   page,
 }) => {
+  expect([...new Set(toolNodes.map((node) => node.type))].sort()).toEqual(
+    [...AI_TOOL_KINDS].sort(),
+  );
+  await page.route("https://content.example.test/embed", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<p>사용자가 제공한 외부 콘텐츠</p>",
+    }),
+  );
   await page.addInitScript(
     ({ settings, png }) => {
       if (window !== window.top) return;
@@ -150,6 +215,27 @@ test("AI native tools render after preview and apply while existing image conten
   await expect(board.locator(".node-rect")).toContainText("사각형");
   await expect(board.locator(".node-ellipse")).toContainText("원");
   await expect(board.locator(".node-diamond")).toContainText("조건");
+  await expect(board.locator(".node-triangle")).toContainText("삼각형");
+  await expect(board.locator(".node-arrow")).toContainText("방향 화살표");
+  await expect(board.locator(".tree-memo-content")).toContainText("하위 메모");
+  await expect(board.locator(".column-heading")).toContainText("진행 중");
+  await expect(board.locator(".node-mindmap svg")).toBeVisible();
+  await expect(board.locator(".node-chart table")).toContainText("A");
+  await expect(board.locator(".node-embed iframe")).toHaveAttribute(
+    "src",
+    "https://content.example.test/embed",
+  );
+  await expect(board.locator(".node-flashcard .flashcard-title")).toHaveText(
+    "기초 상식",
+  );
+  await expect(
+    board.locator('.node-flashcard [aria-label="카드 순서"]'),
+  ).toHaveText("1 / 2");
+  await expect(board.locator(".math-worksheet-card h3")).toHaveText(
+    "이동 거리 구하기",
+  );
+  await expect(board.locator(".worksheet-answer-value")).toContainText("60 m");
+  await expect(board.locator('[data-check-status="pass"]')).toHaveCount(1);
   await expect(board.locator(".technical-icon")).toHaveAttribute(
     "aria-label",
     "데이터베이스",

@@ -76,11 +76,16 @@ export function boardItemStyle(
           ? "transparent"
           : paintColor(node.color, node.opacity),
     color:
-      node.type === "text"
-        ? textBackgroundInk(node, doc.background?.color)
-        : node.color === "#243e35" && (node.opacity ?? 1) > 0.6
-          ? "#fff"
-          : undefined,
+      node.type === "flashcard"
+        ? textBackgroundInk(
+            { ...node, textBackground: true },
+            doc.background?.color,
+          )
+        : node.type === "text"
+          ? textBackgroundInk(node, doc.background?.color)
+          : node.color === "#243e35" && (node.opacity ?? 1) > 0.6
+            ? "#fff"
+            : undefined,
     "--node-color": paintColor(node.color, node.opacity),
     "--item-font": fontFamily(node.font || doc.font),
     "--item-font-size": `${node.fontSize ?? doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE}px`,

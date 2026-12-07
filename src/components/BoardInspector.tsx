@@ -190,6 +190,7 @@ export function BoardInspector({
                     canvas: "JavaScript Canvas",
                     embed: "외부 콘텐츠",
                     mindmap: "마인드맵",
+                    flashcard: "암기카드",
                   } as Record<Kind, string>
                 )[activeNode.type]
               }

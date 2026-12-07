@@ -1,3 +1,4 @@
+import { readFlashcardDeck } from "./flashcard";
 import {
   DEFAULT_BOARD_FONT,
   DEFAULT_BOARD_FONT_SIZE,
@@ -45,6 +46,7 @@ export function createSavedAsset(doc: Doc, selected: string[]): SavedAsset {
   const first = selection.nodes[0];
   const typeNames: Record<string, string> = {
     canvas: "JS Canvas",
+    flashcard: "암기카드",
     graph: "함수 그래프",
     math: "수식",
     mermaid: "다이어그램",
@@ -54,6 +56,7 @@ export function createSavedAsset(doc: Doc, selected: string[]): SavedAsset {
     icon: "아이콘",
   };
   const name = (
+    (first.type === "flashcard" ? readFlashcardDeck(first.text).title : "") ||
     typeNames[first.type] ||
     first.text.split("\n")[0].replace(/[#*`]/g, "").trim() ||
     `${selection.nodes.length}개 항목`

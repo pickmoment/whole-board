@@ -24,6 +24,7 @@ import type { Doc } from "./board-types";
 import { paintColor, textBackgroundColor, textBackgroundInk } from "./colors";
 import { edgeDash } from "./edge-style";
 import { embedUrl } from "./embed-url";
+import { readFlashcardDeck } from "./flashcard";
 import { fontFamily } from "./fonts";
 import { richHtmlForSvg } from "./rich-text";
 import { itemRotation, selectionBounds } from "./selection-geometry";
@@ -200,6 +201,23 @@ export function createBoardSvg(doc: Doc): string | null {
           .getElementById("node-" + n.id)
           ?.querySelector("svg.mindmap-content");
         return `<g transform="${transform}">${svg ? `<svg width="${w}" height="${h}" viewBox="${esc(svg.getAttribute("viewBox") || "0 0 900 500")}" opacity="${n.opacity ?? 1}" color="${esc(getComputedStyle(svg).color)}">${svg.innerHTML}</svg>` : `<text x="16" y="32">${esc(n.text)}</text>`}</g>`;
+      }
+      if (n.type === "flashcard") {
+        const { title, cards } = readFlashcardDeck(n.text);
+        const visible = document
+          .getElementById("node-" + n.id)
+          ?.querySelector<HTMLElement>(".flashcard");
+        const index = Math.max(
+          0,
+          Math.min(cards.length - 1, Number(visible?.dataset.index) || 0),
+        );
+        const answer = visible?.dataset.side === "answer";
+        const content =
+          document
+            .getElementById("node-" + n.id)
+            ?.querySelector<HTMLElement>(".flashcard-body")?.innerText ??
+          cards[index][answer ? "answer" : "question"];
+        return `<g transform="${transform}"><rect width="${w}" height="${h}" rx="10" fill="${esc(paintColor(n.color, n.opacity))}" stroke="#d6ddd4"/><foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;height:100%;overflow:hidden;padding:16px;overflow-wrap:anywhere;white-space:pre-wrap;color:${textBackgroundInk({ ...n, textBackground: true }, doc.background?.color)};font-family:${esc(fontFamily(n.font || doc.font))};font-size:${n.fontSize ?? doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE}px;line-height:${itemLineHeight(n, doc)}"><strong>${title ? esc(title) + " · " : ""}${index + 1} / ${cards.length} · ${answer ? "답" : "질문"}</strong><div>${esc(content)}</div></div></foreignObject></g>`;
       }
       if (n.type === "embed")
         return `<g transform="${transform}"><rect width="${w}" height="${h}" fill="#f6f8f3" stroke="#dce5d5"/><a href="${esc(embedUrl(n.text) || "")}" target="_blank"><text x="16" y="32" font-family="sans-serif" font-size="14" fill="#344b3c">${esc(n.text || "외부 콘텐츠")}</text></a></g>`;

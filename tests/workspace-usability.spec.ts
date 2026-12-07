@@ -35,7 +35,7 @@ for (const width of [320, 390, 600, 601, 640, 641, 680, 681, 901, 1351, 1440]) {
         }),
       );
     expect(unreachable).toEqual([]);
-    await expect(toolbar.getByRole("button")).toHaveCount(16);
+    await expect(toolbar.getByRole("button")).toHaveCount(17);
     await page
       .getByRole("button", { name: "마인드맵 추가", exact: true })
       .click();
@@ -111,7 +111,7 @@ for (const width of [320, 390, 1440]) {
     await expect(page.locator("#board-toolbar-tools")).toBeHidden();
     await expand.click();
     await expect(page.locator("#board-toolbar-tools")).toBeVisible();
-    await expect(toolbar.getByRole("button")).toHaveCount(16);
+    await expect(toolbar.getByRole("button")).toHaveCount(17);
     await page.reload();
     await expect(page.locator("#board-toolbar-tools")).toBeVisible();
   });
