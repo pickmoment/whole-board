@@ -35,7 +35,7 @@ for (const width of [320, 390, 600, 601, 640, 641, 680, 681, 901, 1351, 1440]) {
         }),
       );
     expect(unreachable).toEqual([]);
-    await expect(toolbar.getByRole("button")).toHaveCount(17);
+    await expect(toolbar.getByRole("button")).toHaveCount(19);
     await page
       .getByRole("button", { name: "마인드맵 추가", exact: true })
       .click();
@@ -88,14 +88,32 @@ for (const width of [320, 390, 1440]) {
       .getByRole("button", { name: "도구 모음 접기", exact: true })
       .click();
     await expect(page.locator("#board-toolbar-tools")).toBeHidden();
-    await expect(toolbar.locator(".toolbar-current")).toHaveText("텍스트");
+    await expect(toolbar.locator(".toolbar-current")).toHaveAttribute(
+      "aria-label",
+      "현재 도구: 텍스트",
+    );
+    await expect(toolbar.locator(".toolbar-current")).toHaveText("");
     await expect(page.locator(".canvas")).toHaveClass(/tool-text/);
     const collapsed = (await toolbar.boundingBox())!;
     expect(collapsed.width).toBeLessThan(expanded.width);
+    await expect(page.locator(".canvas-top-right")).not.toContainText(
+      /개의 요소/,
+    );
+    const utilities = (await page.locator(".canvas-top-right").boundingBox())!;
+    expect(collapsed.x + collapsed.width).toBeLessThanOrEqual(utilities.x);
+    expect(
+      Math.abs(
+        collapsed.y + collapsed.height / 2 - utilities.y - utilities.height / 2,
+      ),
+    ).toBeLessThan(3);
+
     expect(collapsed.x).toBeGreaterThanOrEqual(0);
     expect(collapsed.x + collapsed.width).toBeLessThanOrEqual(width);
     await page.keyboard.press("v");
-    await expect(toolbar.locator(".toolbar-current")).toHaveText("선택");
+    await expect(toolbar.locator(".toolbar-current")).toHaveAttribute(
+      "aria-label",
+      "현재 도구: 선택",
+    );
     const expand = toolbar.getByRole("button", {
       name: "도구 모음 펼치기",
       exact: true,
@@ -111,7 +129,7 @@ for (const width of [320, 390, 1440]) {
     await expect(page.locator("#board-toolbar-tools")).toBeHidden();
     await expand.click();
     await expect(page.locator("#board-toolbar-tools")).toBeVisible();
-    await expect(toolbar.getByRole("button")).toHaveCount(17);
+    await expect(toolbar.getByRole("button")).toHaveCount(19);
     await page.reload();
     await expect(page.locator("#board-toolbar-tools")).toBeVisible();
   });

@@ -1,3 +1,4 @@
+import { calendarPlainText, readCalendar } from "./calendar";
 import { readFlashcardDeck } from "./flashcard";
 import { worksheetPlainText } from "./math-worksheet";
 import type { Item, Kind } from "./board-types";
@@ -25,6 +26,8 @@ export const SEARCH_TYPES: Record<Kind | "tree" | "column", string> = {
   embed: "임베드",
   mindmap: "마인드맵",
   flashcard: "암기카드",
+  todo: "할 일",
+  calendar: "캘린더",
 };
 export type SearchType = keyof typeof SEARCH_TYPES;
 export const searchType = (item: Item): SearchType =>
@@ -35,6 +38,8 @@ export const searchType = (item: Item): SearchType =>
       : item.type;
 
 export const searchableItemText = (item: Item) => {
+  if (item.type === "calendar")
+    return calendarPlainText(readCalendar(item.text));
   if (item.type !== "flashcard") return item.text;
   const { title, cards } = readFlashcardDeck(item.text);
   return [title, ...cards.flatMap((card) => [card.question, card.answer])]

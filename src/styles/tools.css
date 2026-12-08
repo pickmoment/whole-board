@@ -480,20 +480,6 @@
 .multiselect-bar {
   width: max-content;
 }
-.presentation-control {
-  display: flex;
-  align-items: stretch;
-  gap: 0;
-}
-.presentation-control .presentation-button {
-  border-radius: 6px 0 0 6px;
-}
-.presentation-control .journey-trigger {
-  border-left: 0;
-  border-radius: 0 6px 6px 0;
-  padding: 0 7px;
-  min-width: 24px;
-}
 .presentation-journey > .full-width {
   min-height: 34px;
   font-size: 11px;
@@ -619,11 +605,6 @@
   bottom: 18px;
 }
 @media (max-width: 900px) {
-  .presentation-control .journey-trigger {
-    border: 1px solid #e1e6d9;
-    border-radius: 5px;
-    min-height: 30px;
-  }
   .presentation-navigation {
     padding: 6px 8px;
   }
@@ -1268,7 +1249,6 @@
 .secondary-button {
   color: #53694a;
 }
-.canvas-tip,
 .canvas-top-right,
 .canvas-top-label,
 .save-status,

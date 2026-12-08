@@ -20,6 +20,8 @@ import {
   PanelsTopLeft,
   Network,
   BookOpen,
+  ListTodo,
+  CalendarDays,
 } from "lucide-react";
 import type { SavedAsset } from "../lib/saved-assets";
 import { iconMap } from "../lib/vector-assets";
@@ -36,6 +38,8 @@ const symbols = {
   embed: PanelsTopLeft,
   mindmap: Network,
   flashcard: BookOpen,
+  todo: ListTodo,
+  calendar: CalendarDays,
   mermaid: GitBranch,
   math: Sigma,
   graph: ChartSpline,
@@ -61,7 +65,9 @@ export function SavedAssetIcon({ asset }: { asset: SavedAsset }) {
   return (
     <Icon
       size={13}
-      aria-label={node?.type === "canvas" ? "JS Canvas" : node?.type || "에셋"}
+      aria-label={
+        node?.type === "canvas" ? "JS Canvas" : node?.type || "저장한 항목"
+      }
     />
   );
 }

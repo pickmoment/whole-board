@@ -24,7 +24,9 @@ export type Kind =
   | "canvas"
   | "embed"
   | "mindmap"
-  | "flashcard";
+  | "flashcard"
+  | "todo"
+  | "calendar";
 export type Item = ShapeOptions & {
   id: string;
   type: Kind;

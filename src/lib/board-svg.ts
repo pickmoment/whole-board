@@ -1,3 +1,15 @@
+import { koreanHolidayNames } from "./korean-holidays";
+import { readTodo, todoTaskOrder } from "./todo";
+import {
+  calendarStickerLabel,
+  calendarStickerVector,
+} from "./calendar-sticker";
+import {
+  calendarMonthDays,
+  calendarMonthlyNotes,
+  readCalendar,
+  validCalendarDate,
+} from "./calendar";
 import {
   DEFAULT_BOARD_FONT_SIZE,
   DEFAULT_BOARD_LINE_HEIGHT,
@@ -205,6 +217,61 @@ export function createBoardSvg(doc: Doc): string | null {
           .getElementById("node-" + n.id)
           ?.querySelector("svg.mindmap-content");
         return `<g transform="${transform}">${svg ? `<svg width="${w}" height="${h}" viewBox="${esc(svg.getAttribute("viewBox") || "0 0 900 500")}" opacity="${n.opacity ?? 1}" color="${esc(getComputedStyle(svg).color)}">${svg.innerHTML}</svg>` : `<text x="16" y="32">${esc(n.text)}</text>`}</g>`;
+      }
+      if (n.type === "calendar") {
+        const calendar = readCalendar(n.text);
+        const stickerElements = [
+          ...(document
+            .getElementById("node-" + n.id)
+            ?.querySelectorAll<HTMLElement>("[data-calendar-sticker]") ?? []),
+        ];
+        const stickerHtml = (sticker: string) => {
+          const vector = calendarStickerVector(sticker);
+          if (!vector) return esc(sticker);
+          const svg = stickerElements
+            .find((element) => element.dataset.calendarSticker === sticker)
+            ?.querySelector("svg");
+          return `<span style="display:inline-flex;vertical-align:middle;border-radius:3px;color:${vector.technical ? vector.color : "#355344"};${vector.technical ? "" : `background:${vector.color}`}" title="${esc(vector.label)}">${svg?.outerHTML ?? esc(calendarStickerLabel(sticker))}</span>`;
+        };
+        const selected = document
+          .getElementById("node-" + n.id)
+          ?.querySelector<HTMLElement>(".calendar-item")?.dataset.date;
+        const date =
+          selected && validCalendarDate(selected)
+            ? selected
+            : `${calendar.month}-01`;
+        const entry = calendar.entries[date];
+        const weekdays = ["일", "월", "화", "수", "목", "금", "토"]
+          .map(
+            (day) =>
+              `<div style="text-align:center;font-size:.8333333333em;padding:6px">${day}</div>`,
+          )
+          .join("");
+        const monthDays = calendarMonthDays(calendar.month);
+        const weeks = monthDays.length / 7;
+        const days = monthDays
+          .map((day) => {
+            if (!day) return "<div></div>";
+            const record = calendar.entries[day];
+            return `<div style="box-sizing:border-box;min-height:3.8333333333em;padding:4px;border:1px solid #88998033;border-radius:6px;overflow:hidden;${day === date ? "background:#8ba77a18;border-color:#79976b" : ""}"><div style="display:flex;align-items:center;gap:3px"><span style="font-size:.8333333333em;${koreanHolidayNames(day).length ? "color:#b26962" : ""}">${Number(day.slice(-2))}</span><span style="margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75em">${esc(record?.keyword || "")}</span></div>${koreanHolidayNames(day).length ? `<div style="font-size:.6666666667em;line-height:1.25;color:#b26962;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(koreanHolidayNames(day).join(" · "))}</div>` : ""}<div style="font-size:${(record?.stickers.length ?? 0) >= 4 ? 10 : 12}px;white-space:nowrap">${record?.stickers.map(stickerHtml).join("") || ""}</div><div style="text-align:right;font-size:10px">${record?.diary.trim() ? "✎" : ""}</div></div>`;
+          })
+          .join("");
+        const notes = calendarMonthlyNotes(calendar, calendar.month);
+        const noteHtml = notes.length
+          ? `<div style="flex:1;min-width:0;display:flex;flex-wrap:nowrap;gap:5px;overflow:hidden">${notes.map((note) => `<div style="flex:0 0 auto;padding:4px 7px;font-size:.9166666667em;border:1px solid #88998033;border-radius:7px;background:#8ba77a18;white-space:nowrap">${esc(note)}</div>`).join("")}</div>`
+          : "";
+        return `<g transform="${transform}"><rect width="${w}" height="${h}" rx="14" fill="${esc(paintColor(n.color, n.opacity))}" stroke="#dce5d5"/><foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;flex-direction:column;box-sizing:border-box;height:100%;overflow:hidden;padding:18px;color:${textBackgroundInk({ ...n, textBackground: true }, doc.background?.color)};font-family:${esc(fontFamily(n.font || doc.font))};font-size:${n.fontSize ?? doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE}px;line-height:${itemLineHeight(n, doc)}"><strong>${esc(calendar.title)}</strong><div style="display:flex;align-items:center;gap:8px;padding:8px 0;flex-shrink:0"><strong style="flex-shrink:0;font-size:.9166666667em">${esc(calendar.month)}</strong>${noteHtml}</div><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:2em repeat(${weeks},minmax(3.8333333333em,1fr));flex:1 0 calc(${weeks * (46 / 12) + 2}em + ${weeks * 3}px);gap:3px">${weekdays}${days}</div></div></foreignObject></g>`;
+      }
+      if (n.type === "todo") {
+        const { title, tasks } = readTodo(n.text);
+        const completed = tasks.filter((task) => task.done).length;
+        const rows = todoTaskOrder(tasks)
+          .map(
+            ({ task }) =>
+              `<div style="padding:7px 0;overflow-wrap:anywhere;${task.done ? "text-decoration:line-through;opacity:.55" : ""}">${task.done ? "☑" : "☐"} ${esc(task.text)}</div>`,
+          )
+          .join("");
+        return `<g transform="${transform}"><rect width="${w}" height="${h}" rx="12" fill="${esc(paintColor(n.color, n.opacity))}" stroke="#dce5d5"/><foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;height:100%;overflow:hidden;padding:16px;color:${textBackgroundInk({ ...n, textBackground: true }, doc.background?.color)};font-family:${esc(fontFamily(n.font || doc.font))};font-size:${n.fontSize ?? doc.fontSize ?? DEFAULT_BOARD_FONT_SIZE}px;line-height:${itemLineHeight(n, doc)}"><strong>${esc(title)} · ${completed}/${tasks.length} 완료</strong>${rows}</div></foreignObject></g>`;
       }
       if (n.type === "flashcard") {
         const { title, cards } = readFlashcardDeck(n.text);

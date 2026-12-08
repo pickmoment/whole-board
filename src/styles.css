@@ -14,3 +14,8 @@
 @import "./styles/bookmarks.css";
 @import "./styles/chrome.css";
 @import "./styles/flashcard.css";
+@import "./styles/todo.css";
+@import "./styles/calendar.css";
+@import "./styles/drive-backup.css";
+@import "./styles/header-actions.css";
+@import "./styles/sidebar.css";

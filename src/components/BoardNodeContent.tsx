@@ -1,3 +1,5 @@
+import { CalendarItem } from "./CalendarItem";
+import { TodoList } from "./TodoList";
 import { Flashcard } from "./Flashcard";
 import { MathItemContent } from "./MathItemContent";
 import { memo } from "react";
@@ -44,6 +46,27 @@ export const NodeContent = memo(function NodeContent({
       onTaskToggle={(offset, checked) => onTaskToggle(n.id, offset, checked)}
     />
   );
+  if (n.type === "calendar")
+    return (
+      <CalendarItem
+        text={n.text}
+        fontSize={n.fontSize ?? defaultFontSize}
+        onChange={
+          onSheetChange
+            ? (text, history) => onSheetChange(n.id, text, history)
+            : undefined
+        }
+      />
+    );
+  if (n.type === "todo")
+    return (
+      <TodoList
+        text={n.text}
+        onChange={
+          onSheetChange ? (text) => onSheetChange(n.id, text) : undefined
+        }
+      />
+    );
   if (n.type === "flashcard")
     return <Flashcard key={n.text} text={n.text} progressKey={n.id} />;
   if (n.type === "chart")

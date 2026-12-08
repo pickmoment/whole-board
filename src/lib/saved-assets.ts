@@ -1,3 +1,4 @@
+import { readCalendar } from "./calendar";
 import { readFlashcardDeck } from "./flashcard";
 import {
   DEFAULT_BOARD_FONT,
@@ -32,11 +33,11 @@ export function readSavedAssets(): SavedAsset[] {
 }
 export function writeSavedAssets(assets: SavedAsset[]) {
   if (assets.length > 100)
-    throw Error("내 에셋은 최대 100개까지 저장할 수 있어요.");
+    throw Error("내 보관함에는 최대 100개 항목을 저장할 수 있어요.");
   try {
     localStorage.setItem(ASSETS_KEY, JSON.stringify(assets));
   } catch {
-    throw Error("브라우저 저장 공간이 부족해 에셋을 저장하지 못했어요.");
+    throw Error("브라우저 저장 공간이 부족해 항목을 보관하지 못했어요.");
   }
 }
 export function createSavedAsset(doc: Doc, selected: string[]): SavedAsset {
@@ -47,6 +48,8 @@ export function createSavedAsset(doc: Doc, selected: string[]): SavedAsset {
   const typeNames: Record<string, string> = {
     canvas: "JS Canvas",
     flashcard: "암기카드",
+    todo: "할 일",
+    calendar: "캘린더",
     graph: "함수 그래프",
     math: "수식",
     mermaid: "다이어그램",
@@ -56,6 +59,7 @@ export function createSavedAsset(doc: Doc, selected: string[]): SavedAsset {
     icon: "아이콘",
   };
   const name = (
+    (first.type === "calendar" ? readCalendar(first.text).title : "") ||
     (first.type === "flashcard" ? readFlashcardDeck(first.text).title : "") ||
     typeNames[first.type] ||
     first.text.split("\n")[0].replace(/[#*`]/g, "").trim() ||
@@ -93,7 +97,7 @@ export function insertSavedAsset(
     doc,
     0,
   );
-  if (!pasted) throw Error("에셋을 불러오지 못했어요.");
+  if (!pasted) throw Error("보관한 항목을 불러오지 못했어요.");
   const ids = new Set<string>(pasted.ids);
   const bounds = selectionBounds(
     pasted.doc.nodes.filter((n) => ids.has(n.id)),

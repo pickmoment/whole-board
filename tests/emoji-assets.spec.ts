@@ -7,7 +7,7 @@ test("asset picker has a distinct icon, searchable Unicode categories and bounde
   page,
 }) => {
   await page.goto("/#ai=true");
-  const assets = page.getByTitle("벡터 에셋", { exact: true });
+  const assets = page.getByTitle("아이콘·이모지", { exact: true });
   expect(await assets.locator("svg").getAttribute("class")).not.toBe(
     await page
       .getByRole("button", { name: "AI 작성·수정" })
@@ -23,7 +23,7 @@ test("asset picker has a distinct icon, searchable Unicode categories and bounde
     .getByRole("group", { name: "이모지 분류" })
     .getByRole("button", { name: "여행·장소", exact: true })
     .click();
-  const search = page.getByRole("textbox", { name: "에셋 검색" });
+  const search = page.getByRole("textbox", { name: "아이콘·이모지 검색" });
   for (const query of ["로켓", "rocket", "🚀"]) {
     await search.fill(query);
     await expect(
@@ -52,8 +52,8 @@ test("compound emoji remain intact through captions, copy, reload, sharing and S
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
-  await page.getByTitle("벡터 에셋", { exact: true }).click();
-  await page.getByRole("textbox", { name: "에셋 검색" }).fill("개발자");
+  await page.getByTitle("아이콘·이모지", { exact: true }).click();
+  await page.getByRole("textbox", { name: "아이콘·이모지 검색" }).fill("개발자");
   await page
     .getByRole("button", { name: "기술 전문가 이모지 추가", exact: true })
     .click();

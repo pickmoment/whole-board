@@ -12,6 +12,7 @@
     "benchmark:report": "node scripts/performance-report.mjs"
   },
   "dependencies": {
+    "@hyunbinseo/holidays-kr": "^5.2027.2",
     "@vitejs/plugin-react": "latest",
     "brotli-wasm": "^3.0.1",
     "lucide-react": "^0.468.0",

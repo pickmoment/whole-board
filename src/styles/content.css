@@ -7,9 +7,6 @@
   background: #8da87720;
   box-sizing: border-box;
 }
-.tool-select .canvas-tip {
-  letter-spacing: 0;
-}
 .tool-hand:active {
   cursor: grabbing;
 }

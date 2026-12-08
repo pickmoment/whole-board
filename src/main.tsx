@@ -12,6 +12,8 @@ import {
   ArrowDownToLine,
   Bookmark,
   BookOpen,
+  ListTodo,
+  CalendarDays,
   Box,
   Check,
   ChevronDown,
@@ -135,6 +137,8 @@ import { ensureWebFont, WEB_FONTS } from "./lib/fonts";
 import { expandGroupSelection, groupItems, ungroupItems } from "./lib/grouping";
 import { uid } from "./lib/id";
 import { inspectorPlacement } from "./lib/inspector-placement";
+import { createCalendar, writeCalendar } from "./lib/calendar";
+import { DEFAULT_TODO } from "./lib/todo";
 import { DEFAULT_FLASHCARD } from "./lib/flashcard";
 import { parseMindMap } from "./lib/mindmap";
 import { journeyScenes, sceneView } from "./lib/presentation";
@@ -158,6 +162,9 @@ import { measureTextFit } from "./lib/text-fit";
 import type { PathAnchor } from "./lib/vector-path";
 import { normalizeAnchors } from "./lib/vector-path";
 import "./styles.css";
+import { useDriveBackup } from "./hooks/useDriveBackup";
+import { GoogleDriveDialog } from "./components/GoogleDriveDialog";
+import { Cloud, CloudUpload, LoaderCircle, RefreshCw } from "lucide-react";
 
 import type {
   Doc,
@@ -177,6 +184,11 @@ function App() {
       new URLSearchParams(window.location.hash.slice(1)).get("ai") === "true",
   );
   const [toast, setToast] = useState("");
+  const [driveOpen, setDriveOpen] = useState(false);
+  const [driveReloading, setDriveReloading] = useState(false);
+  const [driveTab, setDriveTab] = useState<"backup" | "restore" | "reload">(
+    "backup",
+  );
   const {
     boards,
     boardsRef,
@@ -523,6 +535,77 @@ function App() {
     },
   });
   useOutsideDismiss(exportOpen, ".export-wrap", () => setExportOpen(false));
+  const drive = useDriveBackup({
+    boards,
+    activeBoardId,
+    doc,
+    view,
+    notify,
+    onRestore: (backup) => {
+      const restored: StoredBoard = {
+        id: backup.boardId,
+        doc: backup.doc,
+        view: backup.view,
+      };
+      const entries = boardsRef.current.map((board) =>
+        board.id === activeBoardRef.current
+          ? { ...board, doc: docRef.current, view: viewRef.current }
+          : board,
+      );
+      const next = entries.some((board) => board.id === restored.id)
+        ? entries.map((board) => (board.id === restored.id ? restored : board))
+        : [...entries, restored];
+      if (!persistWorkspace(next, restored.id)) return false;
+      if (restored.id !== activeBoardRef.current)
+        return activateBoard(restored.id, next);
+      replaceBoards(next);
+      if (!commit(() => backup.doc, "replace")) return false;
+      setView(backup.view ?? { x: 0, y: 0, zoom: 1 });
+      setAiPreview(null);
+      setChosenLayerId("default");
+      resetEditorInteraction();
+      return true;
+    },
+  });
+  const openDrive = () => {
+    setExportOpen(false);
+    setDriveTab("backup");
+    setDriveOpen(true);
+  };
+  const openDriveRestore = () => {
+    setBoardModal(false);
+    setExportOpen(false);
+    setDriveTab("restore");
+    setDriveOpen(true);
+  };
+  const driveLinked = !!drive.registrations[activeBoardId];
+  const driveSaving = drive.statuses[activeBoardId]?.phase === "saving";
+  const driveSaveDisabled =
+    drive.busy || drive.connecting || (driveLinked && !drive.needsBackup);
+  const saveToDrive = async () => {
+    if (!driveLinked || !drive.connected) {
+      openDrive();
+      return;
+    }
+    if (!(await drive.backupCurrent())) openDrive();
+  };
+  const reloadFromDrive = async () => {
+    const id = activeBoardId;
+    if (!drive.connected || drive.needsBackup) {
+      setDriveTab("reload");
+      setDriveOpen(true);
+      return;
+    }
+    setDriveReloading(true);
+    try {
+      if (!(await drive.reloadCurrent()) && activeBoardRef.current === id) {
+        setDriveTab("reload");
+        setDriveOpen(true);
+      }
+    } finally {
+      setDriveReloading(false);
+    }
+  };
   const deleteBoard = () => {
     if (!deleteBoardId) return;
     let remaining = boardsRef.current.filter((b) => b.id !== deleteBoardId);
@@ -757,33 +840,35 @@ function App() {
   ) => {
     const p = position || center();
     const size =
-      type === "flashcard"
-        ? { w: 360, h: 280 }
-        : type === "chart"
-          ? { w: 600, h: 360 }
-          : type === "mindmap"
-            ? { w: 900, h: 500 }
-            : type === "embed"
-              ? { w: 560, h: 350 }
-              : type === "graph"
-                ? { w: 320, h: 250 }
-                : type === "mermaid"
-                  ? { w: 440, h: 255 }
-                  : type === "math"
-                    ? { w: 300, h: 160 }
-                    : type === "icon"
-                      ? { w: 100, h: 100 }
-                      : type === "text"
-                        ? { w: 280, h: 70 }
-                        : type === "sticky"
-                          ? { w: 210, h: 180 }
-                          : type === "triangle"
-                            ? { w: 200, h: 180 }
-                            : type === "arrow"
-                              ? { w: 240, h: 120 }
-                              : type === "ellipse"
-                                ? { w: 140, h: 140 }
-                                : { w: 200, h: 110 };
+      type === "calendar"
+        ? { w: 480, h: 660 }
+        : ["flashcard", "todo"].includes(type)
+          ? { w: 360, h: 280 }
+          : type === "chart"
+            ? { w: 600, h: 360 }
+            : type === "mindmap"
+              ? { w: 900, h: 500 }
+              : type === "embed"
+                ? { w: 560, h: 350 }
+                : type === "graph"
+                  ? { w: 320, h: 250 }
+                  : type === "mermaid"
+                    ? { w: 440, h: 255 }
+                    : type === "math"
+                      ? { w: 300, h: 160 }
+                      : type === "icon"
+                        ? { w: 100, h: 100 }
+                        : type === "text"
+                          ? { w: 280, h: 70 }
+                          : type === "sticky"
+                            ? { w: 210, h: 180 }
+                            : type === "triangle"
+                              ? { w: 200, h: 180 }
+                              : type === "arrow"
+                                ? { w: 240, h: 120 }
+                                : type === "ellipse"
+                                  ? { w: 140, h: 140 }
+                                  : { w: 200, h: 110 };
     const n: Item = {
       id: uid(),
       type,
@@ -831,7 +916,7 @@ function App() {
       return true;
     } catch (error) {
       notify(
-        error instanceof Error ? error.message : "에셋을 저장하지 못했어요.",
+        error instanceof Error ? error.message : "항목을 보관하지 못했어요.",
       );
       return false;
     }
@@ -840,10 +925,10 @@ function App() {
     try {
       const asset = createSavedAsset(source, ids);
       if (storeAssets([asset, ...readSavedAssets()]))
-        notify("선택 항목을 내 에셋에 저장했어요.");
+        notify("선택 항목을 내 보관함에 저장했어요.");
     } catch (error) {
       notify(
-        error instanceof Error ? error.message : "에셋을 저장하지 못했어요.",
+        error instanceof Error ? error.message : "항목을 보관하지 못했어요.",
       );
     }
   };
@@ -858,7 +943,9 @@ function App() {
       setPanel(null);
     } catch (error) {
       notify(
-        error instanceof Error ? error.message : "에셋을 불러오지 못했어요.",
+        error instanceof Error
+          ? error.message
+          : "보관한 항목을 불러오지 못했어요.",
       );
     }
   };
@@ -1449,7 +1536,7 @@ function App() {
   const activeToolbarTool =
     [
       { id: "shapes", icon: Shapes, label: "도형" },
-      { id: "icons", icon: Sticker, label: "벡터 에셋" },
+      { id: "icons", icon: Sticker, label: "아이콘·이모지" },
       { id: "math", icon: Sigma, label: "수식과 그래프" },
       { id: "mermaid", icon: GitBranch, label: "Mermaid 다이어그램" },
     ].find((item) => item.id === panel) ??
@@ -1484,6 +1571,7 @@ function App() {
             panel={panel}
             openPanel={openPanel}
             boards={boards}
+            driveRegistrations={drive.registrations}
             setBoardModal={setBoardModal}
             setDraftTitle={setDraftTitle}
             activeBoardId={activeBoardId}
@@ -1498,7 +1586,6 @@ function App() {
             addSavedAsset={addSavedAsset}
             setRenameAssetId={setRenameAssetId}
             storeAssets={storeAssets}
-            notify={notify}
             setHelp={setHelp}
           />
         </>
@@ -1629,13 +1716,18 @@ function App() {
                     </div>
                   )}
                 </div>
-                <div className="presentation-control">
+                <div
+                  className="presentation-control"
+                  role="group"
+                  aria-label="발표"
+                >
                   <button
                     className="secondary-button presentation-button"
+                    aria-label="발표 모드"
+                    title="발표 모드"
                     onClick={() => startPresentation(false)}
                   >
-                    <Presentation size={15} />
-                    발표 모드
+                    <Presentation size={16} />
                   </button>
                   <button
                     className="journey-trigger secondary-button"
@@ -1648,16 +1740,69 @@ function App() {
                     <ChevronDown className="journey-chevron" size={13} />
                   </button>
                 </div>
+                <div
+                  className="drive-action-group"
+                  role="group"
+                  aria-label="Google Drive 저장 및 불러오기"
+                >
+                  <button
+                    className="secondary-button drive-save-button"
+                    aria-label={
+                      driveLinked ? "드라이브에 저장" : "Google Drive 연결"
+                    }
+                    title={
+                      driveSaving
+                        ? "Drive에 저장 중…"
+                        : !driveLinked
+                          ? "이 보드를 Google Drive에 연결"
+                          : drive.needsBackup
+                            ? "변경 사항을 Drive에 저장"
+                            : "Drive에 저장됨"
+                    }
+                    disabled={driveSaveDisabled}
+                    onClick={() => void saveToDrive()}
+                  >
+                    {driveSaving ? (
+                      <LoaderCircle size={16} className="drive-spinner" />
+                    ) : driveLinked ? (
+                      <CloudUpload size={16} />
+                    ) : (
+                      <Cloud size={16} />
+                    )}
+                    {driveLinked && drive.needsBackup && !driveSaving && (
+                      <span
+                        className="drive-backup-dot"
+                        role="img"
+                        aria-label="Drive 백업 필요"
+                      />
+                    )}
+                  </button>
+                  {driveLinked && (
+                    <button
+                      className="secondary-button drive-reload-button"
+                      aria-label="Drive에서 다시 불러오기"
+                      title="Drive에서 다시 불러오기"
+                      disabled={
+                        drive.busy || drive.connecting || driveReloading
+                      }
+                      onClick={() => void reloadFromDrive()}
+                    >
+                      <RefreshCw
+                        size={16}
+                        className={driveReloading ? "drive-spinner" : undefined}
+                      />
+                    </button>
+                  )}
+                </div>
                 <div className="export-wrap">
                   <button
-                    className="primary-button"
+                    className="primary-button export-trigger"
                     aria-label="내보내기"
+                    title="내보내기"
                     aria-expanded={exportOpen}
                     onClick={() => setExportOpen(!exportOpen)}
                   >
-                    <ArrowDownToLine size={15} />
-                    내보내기
-                    <ChevronDown size={13} />
+                    <ArrowDownToLine size={16} />
                   </button>
                   {exportOpen && (
                     <div className="dropdown export-menu">
@@ -1845,7 +1990,6 @@ function App() {
                   className="canvas-top-right canvas-overlay"
                   onPointerDown={(e) => e.stopPropagation()}
                 >
-                  <span>{doc.nodes.length}개의 요소</span>
                   <button
                     title="보드 검색 (⌘/Ctrl+F)"
                     aria-label="보드 검색"
@@ -1946,10 +2090,11 @@ function App() {
                   {toolbarCollapsed && (
                     <span
                       className="toolbar-current"
+                      role="img"
+                      title={`현재 도구: ${activeToolbarTool.label}`}
                       aria-label={`현재 도구: ${activeToolbarTool.label}`}
                     >
                       <ActiveToolbarIcon size={18} strokeWidth={1.7} />
-                      {activeToolbarTool.label}
                     </span>
                   )}
                   <div
@@ -2010,14 +2155,14 @@ function App() {
                       className={
                         "tool-button " + (panel === "icons" ? "selected" : "")
                       }
-                      title="벡터 에셋"
-                      aria-label="벡터 에셋"
+                      title="아이콘·이모지"
+                      aria-label="아이콘·이모지"
                       aria-pressed={panel === "icons"}
                       data-panel-trigger
                       onClick={() => openPanel("icons")}
                     >
                       <Sticker size={19} strokeWidth={1.7} />
-                      <span className="tooltip">벡터·이모지 에셋</span>
+                      <span className="tooltip">아이콘·이모지</span>
                     </button>
                     <button
                       className="tool-button"
@@ -2084,6 +2229,34 @@ function App() {
                     >
                       <PanelsTopLeft size={18} />
                       <span className="tooltip">유튜브·웹페이지</span>
+                    </button>
+                    <button
+                      className="tool-button"
+                      title="캘린더 추가"
+                      aria-label="캘린더 추가"
+                      onClick={() =>
+                        addNode("calendar", {
+                          text: writeCalendar(createCalendar()),
+                          color: "#ffffff",
+                        })
+                      }
+                    >
+                      <CalendarDays size={19} />
+                      <span className="tooltip">캘린더 · 하루 기록</span>
+                    </button>
+                    <button
+                      className="tool-button"
+                      title="할 일 목록 추가"
+                      aria-label="할 일 목록 추가"
+                      onClick={() =>
+                        addNode("todo", {
+                          text: DEFAULT_TODO,
+                          color: "#ffffff",
+                        })
+                      }
+                    >
+                      <ListTodo size={19} />
+                      <span className="tooltip">할 일</span>
                     </button>
                     <button
                       className="tool-button"
@@ -2235,6 +2408,7 @@ function App() {
               updateDocument={updateDocument}
               startPresentation={startPresentation}
               boards={boards}
+              driveRegistrations={drive.registrations}
               activeBoardId={activeBoardId}
               activateBoard={activateBoard}
               setDeleteBoardId={setDeleteBoardId}
@@ -2443,8 +2617,8 @@ function App() {
                   {selected.length}개 선택
                 </strong>
                 <button
-                  title="선택 항목을 내 에셋에 저장"
-                  aria-label="선택 항목을 내 에셋에 저장"
+                  title="선택 항목을 내 보관함에 저장"
+                  aria-label="선택 항목을 내 보관함에 저장"
                   draggable
                   onDragStart={assetDrag}
                   onClick={saveSelectionAsset}
@@ -2540,20 +2714,6 @@ function App() {
                   >
                     <CircleHelp size={18} />
                   </button>
-                  <span className="canvas-tip">
-                    <MousePointer2 size={12} />
-                    {tool === "path"
-                      ? "클릭: 직선 · 드래그: 곡선 · Enter: 완료"
-                      : tool === "connect"
-                        ? "요소를 차례로 클릭해 연결"
-                        : tool === "pen"
-                          ? "드래그해서 자유롭게 그리기"
-                          : tool === "text"
-                            ? "클릭해서 텍스트 추가"
-                            : tool === "sticky"
-                              ? "클릭해서 노트 추가"
-                              : "드래그로 영역 선택 · Space로 이동"}
-                  </span>
                 </div>
                 <div className="canvas-signature">
                   a place for <span>your next big idea.</span>
@@ -2696,10 +2856,7 @@ function App() {
               key={activeBoardId}
               doc={doc}
               selected={selected}
-              getInsertionPoint={() => ({
-                x: -viewRef.current.x / viewRef.current.zoom,
-                y: -viewRef.current.y / viewRef.current.zoom,
-              })}
+              getInsertionPoint={center}
               previewing={!!aiPreview}
               onClose={() => setAiOpen(false)}
               renderNode={(node) => (
@@ -2724,6 +2881,16 @@ function App() {
           {toast}
         </div>
       )}
+      {driveOpen && (
+        <GoogleDriveDialog
+          initialTab={driveTab}
+          drive={drive}
+          activeBoardId={activeBoardId}
+          boardTitle={doc.title}
+          boardIds={boards.map((board) => board.id)}
+          onClose={() => setDriveOpen(false)}
+        />
+      )}
       <BoardDialogs
         creationType={panel === "math" || panel === "mermaid" ? panel : null}
         closeCreation={() => setPanel(null)}
@@ -2747,6 +2914,7 @@ function App() {
         draftTitle={draftTitle}
         setDraftTitle={setDraftTitle}
         createBoard={createBoard}
+        onImportDrive={openDriveRestore}
         newChart={newChart}
         editingNode={editingNode}
         setNewChart={setNewChart}

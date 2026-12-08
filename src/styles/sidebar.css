@@ -1,0 +1,195 @@
+/* Navigation follows the main workflow: create, switch boards, reuse content. */
+.sidebar > .brand {
+  height: 64px;
+  min-height: 64px;
+  padding: 0 20px;
+  font-size: 19px;
+}
+.sidebar-create-board {
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 38px;
+  margin: 4px 12px 20px;
+  padding: 0 12px;
+  border: 1px solid #d3dfcb;
+  border-radius: 8px;
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.sidebar-create-board:hover {
+  border-color: #a8b99e;
+  background: #e0ebd9;
+}
+.sidebar .sidebar-boards-heading {
+  margin: 0 20px 7px;
+  color: #879281;
+}
+.sidebar-boards-heading > button {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 7px;
+  min-height: 28px;
+  margin-left: -4px;
+  padding: 4px;
+  border-radius: 4px;
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.sidebar-boards-heading > button > svg {
+  margin-left: auto;
+}
+.sidebar-board-count {
+  color: #879281;
+  font-size: 10px;
+  font-weight: 400;
+}
+.sidebar .board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 40dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.sidebar .board-list .board-nav {
+  min-height: 38px;
+  margin: 0 12px;
+  padding: 7px 32px 7px 11px;
+  gap: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 7px;
+}
+.sidebar .board-list .board-nav:hover {
+  background: var(--ui-hover);
+}
+.sidebar .board-list .board-nav.active {
+  background: var(--ui-selected);
+  border-color: #dbe5d4;
+  color: var(--ui-accent);
+}
+.sidebar .board-nav.active > span:nth-child(2) {
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+.sidebar .board-preview {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 20px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #85927c;
+}
+.sidebar .board-nav.active .board-preview {
+  color: var(--ui-accent);
+}
+.sidebar .board-list .delete-board-button {
+  right: 17px;
+  width: 26px;
+  height: 26px;
+}
+.sidebar .sidebar-library-nav {
+  margin: 18px 12px 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--ui-border);
+}
+.sidebar-library-nav .nav-button {
+  height: 38px;
+  margin: 0;
+  padding: 0 12px;
+}
+.sidebar .sidebar-assets {
+  margin: 2px 12px 0;
+  padding: 0;
+  border-top: 0;
+}
+.sidebar .sidebar-assets-heading {
+  min-height: 38px;
+  margin: 0;
+}
+.sidebar .sidebar-assets-heading > button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.sidebar-assets-heading > button.active {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.sidebar .sidebar-assets-heading > button:last-child:not(:first-child) {
+  min-height: 26px;
+  margin-right: 7px;
+  padding: 0 7px;
+  border: 1px solid var(--ui-border);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--ui-accent);
+  font-size: 10px;
+}
+.sidebar .sidebar-asset-row {
+  padding: 0 7px 0 10px;
+  border-radius: 6px;
+}
+.sidebar-asset-row:hover {
+  background: var(--ui-hover);
+}
+.sidebar .sidebar-asset-row :is(.sidebar-asset-rename, .sidebar-asset-delete) {
+  opacity: 0;
+}
+.sidebar
+  .sidebar-asset-row:is(:hover, :focus-within)
+  :is(.sidebar-asset-rename, .sidebar-asset-delete) {
+  opacity: 1;
+}
+.sidebar .sidebar-assets p {
+  margin: 5px 12px 8px;
+  font-size: 10px;
+  line-height: 1.7;
+}
+.sidebar .sidebar-bottom {
+  margin-top: auto;
+  padding: 24px 16px 16px;
+}
+.sidebar .sidebar-footer {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--ui-muted);
+}
+.sidebar .sidebar-footer > span {
+  gap: 9px;
+  font-size: 11px;
+}
+.sidebar-footer > kbd {
+  padding: 1px 4px;
+  border-color: var(--ui-border);
+  color: #8a9584;
+  font-size: 9px;
+}
+.sidebar-local-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 24px;
+  margin: 5px 9px 0;
+  color: #879281;
+  font-size: 10px;
+}
+@media (hover: none) {
+  .sidebar
+    .sidebar-asset-row
+    :is(.sidebar-asset-rename, .sidebar-asset-delete) {
+    opacity: 1;
+  }
+}

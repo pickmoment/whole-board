@@ -11,9 +11,10 @@ import {
   ArrowRight,
   Check,
   Cloud,
+  CloudDownload,
   Copy,
   Keyboard,
-  Leaf,
+  LayoutGrid,
   Link,
   Plus,
   X,
@@ -62,6 +63,7 @@ type Props = {
   draftTitle: string;
   setDraftTitle: React.Dispatch<React.SetStateAction<string>>;
   createBoard: () => void;
+  onImportDrive: () => void;
   newChart: boolean;
   editingNode: Item | undefined;
   setNewChart: React.Dispatch<React.SetStateAction<boolean>>;
@@ -101,6 +103,7 @@ export function BoardDialogs({
   draftTitle,
   setDraftTitle,
   createBoard,
+  onImportDrive,
   newChart,
   editingNode,
   setNewChart,
@@ -184,6 +187,31 @@ export function BoardDialogs({
                 </div>
               ))}
             </div>
+            <section className="help-tool-guide" aria-label="도구 사용법">
+              <h3>도구 사용법</h3>
+              <dl>
+                {[
+                  [
+                    "항목 추가",
+                    "빈 공간을 더블클릭하거나 도구를 선택해 보드를 클릭하세요.",
+                  ],
+                  ["영역 선택", "선택 도구로 빈 공간을 드래그하세요."],
+                  ["화면 이동", "Space를 누른 채 드래그하세요."],
+                  ["텍스트·노트", "도구를 선택한 뒤 원하는 위치를 클릭하세요."],
+                  ["자유 그리기", "펜 도구로 보드를 드래그하세요."],
+                  ["연결선", "연결할 두 항목을 차례로 클릭하세요."],
+                  [
+                    "벡터 패스",
+                    "클릭하면 직선, 드래그하면 곡선이 됩니다. Enter로 완료하세요.",
+                  ],
+                ].map(([label, description]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{description}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
             <div className="help-note">
               <Cloud size={18} />
               <p>
@@ -326,35 +354,71 @@ export function BoardDialogs({
       )}
       {boardModal && (
         <div className="modal-backdrop" onClick={() => setBoardModal(false)}>
-          <div className="new-board-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="new-board-modal create-board-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="새 보드 만들기"
+            aria-describedby="new-board-description"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
               className="modal-close icon-button"
               title="닫기"
+              aria-label="새 보드 창 닫기"
               onClick={() => setBoardModal(false)}
             >
               <X size={19} />
             </button>
-            <span className="modal-symbol">
-              <Leaf size={25} />
-            </span>
-            <h2>새로운 생각을 위한 공간</h2>
-            <p>
-              보드마다 생각을 나누어 기록하세요. 기존 보드도 그대로 보관됩니다.
+            <div className="new-board-heading">
+              <span className="new-board-mark">
+                <LayoutGrid size={21} />
+              </span>
+              <h2>새 보드 만들기</h2>
+            </div>
+            <p id="new-board-description">
+              생각을 펼칠 새로운 공간을 만들어 보세요.
             </p>
-            <label className="field-label">보드 이름</label>
-            <input
-              className="formula-input"
-              autoFocus
-              value={draftTitle}
-              onChange={(e) => setDraftTitle(e.target.value)}
-              placeholder="어떤 생각을 펼쳐 볼까요?"
-            />
-            <button className="primary-button full-width" onClick={createBoard}>
-              <Plus size={16} />새 보드 시작
+            <form
+              className="new-board-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                createBoard();
+              }}
+            >
+              <label htmlFor="new-board-name">보드 이름</label>
+              <input
+                id="new-board-name"
+                className="formula-input"
+                autoFocus
+                value={draftTitle}
+                onChange={(e) => setDraftTitle(e.target.value)}
+                placeholder="예: 여행 계획, 아이디어 노트"
+              />
+              <button type="submit" className="primary-button full-width">
+                <Plus size={16} />새 보드 시작
+              </button>
+            </form>
+            <div className="new-board-divider">
+              <span>또는 저장된 보드 가져오기</span>
+            </div>
+            <button
+              className="new-board-drive-choice"
+              aria-label="Google Drive에서 가져오기"
+              onClick={onImportDrive}
+            >
+              <span className="new-board-drive-icon">
+                <CloudDownload size={20} />
+              </span>
+              <span className="new-board-drive-copy">
+                <strong>Google Drive에서 가져오기</strong>
+                <span>저장한 보드를 불러옵니다</span>
+              </span>
+              <ArrowRight size={16} />
             </button>
-            <span className="modal-footnote">
-              보드는 이 브라우저에 각각 자동 저장됩니다.
-            </span>
+            <p className="new-board-autosave">
+              <Check size={13} />이 브라우저에 자동 저장됩니다
+            </p>
           </div>
         </div>
       )}

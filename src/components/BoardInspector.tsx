@@ -178,7 +178,7 @@ export function BoardInspector({
                     diamond: "마름모",
                     triangle: "삼각형",
                     arrow: "화살표",
-                    icon: "비주얼 에셋",
+                    icon: "아이콘·이모지",
                     chart: "데이터 시트",
                     mermaid: "Mermaid",
                     math: "수식",
@@ -191,6 +191,8 @@ export function BoardInspector({
                     embed: "외부 콘텐츠",
                     mindmap: "마인드맵",
                     flashcard: "암기카드",
+                    todo: "할 일",
+                    calendar: "캘린더",
                   } as Record<Kind, string>
                 )[activeNode.type]
               }
@@ -208,8 +210,8 @@ export function BoardInspector({
               <Bookmark size={14} fill={bookmarked ? "currentColor" : "none"} />
             </button>
             <button
-              title="선택 항목을 내 에셋에 저장"
-              aria-label="선택 항목을 내 에셋에 저장"
+              title="선택 항목을 내 보관함에 저장"
+              aria-label="선택 항목을 내 보관함에 저장"
               draggable
               onDragStart={assetDrag}
               onClick={saveSelectionAsset}

@@ -26,7 +26,7 @@ export function useCanvasWheel({
     if (
       e.target instanceof Element &&
       e.target.closest(
-        '.canvas-overlay,.tree-memo-outliner,.data-sheet-scroll,.flashcard-body,input,textarea,select,[contenteditable="true"]',
+        '.canvas-overlay,.tree-memo-outliner,.data-sheet-scroll,.flashcard-body,.todo-tasks,.calendar-content,input,textarea,select,[contenteditable="true"]',
       )
     )
       return;

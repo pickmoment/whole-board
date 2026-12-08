@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 for (const [name, title] of [
   ["templates", "템플릿 라이브러리"],
-  ["icons", "벡터 에셋"],
+  ["icons", "아이콘·이모지"],
   ["shapes", "도형"],
 ] as const) {
   test(`${name} closes outside and its own launcher still toggles it`, async ({
@@ -53,9 +53,9 @@ test("interacting inside a panel keeps it open; switching and Escape dismiss cor
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByTitle("벡터 에셋", { exact: true }).click();
+  await page.getByTitle("아이콘·이모지", { exact: true }).click();
   await expect(page.locator(".panel-icons")).toBeVisible();
-  await page.getByRole("textbox", { name: "에셋 검색" }).fill("사람");
+  await page.getByRole("textbox", { name: "아이콘·이모지 검색" }).fill("사람");
   await page.keyboard.press("Escape");
   await expect(page.locator(".library-panel")).toHaveCount(0);
 });

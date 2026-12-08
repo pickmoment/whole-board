@@ -1,4 +1,4 @@
-import data from "./emoji-catalog.json";
+import data from "./emoji-catalog.json" with { type: "json" };
 /** Unicode 16.0 / CLDR 46.1; bundled locally under the Unicode License. */
 export const emojiCatalog = data as [
   emoji: string,

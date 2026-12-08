@@ -1,0 +1,155 @@
+/* Shared geometry and states for the board header's action controls. */
+.board-header {
+  --header-control-size: 36px;
+  --header-control-radius: 9px;
+}
+.board-header .board-actions {
+  gap: 8px;
+  align-items: center;
+}
+.board-header
+  :is(.background-trigger, .board-font-picker, .export-trigger, .ai-launcher) {
+  height: var(--header-control-size);
+  min-height: var(--header-control-size);
+  min-width: var(--header-control-size);
+  padding: 0 10px;
+  gap: 8px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--header-control-radius);
+  background: #fff;
+  color: var(--ui-muted);
+  box-shadow: none;
+}
+.board-header .board-actions :is(.background-trigger, .export-trigger) {
+  width: var(--header-control-size);
+  padding: 0;
+}
+.board-header :is(.board-font-picker, .ai-launcher) {
+  font-size: 12px;
+  font-weight: 500;
+}
+.board-header .board-font-picker > span {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-header :is(.presentation-control, .drive-action-group) {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: stretch;
+  gap: 0;
+  height: var(--header-control-size);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--header-control-radius);
+  background: #fff;
+  overflow: hidden;
+}
+.board-header :is(.presentation-control, .drive-action-group) > button {
+  width: calc(var(--header-control-size) - 1px);
+  min-width: calc(var(--header-control-size) - 1px);
+  height: calc(var(--header-control-size) - 2px);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ui-muted);
+  box-shadow: none;
+}
+.board-header
+  :is(.presentation-control, .drive-action-group)
+  > button
+  + button {
+  border-left: 1px solid var(--ui-border);
+}
+.board-header
+  :is(
+    .background-trigger,
+    .board-font-picker,
+    .presentation-button,
+    .journey-trigger,
+    .drive-save-button,
+    .drive-reload-button,
+    .export-trigger,
+    .ai-launcher
+  )
+  > svg {
+  width: 16px;
+  height: 16px;
+}
+.board-header .board-font-picker > svg:last-child,
+.board-header .journey-trigger > .journey-chevron {
+  width: 12px;
+  height: 12px;
+}
+.board-header .board-actions .export-wrap > .export-trigger {
+  width: var(--header-control-size);
+  height: var(--header-control-size);
+  min-width: var(--header-control-size);
+  padding: 0;
+  border-color: var(--ui-accent);
+  background: var(--ui-accent);
+  color: #fff;
+}
+.board-header .board-actions .export-wrap > .export-trigger > svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  opacity: 1;
+}
+.board-header
+  :is(
+    .background-trigger,
+    .board-font-picker,
+    .presentation-button,
+    .journey-trigger,
+    .drive-save-button,
+    .drive-reload-button,
+    .ai-launcher
+  ):enabled:hover {
+  background: var(--ui-hover);
+  color: var(--ui-accent);
+}
+.board-header .board-actions .export-trigger:enabled:hover {
+  background: #294b36;
+  border-color: #294b36;
+}
+.board-header
+  :is(.background-trigger, .board-font-picker)[aria-expanded="true"] {
+  border-color: #a5b79a;
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.board-header
+  :is(.presentation-control, .drive-action-group)
+  > button:focus-visible {
+  outline-offset: -3px;
+}
+.board-header :is(.drive-save-button, .drive-reload-button):disabled {
+  opacity: 1;
+  background: #f7f9f5;
+  color: #a3ada3;
+  cursor: default;
+}
+.board-header .board-actions button:active:not(:disabled) {
+  transform: none;
+}
+@media (max-width: 900px) {
+  .board-header {
+    --header-control-size: 34px;
+    --header-control-radius: 8px;
+  }
+  .board-header .board-actions {
+    gap: 6px;
+  }
+  .board-header .board-actions :is(.board-font-picker, .ai-launcher) {
+    width: var(--header-control-size);
+    min-width: var(--header-control-size);
+    padding: 0;
+  }
+  .board-header .presentation-control > .journey-trigger {
+    border-left: 0;
+  }
+}

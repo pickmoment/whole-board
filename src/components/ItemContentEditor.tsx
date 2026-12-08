@@ -1,3 +1,5 @@
+import { CalendarItem } from "./CalendarItem";
+import { TodoList } from "./TodoList";
 import {
   readFlashcardDeck,
   readFlashcards,
@@ -29,6 +31,7 @@ export function ItemContentEditor({
   onClose: () => void;
 }) {
   const isFlashcard = item.type === "flashcard";
+  const isCalendar = item.type === "calendar";
   const [text, setText] = useState(item.text);
   const [title, setTitle] = useState(() => readFlashcardDeck(item.text).title);
   const [cards, setCards] = useState(() => readFlashcards(item.text));
@@ -68,7 +71,7 @@ export function ItemContentEditor({
   const apply = () =>
     onApply(
       isFlashcard ? writeFlashcards(cards, title) : text,
-      isFlashcard ? undefined : html,
+      isFlashcard || isCalendar ? undefined : html,
     );
   return (
     <div
@@ -80,7 +83,7 @@ export function ItemContentEditor({
     >
       <div
         ref={dialog}
-        className={`item-content-dialog${isFlashcard ? " flashcard-editor-dialog" : ""}`}
+        className={`item-content-dialog${isFlashcard ? " flashcard-editor-dialog" : ""}${isCalendar ? " calendar-editor-dialog" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label="항목 내용 편집"
@@ -125,15 +128,23 @@ export function ItemContentEditor({
       >
         <div className="panel-header">
           <div>
-            <h2>{isFlashcard ? "암기카드 편집" : "내용 편집"}</h2>
+            <h2>
+              {isCalendar
+                ? "캘린더 편집"
+                : isFlashcard
+                  ? "암기카드 편집"
+                  : "내용 편집"}
+            </h2>
             <p>
-              {isFlashcard
-                ? "질문과 답을 한 행씩 입력해 카드 묶음을 만드세요"
-                : item.type === "icon"
-                  ? "에셋 캡션"
-                  : html !== undefined
-                    ? "서식 있는 텍스트"
-                    : "Markdown을 사용할 수 있어요"}
+              {isCalendar
+                ? "날짜를 골라 스티커와 하루 기록을 남겨 보세요"
+                : isFlashcard
+                  ? "질문과 답을 한 행씩 입력해 카드 묶음을 만드세요"
+                  : item.type === "icon"
+                    ? "그림 설명"
+                    : html !== undefined
+                      ? "서식 있는 텍스트"
+                      : "Markdown을 사용할 수 있어요"}
             </p>
           </div>
           <button
@@ -195,6 +206,13 @@ export function ItemContentEditor({
             </div>
             {isFlashcard ? (
               <FlashcardSheet cards={cards} onChange={setCards} />
+            ) : isCalendar ? (
+              <CalendarItem
+                text={text}
+                fontSize={fontSize}
+                onChange={setText}
+                draft
+              />
             ) : html !== undefined ? (
               <RichTextEditor
                 html={html}
@@ -234,6 +252,8 @@ export function ItemContentEditor({
                   key={writeFlashcards(cards, title)}
                   text={writeFlashcards(cards, title)}
                 />
+              ) : item.type === "todo" ? (
+                <TodoList text={text} />
               ) : html !== undefined ? (
                 <RichText html={html} />
               ) : text ? (
@@ -247,7 +267,7 @@ export function ItemContentEditor({
           </section>
         </div>
         <div className="item-content-footer">
-          {html === undefined ? <MarkdownHelp /> : <span />}
+          {!isCalendar && html === undefined ? <MarkdownHelp /> : <span />}
           <div>
             <button className="secondary-button" onClick={onClose}>
               취소

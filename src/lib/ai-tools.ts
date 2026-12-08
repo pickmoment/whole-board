@@ -1,3 +1,4 @@
+import { isCalendarData } from "./calendar";
 import { evaluateCalculation } from "./math-calculation";
 import { createWorksheetExample } from "./math-worksheet-examples";
 import { createMathStudy } from "./math-study-types";
@@ -87,6 +88,9 @@ export const PATH_FACE_EXAMPLE: Item[] = [
   },
 ];
 const guides: Record<Kind, string> = {
+  calendar:
+    'Monthly journal calendar, for stickers and short daily diary entries. text is JSON: {"version":1,"title":"Daily journal","month":"2026-12","entries":{"2026-12-08":{"stickers":["📚","😊"],"diary":"Read a book today."}}}. month is YYYY-MM (years 1000–9999), entry keys are valid YYYY-MM-DD dates. title max 120 characters; diary max 5000 characters; optional keyword:string (max 40 characters) is a short label shown beside the day number; stickers at most 4 unique strings: Unicode emoji (max 32 characters) or vector:ID:#rrggbb using an ID from the vector catalog and a six-digit hex color. Optional monthlyNotes:{"YYYY-MM":["monthly goal","another goal"]} stores ordered monthly goals (max 2000 characters per goal), managed in a separate dialog and displayed as a single horizontal row of blocks beside the compact month navigation. Preserve existing monthlyNotes when editing. Optional stickerPalette:string[] configures reusable sticker types for this calendar, using the same string format without duplicates. Preserve existing stickerPalette when editing unless asked to change it. An empty entries object is valid. Preserve entries across ALL months when editing; do not remove other months. No scheduled events or times. Prefer w:480,h:660.',
+  todo: 'Native editable to-do checklist. text is Markdown: "# Title\\n\\n- [ ] Pending task\\n- [x] Completed task". Keep all tasks in a single todo node and preserve completion states when editing. Prefer w:360,h:280.',
   flashcard:
     'Editable memory-card deck (1–1000 cards). text is JSON: {"version":1,"title":"Study cards","cards":[{"question":"What is retrieval practice?","answer":"Recalling information from memory."}]}. Optional title:string (max 120 characters) names the deck. Every question and answer must be a nonempty string; both sides support Markdown. Use one flashcard node containing all requested pairs, not one sticky/text/canvas per pair. When editing, preserve all existing pairs unless asked to remove them. Study progress, shuffle/filter state and known/unknown flags are local UI state, not fields to generate. Prefer w:360,h:280.',
   chart:
@@ -218,6 +222,18 @@ export function validateAITool(node: Item) {
     (typeof node.text !== "string" || !node.text.trim())
   )
     fail("도구의 내용이 비어 있습니다.");
+  if (node.type === "calendar") {
+    let calendar: unknown;
+    try {
+      calendar = JSON.parse(node.text);
+    } catch {
+      /* Report the format below. */
+    }
+    if (!isCalendarData(calendar))
+      fail(
+        '캘린더 text는 version:1, title, month(YYYY-MM), entries({"YYYY-MM-DD":{"stickers":[],"diary":""}}) 형식의 JSON이어야 합니다. 스티커는 하루 최대 4개, 일기는 5,000자까지 작성할 수 있습니다.',
+      );
+  }
   if (node.type === "flashcard") {
     let deck: unknown;
     try {

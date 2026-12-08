@@ -1202,13 +1202,6 @@ kbd {
   color: #7d8e6e;
   border-radius: 4px;
 }
-.canvas-tip {
-  font-size: 8px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: #a5ad9a;
-}
 .canvas-signature {
   position: absolute;
   bottom: 33px;
@@ -2351,9 +2344,6 @@ kbd {
   .save-status span {
     display: none;
   }
-  .canvas-tip {
-    display: none;
-  }
   .presentation-button {
     font-size: 9px;
   }
@@ -2425,9 +2415,6 @@ kbd {
   .board-actions .export-wrap > .primary-button > svg {
     width: 15px;
     height: 15px;
-  }
-  .board-actions .export-wrap > .primary-button > svg:last-child {
-    width: 11px;
   }
   .canvas-top-label {
     left: 18px;

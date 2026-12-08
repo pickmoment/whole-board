@@ -324,7 +324,13 @@ export function BoardSurface({
               inert={
                 !linkModifier &&
                 (presentation
-                  ? !["canvas", "embed", "flashcard", "math"].includes(n.type)
+                  ? ![
+                      "canvas",
+                      "embed",
+                      "flashcard",
+                      "math",
+                      "calendar",
+                    ].includes(n.type)
                   : !isItemEditable(doc, n, docIndex))
               }
               key={n.id}
@@ -335,9 +341,13 @@ export function BoardSurface({
                   pointerEvents: linkModifier
                     ? "auto"
                     : presentation
-                      ? ["canvas", "embed", "flashcard", "math"].includes(
-                          n.type,
-                        )
+                      ? [
+                          "canvas",
+                          "embed",
+                          "flashcard",
+                          "math",
+                          "calendar",
+                        ].includes(n.type)
                         ? "auto"
                         : "none"
                       : isItemEditable(doc, n, docIndex)
@@ -360,7 +370,15 @@ export function BoardSurface({
                 )
                   return;
                 if (
-                  !["icon", "pen", "path", "image", "embed"].includes(n.type)
+                  ![
+                    "icon",
+                    "pen",
+                    "path",
+                    "image",
+                    "embed",
+                    "todo",
+                    "calendar",
+                  ].includes(n.type)
                 ) {
                   setTool("select");
                   setEditing(n.id);
@@ -798,7 +816,6 @@ export function BoardSurface({
           >
             <Sparkles size={32} />
             <h2>모든 생각의 시작은, 빈 공간.</h2>
-            <p>더블클릭하거나 도구를 골라 시작하세요.</p>
           </div>
         )}
       </div>

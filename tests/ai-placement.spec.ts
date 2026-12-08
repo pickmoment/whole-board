@@ -66,7 +66,7 @@ test("new AI layouts anchor their visible bounding box at the requested viewport
   expect(proposal.doc.nodes[0]).toEqual(original.nodes[0]);
 });
 
-test("review captures the current viewport after generation and keeps that placement through apply", async ({
+test("review centers new content in the current viewport after generation and keeps that placement through apply", async ({
   page,
 }) => {
   const settings = {
@@ -121,9 +121,10 @@ test("review captures the current viewport after generation and keeps that place
     .fill("새 항목을 추가해줘");
   const requestPoint = await page.locator(".world").evaluate((el) => {
     const matrix = new DOMMatrix((el as HTMLElement).style.transform);
+    const canvas = el.closest(".canvas") as HTMLElement;
     return {
-      x: Number((-matrix.e / matrix.a).toFixed(3)),
-      y: Number((-matrix.f / matrix.a).toFixed(3)),
+      x: (canvas.clientWidth / 2 - matrix.e) / matrix.a,
+      y: (canvas.clientHeight / 2 - matrix.f) / matrix.a,
     };
   });
   const startingCamera = await page.locator(".world").getAttribute("style");
@@ -153,7 +154,11 @@ test("review captures the current viewport after generation and keeps that place
     .not.toBe(beforeReviewMove);
   const point = await page.locator(".world").evaluate((el) => {
     const matrix = new DOMMatrix((el as HTMLElement).style.transform);
-    return { x: -matrix.e / matrix.a, y: -matrix.f / matrix.a };
+    const canvas = el.closest(".canvas") as HTMLElement;
+    return {
+      x: (canvas.clientWidth / 2 - matrix.e) / matrix.a,
+      y: (canvas.clientHeight / 2 - matrix.f) / matrix.a,
+    };
   });
   expect(point).not.toEqual(requestPoint);
   await openReview.click();
@@ -163,8 +168,13 @@ test("review captures the current viewport after generation and keeps that place
     x: parseFloat((el as HTMLElement).style.left),
     y: parseFloat((el as HTMLElement).style.top),
   }));
-  expect(position.x).toBeCloseTo(point.x, 2);
-  expect(position.y).toBeCloseTo(point.y, 2);
+  const layoutBounds = selectionBounds(fresh)!;
+  const expected = {
+    x: point.x - layoutBounds.w / 2,
+    y: point.y - layoutBounds.h / 2,
+  };
+  expect(position.x).toBeCloseTo(expected.x, 2);
+  expect(position.y).toBeCloseTo(expected.y, 2);
   await review
     .getByRole("button", { name: "보드에 적용", exact: true })
     .click();
@@ -183,10 +193,10 @@ test("review captures the current viewport after generation and keeps that place
   expect(stored.find((node) => node.id === "old")).toEqual(original.nodes[0]);
   const addedA = stored.find((node) => node.text === "신규 A")!;
   const addedB = stored.find((node) => node.text === "신규 B")!;
-  expect(addedA.x).toBeCloseTo(point.x, 2);
-  expect(addedA.y).toBeCloseTo(point.y, 2);
-  expect(addedB.x).toBeCloseTo(point.x + 350, 2);
-  expect(addedB.y).toBeCloseTo(point.y + 220, 2);
+  expect(addedA.x).toBeCloseTo(expected.x, 2);
+  expect(addedA.y).toBeCloseTo(expected.y, 2);
+  expect(addedB.x).toBeCloseTo(expected.x + 350, 2);
+  expect(addedB.y).toBeCloseTo(expected.y + 220, 2);
 });
 
 test("reopening review can reposition the same generated layout without mutating the original proposal", () => {
@@ -204,8 +214,8 @@ test("reopening review can reposition the same generated layout without mutating
   const bounds = selectionBounds(
     next.doc.nodes.filter((node) => next.ids.includes(node.id)),
   )!;
-  expect(bounds.x).toBe(-300);
-  expect(bounds.y).toBe(900);
+  expect(bounds.x + bounds.w / 2).toBeCloseTo(-300, 6);
+  expect(bounds.y + bounds.h / 2).toBeCloseTo(900, 6);
   expect(next.ids).toEqual(first.ids);
   expect(next.doc.nodes[0]).toEqual(original.nodes[0]);
   expect(

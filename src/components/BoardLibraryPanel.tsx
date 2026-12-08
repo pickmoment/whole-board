@@ -8,11 +8,12 @@ import {
 import type { LucideIcon } from "lucide-react";
 import {
   Check,
+  Cloud,
   Circle,
   Diamond,
   Triangle,
   ArrowBigRight,
-  LayoutGrid,
+  FileText,
   MoveUpRight,
   Plus,
   Search,
@@ -35,6 +36,8 @@ import { NodeContent } from "./BoardNodeContent";
 import { PresentationJourney } from "./PresentationJourney";
 import { SavedAssetLibrary } from "./SavedAssetLibrary";
 import { TemplatePreview } from "./TemplatePreview";
+
+import type { DriveRegistrations } from "../lib/drive-settings";
 
 type Props = {
   panel:
@@ -78,6 +81,7 @@ type Props = {
   updateDocument: ReturnType<typeof createBoardCommands>["updateDocument"];
   startPresentation: (withJourney?: boolean) => void;
   boards: StoredBoard[];
+  driveRegistrations: DriveRegistrations;
   activeBoardId: string;
   activateBoard: (id: string, entries?: StoredBoard[]) => boolean;
   setDeleteBoardId: React.Dispatch<React.SetStateAction<string | null>>;
@@ -130,6 +134,7 @@ export function BoardLibraryPanel({
   updateDocument,
   startPresentation,
   boards,
+  driveRegistrations,
   activeBoardId,
   activateBoard,
   setDeleteBoardId,
@@ -239,9 +244,9 @@ export function BoardLibraryPanel({
                 {panel === "templates"
                   ? "시작을 도와줄 템플릿"
                   : panel === "saved-assets"
-                    ? "내 에셋"
+                    ? "내 보관함"
                     : panel === "icons"
-                      ? "생각을 표현하는 모양"
+                      ? "아이콘·이모지"
                       : panel === "journey"
                         ? "발표 여정"
                         : panel === "boards"
@@ -389,12 +394,25 @@ export function BoardLibraryPanel({
                 <div className="saved-board-row" key={board.id}>
                   <button
                     className={board.id === activeBoardId ? "active" : ""}
+                    aria-label={
+                      board.id === activeBoardId ? doc.title : board.doc.title
+                    }
                     onClick={() => {
                       if (board.id === activeBoardId) setPanel(null);
                       else activateBoard(board.id);
                     }}
                   >
-                    <LayoutGrid size={18} />
+                    {driveRegistrations[board.id] ? (
+                      <Cloud
+                        size={16}
+                        role="img"
+                        aria-label="Google Drive 연결됨"
+                      >
+                        <title>Google Drive 연결됨</title>
+                      </Cloud>
+                    ) : (
+                      <FileText size={16} aria-hidden="true" />
+                    )}
                     <span>
                       {board.id === activeBoardId ? doc.title : board.doc.title}
                       <small>
@@ -405,6 +423,7 @@ export function BoardLibraryPanel({
                         개의 요소
                       </small>
                     </span>
+
                     {board.id === activeBoardId && <Check size={14} />}
                   </button>
                   <button
@@ -528,7 +547,7 @@ export function BoardLibraryPanel({
                   text: "",
                   color: asset.emoji ? "#ffffff" : (asset.color ?? color),
                 });
-                notify(label + " 에셋을 추가했어요.");
+                notify(label + " 항목을 추가했어요.");
               }}
             />
           )}

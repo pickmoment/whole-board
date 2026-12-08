@@ -49,10 +49,10 @@ export function SavedAssetLibrary({
       <div className="search-box">
         <Search size={15} />
         <input
-          aria-label="내 에셋 검색"
+          aria-label="내 보관함 검색"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="저장한 에셋 검색"
+          placeholder="저장한 항목 검색"
         />
       </div>
       <div className="saved-assets-grid" ref={grid}>
@@ -63,7 +63,7 @@ export function SavedAssetLibrary({
             return (
               <div className="saved-asset-card" key={asset.id}>
                 <SceneThumbnail
-                  label={`${asset.name} 에셋 추가`}
+                  label={`${asset.name} 보드에 추가`}
                   scene={{
                     id: asset.id,
                     title: asset.name,
@@ -81,14 +81,14 @@ export function SavedAssetLibrary({
                   <SavedAssetIcon asset={asset} />
                   <input
                     data-asset-name-id={asset.id}
-                    aria-label={`${asset.name} 에셋 이름`}
+                    aria-label={`${asset.name} 항목 이름`}
                     maxLength={80}
                     value={asset.name}
                     onChange={(e) => onRename(asset.id, e.target.value)}
                   />
                   <button
-                    title="에셋 삭제"
-                    aria-label={`${asset.name} 에셋 삭제`}
+                    title="보관함에서 삭제"
+                    aria-label={`${asset.name} 보관함에서 삭제`}
                     onClick={() => onDelete(asset.id)}
                   >
                     <Trash2 size={13} />
@@ -104,7 +104,7 @@ export function SavedAssetLibrary({
       </div>
       {!assets.length && (
         <p className="asset-empty">
-          보드에서 항목을 선택한 뒤 저장 버튼으로 보관하세요. 왼쪽 ‘내 에셋’에
+          보드에서 항목을 선택한 뒤 저장 버튼으로 보관하세요. 왼쪽 ‘내 보관함’에
           선택 항목을 끌어 놓아도 됩니다.
         </p>
       )}

@@ -55,9 +55,9 @@ test("saved selections work across boards with new IDs, internal edges, typograp
   await page.locator("#node-a").click();
   await page.locator("#node-b").click({ modifiers: ["Shift"] });
   await page.keyboard.press("Control+g");
-  const box = page.getByRole("region", { name: "내 에셋 보관함" });
+  const box = page.getByRole("region", { name: "내 보관함" });
   await box
-    .getByRole("button", { name: "선택 항목을 내 에셋에 저장", exact: true })
+    .getByRole("button", { name: "선택 항목을 내 보관함에 저장", exact: true })
     .click();
   await expect(page.locator(".sidebar-asset")).toHaveCount(1);
   await page.locator(".sidebar-asset").click();
@@ -103,14 +103,14 @@ test("saved selections work across boards with new IDs, internal edges, typograp
   await expect(
     page.locator('.sidebar-asset svg[aria-label="여러 항목 묶음"]'),
   ).toHaveCount(1);
-  await page.getByRole("button", { name: /에셋 이름 수정$/ }).click();
-  await expect(page.locator(".panel-saved-assets h2")).toHaveText("내 에셋");
+  await page.getByRole("button", { name: /항목 이름 수정$/ }).click();
+  await expect(page.locator(".panel-saved-assets h2")).toHaveText("내 보관함");
   await expect(page.locator(".saved-asset-caption input")).toBeFocused();
   await page.locator(".saved-asset-caption input").fill("자주 쓰는 흐름");
   await expect(page.locator(".sidebar-asset")).toContainText("자주 쓰는 흐름");
   await page
     .locator(".sidebar-assets")
-    .getByRole("button", { name: "자주 쓰는 흐름 에셋 삭제", exact: true })
+    .getByRole("button", { name: "자주 쓰는 흐름 보관함에서 삭제", exact: true })
     .click();
   await expect(page.locator(".sidebar-asset")).toHaveCount(0);
   await expect(page.locator(".canvas .board-node")).toHaveCount(2);

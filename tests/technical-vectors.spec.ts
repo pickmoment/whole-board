@@ -6,10 +6,10 @@ test("technical catalog searches domain terms and categories without hiding empt
   page,
 }) => {
   await page.goto("/");
-  await page.getByTitle("벡터 에셋", { exact: true }).click();
-  await page.getByRole("tab", { name: "벡터", exact: true }).click();
-  const query = page.getByRole("textbox", { name: "에셋 검색" });
-  const category = page.getByRole("combobox", { name: "벡터 분류" });
+  await page.getByTitle("아이콘·이모지", { exact: true }).click();
+  await page.getByRole("tab", { name: "아이콘", exact: true }).click();
+  const query = page.getByRole("textbox", { name: "아이콘·이모지 검색" });
+  const category = page.getByRole("combobox", { name: "아이콘 분류" });
   for (const [word, label] of [
     ["redis", "캐시"],
     ["부하 분산", "로드 밸런서"],
@@ -38,8 +38,8 @@ test("engineering symbols retain strokes, scale, copy, save, share and export wi
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
-  await page.getByTitle("벡터 에셋", { exact: true }).click();
-  await page.getByRole("textbox", { name: "에셋 검색" }).fill("resistor");
+  await page.getByTitle("아이콘·이모지", { exact: true }).click();
+  await page.getByRole("textbox", { name: "아이콘·이모지 검색" }).fill("resistor");
   await page
     .locator(".vector-assets")
     .getByTitle("저항", { exact: true })

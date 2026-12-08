@@ -16,11 +16,19 @@ export function AssetLibrary({
   onColor,
   onAdd,
   onOpenSaved,
+  isSelected,
+  hint,
 }: {
   colors: string[];
   color: string;
   onColor: (color: string) => void;
   onOpenSaved?: () => void;
+  isSelected?: (asset: {
+    icon?: string;
+    emoji?: string;
+    color?: string;
+  }) => boolean;
+  hint?: string;
   onAdd: (
     asset: { icon?: string; emoji?: string; color?: string },
     label: string,
@@ -30,7 +38,7 @@ export function AssetLibrary({
   const [kind, setKind] = useState("전체");
   const [category, setCategory] = useState("전체");
   const [limit, setLimit] = useState(120);
-  const emojis = kind === "벡터" ? [] : searchEmoji(query, category);
+  const emojis = kind === "아이콘" ? [] : searchEmoji(query, category);
   const [vectorCategory, setVectorCategory] = useState("전체");
   const [vectorLimit, setVectorLimit] = useState(36);
   const [ink, setInk] = useState("#355344");
@@ -44,7 +52,7 @@ export function AssetLibrary({
       <div className="search-box asset-search">
         <Search size={15} />
         <input
-          aria-label="에셋 검색"
+          aria-label="아이콘·이모지 검색"
           placeholder="감정, 동물, 도구, rocket, 🚀…"
           value={query}
           onChange={(e) => {
@@ -57,9 +65,9 @@ export function AssetLibrary({
       <div
         className="filter-tabs asset-type-tabs"
         role="tablist"
-        aria-label="에셋 종류"
+        aria-label="아이콘·이모지 종류"
       >
-        {["전체", "이모지", "벡터"].map((type) => (
+        {["전체", "이모지", "아이콘"].map((type) => (
           <button
             key={type}
             role="tab"
@@ -76,10 +84,10 @@ export function AssetLibrary({
             {type}
           </button>
         ))}
-        {onOpenSaved && <button onClick={onOpenSaved}>내 에셋</button>}
+        {onOpenSaved && <button onClick={onOpenSaved}>내 보관함</button>}
         <span>{emojis.length + vectors.length}개</span>
       </div>
-      {kind !== "벡터" && (
+      {kind !== "아이콘" && (
         <div className="emoji-categories" role="group" aria-label="이모지 분류">
           {["전체", ...emojiCategories].map((group) => (
             <button
@@ -95,13 +103,13 @@ export function AssetLibrary({
           ))}
         </div>
       )}
-      {(!!vectors.length || kind === "벡터") && (
+      {(!!vectors.length || kind === "아이콘") && (
         <>
           <div className="asset-section-heading">
-            <strong>벡터 아이콘</strong>
+            <strong>아이콘</strong>
             <span>{vectors.length}개</span>
             <select
-              aria-label="벡터 분류"
+              aria-label="아이콘 분류"
               value={vectorCategory}
               onChange={(e) => {
                 setVectorCategory(e.target.value);
@@ -131,7 +139,7 @@ export function AssetLibrary({
               <button
                 key={c}
                 title={c}
-                aria-label={`벡터 색상 ${c}`}
+                aria-label={`아이콘 색상 ${c}`}
                 style={{ background: c }}
                 className={(basicOnly ? color : ink) === c ? "chosen" : ""}
                 onClick={() => {
@@ -148,6 +156,10 @@ export function AssetLibrary({
                 <button
                   key={key}
                   title={label}
+                  aria-pressed={isSelected?.({
+                    icon: key,
+                    color: technical ? ink : color,
+                  })}
                   onClick={() =>
                     onAdd({ icon: key, color: technical ? ink : color }, label)
                   }
@@ -163,7 +175,7 @@ export function AssetLibrary({
               onClick={() => setVectorLimit((count) => count + 36)}
             >
               <Plus size={13} />
-              벡터 더 보기{" "}
+              아이콘 더 보기{" "}
               <span>
                 {Math.min(vectorLimit, vectors.length)} / {vectors.length}
               </span>
@@ -183,6 +195,7 @@ export function AssetLibrary({
                 key={emoji}
                 title={`${emoji} ${name}`}
                 aria-label={`${name} 이모지 추가`}
+                aria-pressed={isSelected?.({ emoji })}
                 onClick={() => onAdd({ emoji }, name)}
               >
                 <span className="emoji-glyph" aria-hidden="true">
@@ -213,7 +226,7 @@ export function AssetLibrary({
       <p className="panel-hint">
         <Sticker size={13} />
         {emojiCatalog.length.toLocaleString()}개 이모지 · {vectorAssets.length}
-        개 벡터 · 기본 캡션 없이 추가
+        개 아이콘 · {hint ?? "기본 캡션 없이 추가"}
       </p>
       <p className="emoji-source">
         이모지는 기기의 글꼴로 표시됩니다.{" "}
