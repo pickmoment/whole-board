@@ -1,45 +1,57 @@
+import { useFrameKeyboardFocus } from "../hooks/useFrameKeyboardFocus";
+import { ContentControlStatus } from "./ContentControlStatus";
 import { TextareaEditor } from "./TextareaEditor";
-import { useState } from "react";
-import { ExternalLink, Hand, MousePointer2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { ExternalLink, LogOut, SquareMousePointer } from "lucide-react";
 import { embedFrameUrl, embedUrl } from "../lib/embed-url";
 
 export function EmbeddedContent({ url }: { url: string }) {
+  const frame = useRef<HTMLIFrameElement>(null);
   const src = embedUrl(url);
   const [interactiveUrl, setInteractiveUrl] = useState<string | null>(null);
   const interactive = !!src && interactiveUrl === src;
+  const focused = useFrameKeyboardFocus(frame, interactive);
   return (
-    <div className="embedded-content">
-      <div className="embed-heading">
-        <span>외부 콘텐츠</span>
-        {src && (
-          <div
-            onPointerDown={(e) => e.stopPropagation()}
-            onDoubleClick={(e) => e.stopPropagation()}
+    <div
+      className={`embedded-content${interactive ? " is-interactive" : ""}${interactive && focused ? " has-keyboard-focus" : ""}`}
+    >
+      {src && (
+        <div
+          className="canvas-runtime-controls embed-runtime-controls"
+          role="group"
+          aria-label="외부 콘텐츠 실행 도구"
+          onPointerDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          {interactive && <ContentControlStatus focused={focused} />}
+          <a
+            href={src}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="외부 콘텐츠 새 탭에서 열기"
+            title="새 탭에서 열기"
           >
-            <a
-              href={src}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="외부 콘텐츠 새 탭에서 열기"
-              title="새 탭에서 열기"
-            >
-              <ExternalLink size={14} />
-            </a>
-            <button
-              aria-label={interactive ? "임베드 선택 모드" : "임베드 조작 모드"}
-              aria-pressed={interactive}
-              title={
-                interactive ? "선택 모드로 돌아가기" : "영상 재생·콘텐츠 조작"
-              }
-              onClick={() => setInteractiveUrl(interactive ? null : src)}
-            >
-              {interactive ? <MousePointer2 size={14} /> : <Hand size={14} />}
-            </button>
-          </div>
-        )}
-      </div>
+            <ExternalLink size={13} />
+          </a>
+          <button
+            aria-label={interactive ? "임베드 선택 모드" : "임베드 조작 모드"}
+            aria-pressed={interactive}
+            title={
+              interactive ? "조작 종료 · 보드로 돌아가기" : "콘텐츠 조작 시작"
+            }
+            onClick={() => setInteractiveUrl(interactive ? null : src)}
+          >
+            {interactive ? (
+              <LogOut size={15} aria-hidden="true" />
+            ) : (
+              <SquareMousePointer size={15} aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      )}
       {src ? (
         <iframe
+          ref={frame}
           key={src}
           src={embedFrameUrl(src, window.location.href)}
           title="외부 콘텐츠"

@@ -6,7 +6,9 @@ test("technical catalog searches domain terms and categories without hiding empt
   page,
 }) => {
   await page.goto("/");
-  await page.getByTitle("아이콘·이모지", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "아이콘·이모지", exact: true })
+    .click();
   await page.getByRole("tab", { name: "아이콘", exact: true }).click();
   const query = page.getByRole("textbox", { name: "아이콘·이모지 검색" });
   const category = page.getByRole("combobox", { name: "아이콘 분류" });
@@ -38,8 +40,12 @@ test("engineering symbols retain strokes, scale, copy, save, share and export wi
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
-  await page.getByTitle("아이콘·이모지", { exact: true }).click();
-  await page.getByRole("textbox", { name: "아이콘·이모지 검색" }).fill("resistor");
+  await page
+    .getByRole("button", { name: "아이콘·이모지", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "아이콘·이모지 검색" })
+    .fill("resistor");
   await page
     .locator(".vector-assets")
     .getByTitle("저항", { exact: true })

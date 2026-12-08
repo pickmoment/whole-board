@@ -9,12 +9,7 @@ for (const [name, title] of [
     page,
   }) => {
     await page.goto("/");
-    const trigger =
-      name === "templates"
-        ? page.getByRole("button", { name: title, exact: true })
-        : name === "shapes"
-          ? page.getByRole("button", { name: title, exact: true })
-          : page.getByTitle(title, { exact: true });
+    const trigger = page.getByRole("button", { name: title, exact: true });
     await trigger.click();
     await expect(page.locator(".library-panel")).toBeVisible();
     await trigger.click();
@@ -45,7 +40,9 @@ test("interacting inside a panel keeps it open; switching and Escape dismiss cor
   page,
 }) => {
   await page.goto("/");
-  await page.getByTitle("수식과 그래프", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "수식과 그래프", exact: true })
+    .click();
   await page.locator("#math-input").fill("sqrt(144)");
   await page.getByRole("tab", { name: "함수·상수", exact: true }).click();
   await expect(
@@ -53,7 +50,9 @@ test("interacting inside a panel keeps it open; switching and Escape dismiss cor
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByTitle("아이콘·이모지", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "아이콘·이모지", exact: true })
+    .click();
   await expect(page.locator(".panel-icons")).toBeVisible();
   await page.getByRole("textbox", { name: "아이콘·이모지 검색" }).fill("사람");
   await page.keyboard.press("Escape");

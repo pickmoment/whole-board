@@ -84,6 +84,7 @@ export type BoardBookmark = {
 export type BoardScene = {
   id: string;
   title: string;
+  script?: string;
   x: number;
   y: number;
   w: number;

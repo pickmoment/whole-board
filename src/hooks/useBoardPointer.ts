@@ -66,6 +66,7 @@ type Props = {
   record: () => void;
   updateDocument: ReturnType<typeof createBoardCommands>["updateDocument"];
   drawingStyle: DrawingStyle;
+  inspectorAutoOpen: boolean;
   setInspectorVisible: React.Dispatch<React.SetStateAction<boolean>>;
   selected: string[];
   addNode: (
@@ -119,6 +120,7 @@ export function useBoardPointer({
   record,
   updateDocument,
   drawingStyle,
+  inspectorAutoOpen,
   setInspectorVisible,
   selected,
   addNode,
@@ -342,7 +344,7 @@ export function useBoardPointer({
       return;
     }
     if (id) {
-      setInspectorVisible(true);
+      setInspectorVisible(inspectorAutoOpen);
       if (tool === "connect") {
         const target = connectFrom
           ? findConnectionTarget(e, connectFrom)
@@ -507,9 +509,7 @@ export function useBoardPointer({
           );
         })
         .map((n) => n.id);
-      setSelected(
-        expandEditableSelection(d.nodes, [...d.ids, ...hits]),
-      );
+      setSelected(expandEditableSelection(d.nodes, [...d.ids, ...hits]));
       return;
     }
     if (d.type === "pan") {
@@ -723,10 +723,7 @@ export function useBoardPointer({
         .elementFromPoint(e.clientX, e.clientY)
         ?.closest(".sidebar-assets")
     ) {
-      saveAssetFrom(
-        { ...docRef.current, nodes: current.nodes },
-        current.ids,
-      );
+      saveAssetFrom({ ...docRef.current, nodes: current.nodes }, current.ids);
       updateDocument((doc) => ({
         ...doc,
         nodes: doc.nodes.map((n) =>

@@ -40,7 +40,9 @@ test("keyboard completion, units and searchable reference work together", async 
   page,
 }) => {
   await page.goto("/");
-  await page.getByTitle("수식과 그래프", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "수식과 그래프", exact: true })
+    .click();
   const input = page.locator("#math-input");
   await input.fill("2 inch to c");
   await expect(

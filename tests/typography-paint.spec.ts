@@ -155,8 +155,12 @@ test("new vector assets have no default caption but accept an optional one", asy
   page,
 }) => {
   await page.goto("/");
-  await page.getByTitle("아이콘·이모지", { exact: true }).click();
-  await page.getByRole("textbox", { name: "아이콘·이모지 검색" }).fill("아이디어");
+  await page
+    .getByRole("button", { name: "아이콘·이모지", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "아이콘·이모지 검색" })
+    .fill("아이디어");
   await page
     .locator(".asset-grid")
     .getByTitle("아이디어", { exact: true })

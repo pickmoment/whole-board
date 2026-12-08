@@ -84,9 +84,12 @@ export function useLayerActions({
   };
   const addLayer = () => {
     if (layers.length >= 100) return;
+    const names = new Set(layers.map((layer) => layer.name));
+    let number = 1;
+    while (names.has(String(number))) number++;
     const layer = {
       id: uid(),
-      name: `레이어 ${layers.length + 1}`,
+      name: String(number),
       visibility: "visible" as const,
       locked: false,
     };

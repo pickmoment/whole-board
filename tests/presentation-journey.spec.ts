@@ -147,10 +147,16 @@ test("presentation follows ordered viewports by keys and buttons, stays read-onl
   await expect(
     page.getByRole("button", { name: "편집으로 돌아가기", exact: true }),
   ).toHaveCount(0);
-  expect(
-    (await page.locator(".presentation-navigation").boundingBox())!.x,
-  ).toBe(12);
   let canvas = (await page.locator(".canvas").boundingBox())!;
+  const desktopNavigation = (await page
+    .locator(".presentation-navigation")
+    .boundingBox())!;
+  expect(
+    canvas.x + canvas.width - desktopNavigation.x - desktopNavigation.width,
+  ).toBeCloseTo(12, 0);
+  expect(
+    canvas.y + canvas.height - desktopNavigation.y - desktopNavigation.height,
+  ).toBeCloseTo(18, 0);
   await expect
     .poll(() => camera(page))
     .toEqual(
@@ -179,7 +185,8 @@ test("presentation follows ordered viewports by keys and buttons, stays read-onl
   await page.mouse.move(800, 600);
   await page.mouse.wheel(200, 200);
   await expect.poll(() => camera(page)).not.toEqual(fixed);
-  await page.getByTitle("확대", { exact: true }).click();
+  await expect(page.locator(".zoom-controls")).toHaveCount(0);
+  await page.keyboard.press("+");
   const enlarged = await camera(page);
   expect(enlarged.zoom).toBeGreaterThan(fixed.zoom);
   await page.mouse.move(800, 400);
@@ -217,8 +224,9 @@ test("presentation follows ordered viewports by keys and buttons, stays read-onl
   const navigation = (await page
     .locator(".presentation-navigation")
     .boundingBox())!;
-  expect(navigation.x).toBe(12);
-  expect(navigation.x + navigation.width).toBeLessThanOrEqual(378);
+  expect(navigation.x).toBeGreaterThanOrEqual(12);
+  expect(navigation.x + navigation.width).toBeCloseTo(378, 0);
+  await expect(page.locator(".zoom-controls")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.locator(".app")).not.toHaveClass(/presentation/);
   await expect.poll(() => camera(page)).toEqual(original);

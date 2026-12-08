@@ -212,7 +212,7 @@ select {
 }
 
 .floating-toolbar {
-  padding: 6px;
+  padding: 4px;
   border-color: var(--ui-border);
   border-radius: 12px;
   box-shadow: var(--ui-shadow);
@@ -225,7 +225,7 @@ select {
 .toolbar-toggle {
   flex-shrink: 0;
   width: 32px;
-  height: 36px;
+  height: 32px;
   margin-left: 4px;
   border-left: 1px solid var(--ui-border);
   border-radius: 6px;
@@ -237,7 +237,7 @@ select {
   align-items: center;
   justify-content: center;
   width: 30px;
-  min-height: 36px;
+  min-height: 32px;
   padding: 0;
   font-size: 12px;
   font-weight: 550;
@@ -261,7 +261,7 @@ select {
 
 .tool-button {
   width: 36px;
-  height: 36px;
+  height: 32px;
   color: #5e705e;
   border-radius: 7px;
 }
@@ -272,18 +272,9 @@ select {
   box-shadow: inset 0 0 0 1px #cbdcc3;
 }
 
-.tool-button:focus-visible .tooltip {
-  display: flex;
-}
-
-.tooltip {
-  font-size: 12px;
-  pointer-events: none;
-}
-
 .canvas-top-right {
   top: 19px;
-  gap: 6px;
+  gap: 4px;
   color: var(--ui-muted);
   font-size: 11px;
 }
@@ -302,36 +293,142 @@ select {
   color: var(--ui-accent);
 }
 
+.inspector-controls {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: #fffefa;
+}
+.canvas-top-right .inspector-controls button {
+  width: auto;
+  flex-shrink: 0;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  gap: 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.canvas-top-right .inspector-controls .inspector-trigger {
+  border-radius: var(--ui-radius) 0 0 var(--ui-radius);
+}
+.canvas-top-right .inspector-controls .inspector-auto-toggle {
+  border-left: 1px solid var(--ui-border);
+  border-radius: 0 var(--ui-radius) var(--ui-radius) 0;
+}
+.toolbar-collapsed .canvas-top-right .inspector-controls button {
+  height: 32px;
+  min-width: 0;
+}
+.canvas-top-right .inspector-trigger[aria-expanded="true"] {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.canvas-top-right .inspector-auto-toggle[aria-checked="true"] {
+  color: var(--ui-accent);
+}
+.inspector-auto-track {
+  position: relative;
+  width: 24px;
+  height: 14px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: #c4ccc0;
+  transition: background 0.15s;
+}
+.inspector-auto-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px #22381c20;
+  transition: transform 0.15s;
+}
+[aria-checked="true"] .inspector-auto-track {
+  background: #527b57;
+}
+[aria-checked="true"] .inspector-auto-track::after {
+  transform: translateX(10px);
+}
+@media (max-width: 380px) {
+  .canvas-top-right .current-layer-name {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .canvas-top-right .inspector-controls button {
+    height: 36px;
+    padding: 0 7px;
+  }
+  .canvas-top-right .current-layer-name {
+    max-width: 60px;
+  }
+}
+
 .history-controls,
 .zoom-controls,
 .workspace-help {
   border: 1px solid var(--ui-border);
-  border-radius: 10px;
+  border-radius: 8px;
   box-shadow: var(--ui-shadow);
   background: #fff;
 }
 
+.history-controls,
+.zoom-controls {
+  padding: 3px;
+}
+.history-controls {
+  gap: 2px;
+}
+.bottom-left {
+  gap: 6px;
+}
+
 .history-controls button,
 .zoom-controls button {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   color: var(--ui-muted);
   border-radius: 6px;
 }
+.history-controls button svg,
+.zoom-controls button svg {
+  width: 15px;
+  height: 15px;
+}
+.workspace-help svg,
+.mobile-boards-button svg {
+  width: 16px;
+  height: 16px;
+}
 
 .zoom-controls .zoom-value {
-  width: 48px;
-  font-size: 12px;
+  width: 40px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
 .zoom-value > span {
-  font-size: 10px;
+  font-size: 9px;
+}
+.zoom-controls > span {
+  height: 15px;
+  margin: 0 3px;
 }
 
 .workspace-help {
-  width: 40px;
-  height: 42px;
+  width: 36px;
+  height: 36px;
   color: var(--ui-muted);
 }
 
@@ -397,13 +494,13 @@ select {
 /* Leave a separate row for canvas utilities when the toolbar needs the width. */
 @media (min-width: 681px) and (max-width: 1480px) {
   .canvas-top-right {
-    top: 72px;
+    top: 64px;
   }
   .layers-panel,
   .board-search,
   .bookmarks-panel {
-    top: 114px;
-    max-height: calc(100% - 172px);
+    top: 106px;
+    max-height: calc(100% - 164px);
   }
 }
 
@@ -440,10 +537,10 @@ select {
     min-width: 34px;
   }
   .mobile-boards-button {
-    width: 40px;
-    height: 42px;
+    width: 36px;
+    height: 36px;
     border: 1px solid var(--ui-border);
-    border-radius: 10px;
+    border-radius: 8px;
     background: #fff;
     color: var(--ui-muted);
     box-shadow: var(--ui-shadow);
@@ -451,7 +548,7 @@ select {
   .bottom-left,
   .bottom-right {
     bottom: max(12px, env(safe-area-inset-bottom));
-    gap: 6px;
+    gap: 4px;
   }
 }
 
@@ -468,27 +565,21 @@ select {
   .floating-toolbar .tool-button {
     flex: 1 0 30px;
     max-width: 40px;
-    height: 40px;
+    height: 36px;
   }
   .floating-toolbar .toolbar-toggle {
-    height: 40px;
+    height: 36px;
   }
   .floating-toolbar .insert-divider {
     flex-basis: 100%;
     height: 1px;
     margin: 2px 4px;
   }
-  .floating-toolbar .tool-button:nth-child(-n + 3) .tooltip {
-    left: 0;
-    transform: none;
-  }
-  .floating-toolbar .tool-button:last-child .tooltip {
-    left: auto;
-    right: 0;
-    transform: none;
+  .floating-toolbar .toolbar-group-divider {
+    display: none;
   }
   .canvas-top-right {
-    top: 124px;
+    top: 112px;
     right: 12px;
   }
   .canvas-top-right button {
@@ -496,30 +587,30 @@ select {
     height: 38px;
   }
   .library-panel {
-    top: 124px;
+    top: 112px;
     bottom: 68px;
   }
   .panel-shapes {
     bottom: auto;
-    max-height: calc(100% - 192px);
+    max-height: calc(100% - 180px);
   }
   .drawing-presets {
-    top: 124px;
+    top: 112px;
     z-index: 15;
   }
   .layers-panel,
   .board-search,
   .bookmarks-panel {
-    top: 170px;
-    max-height: calc(100% - 238px);
+    top: 158px;
+    max-height: calc(100% - 226px);
   }
   .history-controls button,
   .zoom-controls button {
-    width: 30px;
-    height: 34px;
+    width: 28px;
+    height: 28px;
   }
   .zoom-controls .zoom-value {
-    width: 40px;
+    width: 36px;
   }
   .zoom-controls > span {
     margin: 0 2px;
@@ -532,7 +623,7 @@ select {
   }
   .workspace-help {
     width: 36px;
-    height: 42px;
+    height: 36px;
   }
   .toolbar-collapsed .canvas-top-right,
   .toolbar-collapsed .library-panel,
@@ -553,17 +644,14 @@ select {
 @media (max-width: 360px) {
   .history-controls button,
   .zoom-controls button {
-    width: 28px;
+    width: 26px;
   }
   .zoom-controls .zoom-value {
-    width: 34px;
+    width: 32px;
   }
 }
 
 @media (hover: none) {
-  .tool-button:hover .tooltip {
-    display: none;
-  }
   .board-list .delete-board-button {
     opacity: 1;
   }
@@ -574,7 +662,7 @@ select {
 }
 @media (max-width: 680px) {
   .toolbar-collapsed .floating-toolbar .toolbar-toggle {
-    height: 36px;
+    height: 32px;
   }
   .toolbar-collapsed .canvas-top-right button {
     min-width: 34px;
@@ -629,6 +717,148 @@ select {
   width: 34px;
   min-width: 34px;
   padding: 0;
+}
+
+/* Keep destructive confirmation independent of creation-form button styles. */
+.delete-board-modal {
+  position: relative;
+  width: 420px;
+  max-width: 100%;
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 26px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: #fffefa;
+  color: var(--ui-text);
+  box-shadow: 0 24px 80px #22381c26;
+  animation: panel-in 0.2s ease;
+}
+.delete-board-modal .modal-close {
+  top: 12px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  color: var(--ui-muted);
+}
+.delete-board-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 14px;
+}
+.delete-board-mark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #efdcd6;
+  border-radius: 12px;
+  color: #ab4b40;
+  background: #fcf0eb;
+}
+.delete-board-heading h2 {
+  margin: 0;
+  color: var(--ui-text);
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.6px;
+  line-height: 1.45;
+}
+.delete-board-heading p {
+  margin: 5px 0 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.delete-board-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 22px 0 18px;
+  padding: 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: #f5f6f1;
+}
+.delete-board-summary > svg {
+  flex-shrink: 0;
+  color: #73836e;
+}
+.delete-board-summary > div {
+  min-width: 0;
+}
+.delete-board-summary strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  color: var(--ui-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.delete-board-summary span {
+  display: block;
+  margin-top: 3px;
+  color: var(--ui-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.delete-board-warning {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.8;
+  color: #9e493e;
+}
+.delete-board-warning span {
+  display: block;
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.delete-board-modal .delete-board-actions {
+  align-items: center;
+  gap: 8px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ui-border);
+}
+.delete-board-modal .delete-board-actions button {
+  height: 40px;
+  min-width: 80px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+.delete-board-modal .delete-board-actions .delete-board-confirm {
+  min-width: 104px;
+  color: #fff;
+  background: #ae4d42;
+  border-color: #ae4d42;
+}
+.delete-board-modal .delete-board-actions .delete-board-confirm:hover {
+  background: #973e35;
+  border-color: #973e35;
+}
+.delete-board-modal .delete-board-actions button:focus-visible {
+  outline: 2px solid #8b9d87;
+  outline-offset: 3px;
+}
+@media (max-width: 480px) {
+  .delete-board-modal {
+    padding: 24px 20px 20px;
+  }
+  .delete-board-heading h2 {
+    font-size: 18px;
+  }
 }
 
 /* New board: one clear creation form and a separate import choice. */

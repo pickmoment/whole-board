@@ -99,6 +99,28 @@ test("presentation lets locked Canvas and embeds run while preserving board edit
   await expect(runtime.locator("body")).toHaveAttribute("data-clicks", "1");
   await page.keyboard.press("7");
   await expect(runtime.locator("body")).toHaveAttribute("data-key", "7");
+  await expect(
+    canvasNode.getByRole("status", { name: "키보드 제어 중" }),
+  ).toBeVisible();
+  // Exporting an actively controlled runtime must not treat its status badge
+  // as unfinished content or retain the editor's current keyboard target.
+  const exported = await page.evaluate(async () => {
+    const { createJourneyHtml } = await import("/src/lib/presentation-html.ts");
+    const html = await createJourneyHtml(
+      JSON.parse(localStorage.getItem("thoughtspace-board")!),
+      document.querySelector<HTMLElement>(".world")!,
+    );
+    const snapshot = new DOMParser().parseFromString(html, "text/html");
+    return {
+      statuses: snapshot.querySelectorAll(
+        ".content-control-status,.is-interactive,.has-keyboard-focus",
+      ).length,
+      runtimes: snapshot.querySelectorAll("iframe").length,
+    };
+  });
+  expect(exported.statuses).toBe(0);
+  expect(exported.runtimes).toBe(2);
+
   await expect(page.locator(".scene-counter")).toHaveText("1 / 2");
   await canvasNode
     .getByRole("button", { name: "Canvas 다시 실행", exact: true })
@@ -131,8 +153,9 @@ test("presentation lets locked Canvas and embeds run while preserving board edit
   await expect(
     page.locator(".inspector,.edit-code-modal,.inline-editor,.resize-handle"),
   ).toHaveCount(0);
-  await page.getByTitle("확대", { exact: true }).click();
-  await page.getByTitle("현재 장면에 맞추기 (0)").click();
+  await expect(page.locator(".zoom-controls")).toHaveCount(0);
+  await page.keyboard.press("+");
+  await page.keyboard.press("0");
   await expect
     .poll(() =>
       page.evaluate(() =>

@@ -4,7 +4,9 @@ test("wheel scrolls reference lists and panels without moving the board", async 
   page,
 }) => {
   await page.goto("/");
-  await page.getByTitle("수식과 그래프", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "수식과 그래프", exact: true })
+    .click();
   const worldBefore = await page.locator(".world").getAttribute("style");
   const list = page.locator(".reference-list");
   await list.scrollIntoViewIfNeeded();

@@ -560,17 +560,18 @@
 }
 .presentation-navigation {
   position: absolute;
-  left: 12px;
+  left: auto;
+  right: 12px;
   bottom: 18px;
   transform: none;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-  border: 1px solid #dce4d5;
-  border-radius: 9px;
-  background: #ffffffed;
-  box-shadow: 0 4px 20px #36563016;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid #dce4d5bb;
+  border-radius: 7px;
+  background: #ffffffd1;
+  box-shadow: 0 3px 12px #36563010;
   max-width: calc(100% - 24px);
 }
 .presentation-navigation > button {
@@ -585,7 +586,7 @@
 .presentation-navigation > div {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
 }
 .scene-counter {
@@ -601,12 +602,15 @@
   white-space: nowrap;
   max-width: 280px;
 }
+.presentation-navigation > button {
+  flex-shrink: 0;
+}
 .presentation .bottom-right {
   bottom: 18px;
 }
 @media (max-width: 900px) {
   .presentation-navigation {
-    padding: 6px 8px;
+    padding: 4px 6px;
   }
   .presentation-navigation strong {
     max-width: 155px;
@@ -980,43 +984,42 @@
   overflow: visible;
   border-radius: inherit;
 }
-.javascript-canvas-content.is-interactive {
-  outline: 1.5px solid #82996f;
-  outline-offset: 1px;
-  box-shadow: 0 0 0 3px #3553440d;
+.javascript-canvas-content.is-interactive .canvas-runtime-controls,
+.embedded-content.is-interactive .canvas-runtime-controls {
+  border-color: #d6ad61;
+  background: #fff6df;
+  color: #805419;
 }
-.javascript-canvas-content.is-interactive .canvas-runtime-controls {
-  border-color: #a2b298;
-  background: #f5f7f1;
-}
-.javascript-canvas-content.is-interactive
-  .canvas-runtime-controls
+:is(.javascript-canvas-content, .embedded-content).is-interactive
   button[aria-pressed="true"] {
-  background: #e1e9dc;
-  color: #355344;
-  border-radius: 3px;
+  background: #805419;
+  color: #fff;
+  border-radius: 4px;
 }
-.javascript-canvas-content.is-interactive.has-keyboard-focus {
-  outline: 2px solid #5f7b65;
-  box-shadow: 0 0 0 3px #35534412;
+.javascript-canvas-content.has-keyboard-focus .canvas-runtime-controls,
+.embedded-content.has-keyboard-focus .canvas-runtime-controls {
+  border-color: #ca761f;
+  background: #ffe8b8;
 }
-.javascript-canvas-content.has-keyboard-focus .canvas-runtime-controls {
-  border-color: #91a58a;
-  background: #f1f5ed;
-}
-.javascript-canvas-content.has-keyboard-focus
-  .canvas-runtime-controls
-  button[aria-pressed="true"] {
-  background: #d7e3d2;
-}
-.canvas-keyboard-status {
+.content-control-status {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 23px;
-  color: #55734f;
+  gap: 5px;
+  padding: 0 6px;
+  min-height: 23px;
+  color: #805419;
+  font:
+    600 11px/1.4 system-ui,
+    sans-serif;
+  white-space: nowrap;
   user-select: none;
+}
+.has-keyboard-focus .content-control-status {
+  color: #743c0b;
+}
+.content-control-status svg {
+  flex-shrink: 0;
 }
 .javascript-canvas-surface {
   width: 100%;
@@ -1046,8 +1049,10 @@
   border-radius: 5px;
   padding: 2px;
 }
-.javascript-canvas-content:hover .canvas-runtime-controls,
-.javascript-canvas-content.is-interactive .canvas-runtime-controls,
+:is(.javascript-canvas-content, .embedded-content):hover
+  .canvas-runtime-controls,
+:is(.javascript-canvas-content, .embedded-content).is-interactive
+  .canvas-runtime-controls,
 .node-selected .canvas-runtime-controls,
 .canvas-runtime-controls:focus-within {
   opacity: 1;
@@ -1061,7 +1066,11 @@
   top: 100%;
   height: 7px;
 }
-.canvas-runtime-controls button {
+.canvas-runtime-controls :is(button, a) {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 4px;
   width: 24px;
   height: 23px;
   padding: 3px;
@@ -1091,46 +1100,22 @@
   border-radius: 7px;
 }
 .embedded-content {
+  position: relative;
   width: 100%;
   height: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
   border-radius: inherit;
 }
-.embed-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: 0 0 32px;
-  padding: 0 8px;
-  background: #f6f8f3;
-  color: #71845e;
-  font: 11px/1.4 sans-serif;
-}
-.embed-heading > div {
-  display: flex;
-  gap: 4px;
-}
-.embed-heading :is(a, button) {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  color: inherit;
-  border-radius: 4px;
-}
-.embed-heading button[aria-pressed="true"] {
-  background: #e1ebdd;
-}
 .embedded-content iframe {
+  display: block;
   width: 100%;
-  flex: 1;
-  min-height: 0;
+  height: 100%;
   border: 0;
+  border-radius: inherit;
   background: #fff;
 }
 .embed-placeholder {
+  height: 100%;
   display: grid;
   place-items: center;
   flex: 1;
@@ -1404,12 +1389,14 @@ textarea::placeholder {
 .panel-journey {
   width: 336px;
   max-width: calc(100% - 24px);
-  height: auto;
+  display: flex;
+  flex-direction: column;
   bottom: auto;
   padding: 12px;
   animation: none;
 }
 .panel-journey > .panel-header {
+  flex-shrink: 0;
   position: sticky;
   top: -12px;
   margin: 0;
@@ -1422,7 +1409,44 @@ textarea::placeholder {
   margin: 0;
 }
 .panel-journey {
-  overflow-x: hidden;
+  overflow: hidden;
+}
+.presentation-journey {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.journey-action-row {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.journey-action-row .journey-capture-actions {
+  flex: 1;
+}
+.journey-action-row .journey-capture-actions button {
+  flex: 1;
+  width: auto;
+  min-height: 30px;
+}
+.journey-action-menu {
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid #dce3d5;
+  border-radius: 6px;
+  background: #fff;
+}
+.journey-action-menu > button {
+  justify-content: flex-start;
+  padding: 7px 9px;
+  border-radius: 4px;
+  color: #355344;
+  font-size: 11px;
+}
+.journey-action-menu > button:focus-visible {
+  outline-offset: -2px;
 }
 .journey-move-handle {
   cursor: grab;
@@ -1461,6 +1485,14 @@ textarea::placeholder {
   margin: 0;
 }
 .journey-scenes {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+  grid-auto-rows: max-content;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-right: 3px;
   gap: 9px;
   margin: 10px 0;
 }
@@ -1502,6 +1534,55 @@ textarea::placeholder {
   gap: 4px;
   padding-top: 4px;
 }
+.journey-script-button {
+  position: relative;
+  width: 24px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  color: #85957a;
+}
+.journey-script-button[aria-expanded="true"],
+.journey-script-button[data-has-script="true"] {
+  color: #355344;
+  background: #edf3e7;
+}
+.journey-script-button[data-has-script="true"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #628c53;
+}
+.journey-script-editor {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e8ece3;
+}
+.journey-script-editor label {
+  display: block;
+  color: #596c50;
+  font-size: 11px;
+}
+.journey-script-editor textarea {
+  display: block;
+  width: 100%;
+  min-height: 92px;
+  resize: vertical;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid #dce3d5;
+  border-radius: 5px;
+  background: #fff;
+  color: #304438;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
 .journey-scene-footer input {
   flex: 1;
   min-width: 0;
@@ -1952,6 +2033,7 @@ textarea::placeholder {
 }
 
 .journey-manager {
+  flex-shrink: 0;
   display: grid;
   gap: 6px;
   margin-top: 10px;
@@ -1989,11 +2071,11 @@ textarea::placeholder {
   width: 0;
   min-width: 0;
   box-sizing: border-box;
-  padding: 6px 8px;
+  padding: 6px;
   border: 1px solid #dce3d5;
   border-radius: 5px;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   background: #fff;
   color: #35472f;
 }

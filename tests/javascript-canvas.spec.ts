@@ -127,6 +127,10 @@ test("runtime tools stay outside Canvas content while interaction and restart re
   await node.click({ position: { x: 40, y: 40 } });
   const controls = node.getByRole("group", { name: "Canvas 실행 도구" });
   await expect(controls).toBeVisible();
+  await expect(controls.locator("button").last()).toHaveAttribute(
+    "aria-label",
+    "Canvas 조작 모드",
+  );
   const content = (await node.locator("iframe").boundingBox())!;
   const tools = (await controls.boundingBox())!;
   expect(tools.y + tools.height).toBeLessThan(content.y);
@@ -223,8 +227,12 @@ test("only the Canvas receiving keyboard focus is highlighted when several are i
   await expect(first.locator(".has-keyboard-focus")).toHaveCount(1);
   await expect(page.locator(".canvas-keyboard-status")).toHaveCount(1);
   await expect(first.getByRole("status")).toHaveAccessibleName(
-    "키보드 입력 중",
+    "키보드 제어 중",
   );
+  await expect(first.getByRole("status")).toHaveText("키보드 제어 중");
+  await expect(second.getByRole("status")).toHaveText("제어 중");
+  await page.screenshot({ path: "/tmp/whole-board-js-control.png" });
+
   await page.keyboard.press("a");
   await expect(a.locator("body")).toHaveAttribute("data-key", "a");
   await expect(b.locator("body")).not.toHaveAttribute("data-key");

@@ -70,6 +70,22 @@ test("iframe items support URL editing, interaction, resizing, undo and reload",
     .getByRole("button", { name: "임베드 조작 모드", exact: true })
     .click();
   await expect(frame).toHaveCSS("pointer-events", "auto");
+  await expect(node.locator(".embed-heading")).toHaveCount(0);
+  const controls = node.getByRole("group", { name: "외부 콘텐츠 실행 도구" });
+  const contentBounds = (await frame.boundingBox())!;
+  const toolBounds = (await controls.boundingBox())!;
+  const containerBounds = (await node
+    .locator(".embedded-content")
+    .boundingBox())!;
+  expect(toolBounds.y + toolBounds.height).toBeLessThan(contentBounds.y);
+  expect(toolBounds.x + toolBounds.width).toBeLessThanOrEqual(
+    contentBounds.x + contentBounds.width + 1,
+  );
+  expect(contentBounds.height).toBeCloseTo(containerBounds.height, 0);
+
+  await expect(node.locator(".embedded-content")).toHaveClass(/is-interactive/);
+  await expect(node.getByRole("status")).toHaveText("제어 중");
+
   await node
     .frameLocator("iframe")
     .getByRole("button", { name: "재생", exact: true })
@@ -77,10 +93,22 @@ test("iframe items support URL editing, interaction, resizing, undo and reload",
   await expect(node.frameLocator("iframe").locator("#play")).toHaveText(
     "재생 중",
   );
+  await expect(node.locator(".embedded-content")).toHaveClass(
+    /has-keyboard-focus/,
+  );
+  await expect(node.getByRole("status")).toHaveText("키보드 제어 중");
+  await page.screenshot({ path: "/tmp/whole-board-embed-control.png" });
+  await page.getByRole("textbox", { name: "보드 이름", exact: true }).focus();
+  await expect(node.locator(".embedded-content")).not.toHaveClass(
+    /has-keyboard-focus/,
+  );
+  await expect(node.getByRole("status")).toHaveText("제어 중");
+
   await node
     .getByRole("button", { name: "임베드 선택 모드", exact: true })
     .click();
   await expect(frame).toHaveCSS("pointer-events", "none");
+  await expect(node.locator(".content-control-status")).toHaveCount(0);
   await page.getByRole("spinbutton", { name: "너비", exact: true }).fill("640");
   await page.getByRole("spinbutton", { name: "너비", exact: true }).blur();
   await expect(node).toHaveCSS("width", "640px");
@@ -117,7 +145,7 @@ test("iframe items support URL editing, interaction, resizing, undo and reload",
   );
   await page.reload();
   await expect(frame).toHaveAttribute("src", player + "?start=90");
-  await node.locator(".embed-heading > span").click();
+  await node.click({ position: { x: 12, y: 12 } });
   await expect(
     page.getByRole("textbox", {
       name: "임베드 URL 또는 iframe 코드",
@@ -268,7 +296,7 @@ test("pasted iframe markup extracts src, preserves player options and survives r
     "src",
     originalPlayer + "?start=35&controls=0",
   );
-  await node.locator(".embed-heading > span").click();
+  await node.click({ position: { x: 12, y: 12 } });
   await expect(input).toHaveValue(code);
   await input.fill(
     `<IFRAME SRC='https://youtu.be/${videoId}?t=2m' allowfullscreen></IFRAME>`,
@@ -343,7 +371,7 @@ test("numeric loopback hosts use a localhost player without changing board origi
     nested.getByRole("button", { name: "Play", exact: true }),
   ).toBeVisible();
   await expect.poll(() => referrer).toBe("http://localhost:5192/");
-  await page.locator("#node-youtube .embed-heading > span").click();
+  await page.locator("#node-youtube").click({ position: { x: 12, y: 12 } });
   await page
     .getByRole("button", { name: "임베드 조작 모드", exact: true })
     .click();

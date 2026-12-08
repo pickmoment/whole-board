@@ -1,5 +1,7 @@
+import { useFrameKeyboardFocus } from "../hooks/useFrameKeyboardFocus";
+import { ContentControlStatus } from "./ContentControlStatus";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { Hand, Keyboard, MousePointer2, RotateCw } from "lucide-react";
+import { LogOut, RotateCw, SquareMousePointer } from "lucide-react";
 export const CANVAS_EXAMPLE = `// draw: 정적 그림 · animate: 애니메이션 (t는 초)
 animate((ctx, width, height, t) => {
   ctx.clearRect(0, 0, width, height);
@@ -17,8 +19,6 @@ export function canvasDocument(code: string, token: string) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;font-family:sans-serif}canvas{display:block;width:100%;height:100%;touch-action:none}</style></head><body><canvas id="surface" tabindex="0"></canvas><script>
   const token=${JSON.stringify(token)}, canvas=document.getElementById('surface'), ctx=canvas.getContext('2d');
   let width=0,height=0,paint=null,animated=false,started=false;
-  const reportFocus=()=>parent.postMessage({type:'whole-board-canvas-focus',token},'*');
-  addEventListener('focus',reportFocus,true);addEventListener('blur',reportFocus,true);addEventListener('pointerdown',reportFocus,true);
   const report=e=>parent.postMessage({type:'whole-board-canvas-error',token,message:String(e?.message||e).slice(0,1000)},'*');
   const invoke=t=>{if(!paint)return;ctx.save();try{paint(ctx,width,height,t);}catch(e){paint=null;report(e);}finally{ctx.restore();}};
   function draw(fn){paint=fn;animated=false;invoke(0);}
@@ -54,7 +54,6 @@ export const JavaScriptCanvas = memo(function JavaScriptCanvas({
   const frame = useRef<HTMLIFrameElement>(null),
     token = useRef(crypto.randomUUID());
   const [interactive, setInteractive] = useState(false),
-    [focused, setFocused] = useState(false),
     [error, setError] = useState(""),
     [revision, setRevision] = useState(0);
   const source = useMemo(() => canvasDocument(code, token.current), [code]);
@@ -75,43 +74,7 @@ export const JavaScriptCanvas = memo(function JavaScriptCanvas({
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
   }, [source, revision]);
-  useEffect(() => {
-    let pending = 0;
-    const sync = () =>
-      setFocused(
-        interactive &&
-          document.hasFocus() &&
-          document.activeElement === frame.current,
-      );
-    const schedule = () => {
-      clearTimeout(pending);
-      pending = window.setTimeout(sync, 0);
-    };
-    const receive = (event: MessageEvent) => {
-      if (
-        event.source === frame.current?.contentWindow &&
-        event.data?.token === token.current &&
-        event.data?.type === "whole-board-canvas-focus"
-      )
-        schedule();
-    };
-    sync();
-    window.addEventListener("message", receive);
-    window.addEventListener("focus", schedule);
-    window.addEventListener("blur", schedule);
-    document.addEventListener("focusin", schedule, true);
-    document.addEventListener("focusout", schedule, true);
-    document.addEventListener("pointerdown", schedule, true);
-    return () => {
-      clearTimeout(pending);
-      window.removeEventListener("message", receive);
-      window.removeEventListener("focus", schedule);
-      window.removeEventListener("blur", schedule);
-      document.removeEventListener("focusin", schedule, true);
-      document.removeEventListener("focusout", schedule, true);
-      document.removeEventListener("pointerdown", schedule, true);
-    };
-  }, [interactive, source, revision]);
+  const focused = useFrameKeyboardFocus(frame, interactive);
   return (
     <div
       className={
@@ -144,30 +107,27 @@ export const JavaScriptCanvas = memo(function JavaScriptCanvas({
         onPointerDown={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
       >
-        {interactive && focused && (
-          <span
-            className="canvas-keyboard-status"
-            role="status"
-            aria-label="키보드 입력 중"
-            title="키보드 입력 중"
-          >
-            <Keyboard size={13} aria-hidden="true" />
-          </span>
-        )}
-        <button
-          title={interactive ? "선택 모드로 돌아가기" : "Canvas 조작 모드"}
-          aria-label={interactive ? "Canvas 선택 모드" : "Canvas 조작 모드"}
-          aria-pressed={interactive}
-          onClick={() => setInteractive(!interactive)}
-        >
-          {interactive ? <MousePointer2 size={13} /> : <Hand size={13} />}
-        </button>
+        {interactive && <ContentControlStatus focused={focused} canvas />}
         <button
           aria-label="Canvas 다시 실행"
           title="다시 실행"
           onClick={() => setRevision((r) => r + 1)}
         >
           <RotateCw size={13} />
+        </button>
+        <button
+          title={
+            interactive ? "조작 종료 · 보드로 돌아가기" : "콘텐츠 조작 시작"
+          }
+          aria-label={interactive ? "Canvas 선택 모드" : "Canvas 조작 모드"}
+          aria-pressed={interactive}
+          onClick={() => setInteractive(!interactive)}
+        >
+          {interactive ? (
+            <LogOut size={15} aria-hidden="true" />
+          ) : (
+            <SquareMousePointer size={15} aria-hidden="true" />
+          )}
         </button>
       </div>
     </div>

@@ -25,7 +25,7 @@ const fixture: Doc = {
   layers: [
     {
       id: "default",
-      name: "기본 레이어",
+      name: "기본",
       visibility: "visible",
       locked: false,
     },
@@ -52,9 +52,15 @@ test("layer documents validate references and preserve legacy boards", () => {
   expect(validDoc({ title: "legacy", nodes: [item("a")], edges: [] })).toBe(
     true,
   );
-  expect(boardLayers({ title: "legacy", nodes: [], edges: [] })[0].id).toBe(
-    "default",
-  );
+  expect(
+    boardLayers({ title: "legacy", nodes: [], edges: [] })[0],
+  ).toMatchObject({ id: "default", name: "기본" });
+  expect(
+    boardLayers({
+      ...fixture,
+      layers: [{ ...fixture.layers![0], name: "기본 레이어" }],
+    })[0].name,
+  ).toBe("기본");
   for (const layers of [
     [],
     [{ ...fixture.layers![0], visibility: "wrong" }],
@@ -130,7 +136,7 @@ test("visibility, dimming, locking, undo, reload and share preserve layer settin
   await seed(page);
   await openLayers(page);
   await page
-    .getByRole("slider", { name: "기본 레이어 불투명도", exact: true })
+    .getByRole("slider", { name: "기본 불투명도", exact: true })
     .fill("25");
   await expect(page.locator("#node-a")).toHaveCSS("opacity", "0.25");
   await expect(page.locator(".edge-path").locator("..")).toHaveCSS(
@@ -138,15 +144,13 @@ test("visibility, dimming, locking, undo, reload and share preserve layer settin
     "0.25",
   );
   await page
-    .getByRole("slider", { name: "기본 레이어 불투명도", exact: true })
+    .getByRole("slider", { name: "기본 불투명도", exact: true })
     .fill("0");
   await expect(page.locator("#node-a")).toHaveCount(0);
   await expect(page.locator(".edge-path")).toHaveCount(0);
   await page.getByTitle("실행 취소 (⌘Z)").click();
   await expect(page.locator("#node-a")).toHaveCSS("opacity", "0.25");
-  await page
-    .getByRole("button", { name: "기본 레이어 잠금", exact: true })
-    .click();
+  await page.getByRole("button", { name: "기본 잠금", exact: true }).click();
   await expect(page.locator("#node-a")).toHaveAttribute("inert", "");
   await page.getByRole("button", { name: "레이어 패널 닫기" }).click();
   await page.keyboard.press("Control+a");
@@ -179,7 +183,7 @@ test("create, rename, insert, move selection, reorder and delete layers", async 
   await seed(page);
   await openLayers(page);
   await page.getByRole("button", { name: "레이어 추가", exact: true }).click();
-  const name = page.getByLabel("레이어 3 이름");
+  const name = page.getByLabel("1 이름");
   await name.fill("아이디어");
   await name.press("Enter");
   await page.getByRole("button", { name: "레이어 패널 닫기" }).click();
@@ -209,16 +213,14 @@ test("create, rename, insert, move selection, reorder and delete layers", async 
     .poll(async () =>
       (await stored(page)).layers.map((layer: { name: string }) => layer.name),
     )
-    .toEqual(["기본 레이어", "아이디어", "주석"]);
-  await page
-    .getByRole("button", { name: "기본 레이어 삭제", exact: true })
-    .click();
-  await expect(
-    page.getByLabel("기본 레이어 보기 상태", { exact: true }),
-  ).toHaveCount(0);
+    .toEqual(["기본", "아이디어", "주석"]);
+  await page.getByRole("button", { name: "기본 삭제", exact: true }).click();
+  await expect(page.getByLabel("기본 보기 상태", { exact: true })).toHaveCount(
+    0,
+  );
   await page.getByTitle("실행 취소 (⌘Z)").click();
   await expect(
-    page.getByLabel("기본 레이어 보기 상태", { exact: true }),
+    page.getByLabel("기본 보기 상태", { exact: true }),
   ).toBeVisible();
   await page
     .getByRole("slider", { name: "아이디어 불투명도", exact: true })
@@ -236,11 +238,9 @@ test("locked active layers reject pen and text additions; SVG omits hidden layer
     .getByRole("slider", { name: "주석 불투명도", exact: true })
     .fill("0");
   await page
-    .getByRole("slider", { name: "기본 레이어 불투명도", exact: true })
+    .getByRole("slider", { name: "기본 불투명도", exact: true })
     .fill("25");
-  await page
-    .getByRole("button", { name: "기본 레이어 잠금", exact: true })
-    .click();
+  await page.getByRole("button", { name: "기본 잠금", exact: true }).click();
   await page.getByRole("button", { name: "레이어 패널 닫기" }).click();
   await page.keyboard.press("p");
   await page.locator(".canvas").click({ position: { x: 500, y: 400 } });
@@ -357,23 +357,21 @@ test("opacity unifies visibility with quick endpoints, undo, reload and one undo
   await openLayers(page);
   const row = page.locator('.layer-row[data-layer-id="default"]');
   const slider = row.getByRole("slider", {
-    name: "기본 레이어 불투명도",
+    name: "기본 불투명도",
     exact: true,
   });
   await expect(slider).toHaveValue("25");
   await expect(
-    row
-      .getByRole("button", { name: "기본 레이어 잠금", exact: true })
-      .locator(".."),
+    row.getByRole("button", { name: "기본 잠금", exact: true }).locator(".."),
   ).toHaveClass("layer-row-heading");
   await row
-    .getByRole("slider", { name: "기본 레이어 불투명도", exact: true })
+    .getByRole("slider", { name: "기본 불투명도", exact: true })
     .fill("0");
   await expect(page.locator("#node-a")).toHaveCount(0);
   await expect(slider).toHaveValue("0");
   await expect(slider).toBeEnabled();
   await row
-    .getByRole("slider", { name: "기본 레이어 불투명도", exact: true })
+    .getByRole("slider", { name: "기본 불투명도", exact: true })
     .fill("100");
   await expect(page.locator("#node-a")).toHaveCSS("opacity", "1");
   await slider.fill("60");
@@ -386,7 +384,7 @@ test("opacity unifies visibility with quick endpoints, undo, reload and one undo
   await expect(slider).toHaveValue("100");
   await slider.fill("60");
   await row
-    .getByRole("slider", { name: "기본 레이어 불투명도", exact: true })
+    .getByRole("slider", { name: "기본 불투명도", exact: true })
     .fill("0");
   await expect
     .poll(async () => (await stored(page)).layers[0])
@@ -395,7 +393,7 @@ test("opacity unifies visibility with quick endpoints, undo, reload and one undo
   await openLayers(page);
   await expect(slider).toHaveValue("0");
   await row
-    .getByRole("slider", { name: "기본 레이어 불투명도", exact: true })
+    .getByRole("slider", { name: "기본 불투명도", exact: true })
     .fill("100");
   await expect(slider).toHaveValue("100");
   await expect(page.locator("#node-a")).toHaveCSS("opacity", "1");
@@ -427,9 +425,7 @@ test("populated layers delete their contents and connections and undo restores e
 }) => {
   await seed(page);
   await openLayers(page);
-  await page
-    .getByRole("button", { name: "기본 레이어 삭제", exact: true })
-    .click();
+  await page.getByRole("button", { name: "기본 삭제", exact: true }).click();
   await expect(page.locator("#node-a")).toHaveCount(0);
   await expect(page.locator("#node-b")).toBeVisible();
   await expect(page.locator(".edge-path")).toHaveCount(0);
@@ -439,11 +435,9 @@ test("populated layers delete their contents and connections and undo restores e
   await page.getByTitle("실행 취소 (⌘Z)").click();
   await expect(page.locator("#node-a")).toBeVisible();
   await expect(page.locator(".edge-path")).toHaveCount(1);
-  await page
-    .getByRole("button", { name: "기본 레이어 잠금", exact: true })
-    .click();
+  await page.getByRole("button", { name: "기본 잠금", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "기본 레이어 삭제", exact: true }),
+    page.getByRole("button", { name: "기본 삭제", exact: true }),
   ).toBeDisabled();
 });
 
@@ -472,7 +466,7 @@ test("merge down keeps all items and connections, applies the lower layer settin
   await expect(page.locator("#node-b")).toHaveCSS("opacity", "0.7");
   await expect(page.locator("#node-a")).toHaveCSS("opacity", "0.7");
   await expect(page.locator(".edge-path")).toHaveCount(1);
-  await expect(page.locator(".current-layer-name")).toHaveText("기본 레이어");
+  await expect(page.locator(".current-layer-name")).toHaveText("기본");
   await expect
     .poll(async () =>
       (await stored(page)).nodes.map((node: Item) => [node.id, node.x, node.y]),
@@ -533,11 +527,11 @@ test("the eye cycles three states, renders intermediate opacity and remembers th
   await openLayers(page);
   const row = page.locator('.layer-row[data-layer-id="default"]');
   const eye = row.getByRole("button", {
-    name: "기본 레이어 보기 상태 전환",
+    name: "기본 보기 상태 전환",
     exact: true,
   });
   const slider = row.getByRole("slider", {
-    name: "기본 레이어 불투명도",
+    name: "기본 불투명도",
     exact: true,
   });
   await expect(eye).toHaveAttribute("data-visibility-state", "visible");

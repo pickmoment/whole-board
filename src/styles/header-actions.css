@@ -89,9 +89,9 @@
   height: var(--header-control-size);
   min-width: var(--header-control-size);
   padding: 0;
-  border-color: var(--ui-accent);
-  background: var(--ui-accent);
-  color: #fff;
+  border-color: var(--ui-border);
+  background: #fff;
+  color: var(--ui-muted);
 }
 .board-header .board-actions .export-wrap > .export-trigger > svg {
   display: block;
@@ -113,8 +113,13 @@
   color: var(--ui-accent);
 }
 .board-header .board-actions .export-trigger:enabled:hover {
-  background: #294b36;
-  border-color: #294b36;
+  background: var(--ui-hover);
+  color: var(--ui-accent);
+}
+.board-header .board-actions .export-trigger[aria-expanded="true"] {
+  background: var(--ui-selected);
+  border-color: #a5b79a;
+  color: var(--ui-accent);
 }
 .board-header
   :is(.background-trigger, .board-font-picker)[aria-expanded="true"] {

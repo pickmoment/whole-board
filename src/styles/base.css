@@ -1151,33 +1151,6 @@ kbd {
   background: #e9ece2;
   margin: 0 3px;
 }
-.tooltip {
-  display: none;
-  position: absolute;
-  top: calc(100% + 13px);
-  left: 50%;
-  transform: translateX(-50%);
-  background: #354632;
-  color: #fff;
-  font-size: 10px;
-  white-space: nowrap;
-  padding: 7px 9px;
-  border-radius: 5px;
-  box-shadow: 0 3px 15px #31402b16;
-  align-items: center;
-  gap: 9px;
-  z-index: 50;
-}
-.tooltip kbd {
-  background: #52614b;
-  color: #d0d9c8;
-  border: 0;
-  padding: 1px 4px;
-  font-size: 9px;
-}
-.tool-button:hover .tooltip {
-  display: flex;
-}
 .bottom-left {
   position: absolute;
   left: 14px;
@@ -2445,9 +2418,6 @@ kbd {
   .toolbar-divider {
     margin: 0 3px;
     height: 20px;
-  }
-  .tooltip {
-    font-size: 9px;
   }
   .bottom-left {
     left: 14px;

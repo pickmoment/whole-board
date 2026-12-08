@@ -38,6 +38,7 @@ import { SavedAssetLibrary } from "./SavedAssetLibrary";
 import { TemplatePreview } from "./TemplatePreview";
 
 import type { DriveRegistrations } from "../lib/drive-settings";
+import type { JourneyHtmlMode } from "../lib/presentation-html";
 
 type Props = {
   panel:
@@ -79,7 +80,9 @@ type Props = {
   showScene: (index: number) => void;
   record: () => void;
   updateDocument: ReturnType<typeof createBoardCommands>["updateDocument"];
-  startPresentation: (withJourney?: boolean) => void;
+  startJourneyPresentation: (withPresenter: boolean) => void;
+  exportJourneyHtml: (mode: JourneyHtmlMode) => void;
+  journeyExportBusy: boolean;
   boards: StoredBoard[];
   driveRegistrations: DriveRegistrations;
   activeBoardId: string;
@@ -132,7 +135,9 @@ export function BoardLibraryPanel({
   showScene,
   record,
   updateDocument,
-  startPresentation,
+  startJourneyPresentation,
+  exportJourneyHtml,
+  journeyExportBusy,
   boards,
   driveRegistrations,
   activeBoardId,
@@ -167,15 +172,8 @@ export function BoardLibraryPanel({
                   left: journeyPosition.x,
                   top: journeyPosition.y,
                   bottom: "auto",
-                  maxHeight: Math.min(
-                    720,
-                    Math.max(
-                      180,
-                      (canvasRef.current?.clientHeight || 800) -
-                        journeyPosition.y -
-                        12,
-                    ),
-                  ),
+                  height: `calc(100% - ${journeyPosition.y + 60}px)`,
+                  maxHeight: "none",
                 }
               : undefined
           }
@@ -357,6 +355,18 @@ export function BoardLibraryPanel({
               }}
               onPreview={showScene}
               onRenameStart={record}
+              onScriptChange={(id, script) =>
+                updateDocument((d) =>
+                  updateJourneyScenes(
+                    d,
+                    journeyScenes(d).map((scene) =>
+                      scene.id === id
+                        ? { ...scene, script: script || undefined }
+                        : scene,
+                    ),
+                  ),
+                )
+              }
               onRename={(id, title) =>
                 updateDocument((d) =>
                   updateJourneyScenes(
@@ -382,7 +392,9 @@ export function BoardLibraryPanel({
                   ),
                 )
               }
-              onStart={() => startPresentation(true)}
+              onStart={startJourneyPresentation}
+              onExportHtml={exportJourneyHtml}
+              exportBusy={journeyExportBusy}
             />
           )}
           {panel === "boards" && (

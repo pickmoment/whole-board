@@ -7,17 +7,15 @@ async function koreanKey(
   key = "Process",
   modifiers: { ctrlKey?: boolean; shiftKey?: boolean } = {},
 ) {
-  await page
-    .locator("body")
-    .dispatchEvent("keydown", {
-      code,
-      key,
-      isComposing: true,
-      keyCode: 229,
-      bubbles: true,
-      cancelable: true,
-      ...modifiers,
-    });
+  await page.locator("body").dispatchEvent("keydown", {
+    code,
+    key,
+    isComposing: true,
+    keyCode: 229,
+    bubbles: true,
+    cancelable: true,
+    ...modifiers,
+  });
 }
 
 test("physical key mapping works for Korean letters and punctuation", () => {
@@ -117,3 +115,32 @@ test("only the existing left panel help button remains", async ({ page }) => {
   await koreanKey(page, "Slash", "Process", { shiftKey: true });
   await expect(page.locator(".help-modal")).toBeVisible();
 });
+
+for (const presentation of [false, true]) {
+  test(`both + and = zoom in and - zooms out in ${presentation ? "presentation" : "editing"}`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    if (presentation)
+      await page
+        .getByRole("button", { name: "발표 모드", exact: true })
+        .click();
+    const zoom = () => page.locator(".zoom-value");
+    const reset = () => zoom().click();
+    await reset();
+    await page.keyboard.press("=");
+    const fromEqual = await zoom().textContent();
+    expect(Number(fromEqual?.replace(/\D/g, ""))).toBeGreaterThan(100);
+    await reset();
+    await page.keyboard.press("+");
+    await expect(zoom()).toHaveText(fromEqual!);
+    await page.keyboard.press("-");
+    await expect(zoom()).toHaveText("100%");
+    const title = page.getByRole("textbox", { name: "보드 이름", exact: true });
+    if (!presentation) {
+      await title.focus();
+      await title.press("=");
+      await expect(zoom()).toHaveText("100%");
+    }
+  });
+}

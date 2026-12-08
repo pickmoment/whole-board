@@ -255,6 +255,7 @@ export function BoardSurface({
               width="1"
               height="1"
               key={e.id}
+              data-edge-id={e.id}
               style={{ zIndex: edgeZIndex(doc, a, b, docIndex) }}
             >
               <EdgePath

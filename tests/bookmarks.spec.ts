@@ -455,3 +455,184 @@ test("bookmarks round-trip through JSON and share URLs and stay separate across 
   await open(page);
   await expect(panel(page).locator(".bookmark-row")).toHaveCount(2);
 });
+
+test("ordinary presentation allows read-only bookmark navigation and returns to editing", async ({
+  page,
+}) => {
+  await seed(page, {
+    ...fixture,
+    bookmarks: [
+      { id: "one", title: "아이디어", target: { type: "item", id: "a" } },
+    ],
+  });
+  await page.getByRole("button", { name: "발표 모드", exact: true }).click();
+  await open(page);
+  await expect(panel(page)).toBeVisible();
+  await expect(
+    panel(page).locator(".bookmark-action,.bookmark-selection,input"),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toHaveCount(0);
+  await expect(page.locator(".app.presentation")).toBeVisible();
+  await open(page);
+  await panel(page)
+    .getByRole("button", { name: "아이디어 북마크로 이동" })
+    .click();
+  await expect(page.locator("#node-a")).toBeInViewport();
+  await expect(page.locator(".node-selected")).toHaveCount(0);
+  await expect.poll(async () => (await saved(page))?.bookmarks?.length).toBe(1);
+  await page.keyboard.press("Escape");
+  await open(page);
+  await expect(
+    panel(page).getByRole("button", { name: "아이디어 북마크 이름 변경" }),
+  ).toBeVisible();
+});
+
+test("presentation shortcuts survive bookmark focus without creating shortcut-only focus rings", async ({
+  page,
+}) => {
+  await seed(page, {
+    ...fixture,
+    bookmarks: [
+      { id: "one", title: "아이디어", target: { type: "item", id: "a" } },
+    ],
+  });
+  await page.getByRole("button", { name: "발표 모드", exact: true }).click();
+  const world = page.locator(".world");
+  const initial = await world.getAttribute("style");
+  await open(page);
+  const close = panel(page).getByRole("button", {
+    name: "북마크 닫기",
+    exact: true,
+  });
+  await expect(close).toBeFocused();
+  await page.keyboard.press("+");
+  await expect(world).not.toHaveAttribute("style", initial!);
+  await expect(close).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("0");
+  await expect(world).toHaveAttribute("style", initial!);
+  await expect(panel(page)).toBeVisible();
+  await close.click();
+  const trigger = page.getByRole("button", { name: "북마크", exact: true });
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press("+");
+  await expect(world).not.toHaveAttribute("style", initial!);
+  await page.keyboard.press("0");
+  await expect(world).toHaveAttribute("style", initial!);
+  await expect(trigger).toHaveCSS("outline-style", "none");
+  // Native keyboard activation remains available for focused controls.
+  await trigger.press("Space");
+  await expect(panel(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toHaveCount(0);
+  await trigger.press("Enter");
+  await expect(panel(page)).toBeVisible();
+});
+
+for (const presentation of [false, true]) {
+  test(`1 toggles bookmarks without trapping shortcuts in ${presentation ? "presentation" : "editing"}`, async ({
+    page,
+  }) => {
+    await seed(page);
+    if (presentation)
+      await page
+        .getByRole("button", { name: "발표 모드", exact: true })
+        .click();
+    await page.keyboard.press("1");
+    await expect(panel(page)).toBeVisible();
+    await expect(
+      panel(page).getByRole("button", { name: "북마크 닫기" }),
+    ).toBeFocused();
+    // Holding the shortcut must not repeatedly open and close the panel.
+    await page.locator("body").dispatchEvent("keydown", {
+      code: "Digit1",
+      key: "1",
+      repeat: true,
+    });
+    await expect(panel(page)).toBeVisible();
+    // Physical digit keys also work when the input method reports Process.
+    await page
+      .locator("body")
+      .dispatchEvent("keydown", { code: "Digit1", key: "Process" });
+    await expect(panel(page)).toHaveCount(0);
+    const trigger = page.getByRole("button", { name: "북마크", exact: true });
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveCSS("outline-style", "none");
+    await page.keyboard.press("0");
+    await page.keyboard.press("1");
+    await expect(panel(page)).toBeVisible();
+    if (!presentation) {
+      await page.keyboard.press("Escape");
+      await page.locator("#node-a").click();
+      await page.keyboard.press("b");
+      await expect(page.locator(".canvas")).toHaveClass(/tool-path/);
+      const title = page.getByRole("textbox", {
+        name: "보드 이름",
+        exact: true,
+      });
+      await title.focus();
+      await title.press("1");
+      await expect(panel(page)).toHaveCount(0);
+    }
+  });
+}
+
+for (const presentation of [false, true]) {
+  test(`bookmark arrows select available destinations in ${presentation ? "presentation" : "editing"}`, async ({
+    page,
+  }) => {
+    await seed(page, {
+      ...fixture,
+      bookmarks: [
+        { id: "one", title: "아이디어", target: { type: "item", id: "a" } },
+        {
+          id: "missing",
+          title: "삭제됨",
+          target: { type: "item", id: "missing" },
+        },
+        { id: "two", title: "계획", target: { type: "item", id: "b" } },
+      ],
+    });
+    if (presentation)
+      await page
+        .getByRole("button", { name: "발표 모드", exact: true })
+        .click();
+    await page.keyboard.press("1");
+    const first = panel(page).getByRole("button", {
+      name: "아이디어 북마크로 이동",
+    });
+    const last = panel(page).getByRole("button", {
+      name: "계획 북마크로 이동",
+    });
+    await page.keyboard.press("ArrowDown");
+    await expect(first).toBeFocused();
+    await expect(first).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("ArrowDown");
+    await expect(last).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(first).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(last).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(first).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(last).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(panel(page)).toHaveCount(0);
+    await expect(page.locator("#node-b")).toBeInViewport();
+    if (presentation)
+      await expect(page.locator(".app")).toHaveClass(/presentation/);
+    else {
+      await page.keyboard.press("1");
+      await panel(page)
+        .getByRole("button", { name: "아이디어 북마크 이름 변경" })
+        .click();
+      const editor = panel(page).getByRole("textbox", {
+        name: "북마크 이름",
+        exact: true,
+      });
+      await editor.press("ArrowDown");
+      await expect(editor).toBeFocused();
+    }
+  });
+}

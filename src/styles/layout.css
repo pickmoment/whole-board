@@ -101,9 +101,6 @@
   .layers-panel {
     top: 92px;
   }
-  .presentation-navigation {
-    bottom: 72px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .presentation .world.scene-transition {

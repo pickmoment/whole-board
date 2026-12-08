@@ -6,6 +6,7 @@ import {
 import { useOverlayMetrics } from "./hooks/useOverlayMetrics";
 import { useBoardTransfer } from "./hooks/useBoardTransfer";
 import { usePresentation } from "./hooks/usePresentation";
+import { usePresenterWindow } from "./hooks/usePresenterWindow";
 import { useLayerActions } from "./hooks/useLayerActions";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -17,7 +18,6 @@ import {
   Box,
   Check,
   ChevronDown,
-  ChevronRight,
   ChevronsLeft,
   ChevronsRight,
   CircleHelp,
@@ -26,7 +26,6 @@ import {
   Download,
   Expand,
   FileJson,
-  GitBranch,
   Group,
   Hand,
   Image,
@@ -37,11 +36,11 @@ import {
   Menu,
   Minimize,
   Minus,
+  MonitorPlay,
   MousePointer2,
   MoveUpRight,
   Network,
   PanelLeftClose,
-  PanelsTopLeft,
   Pencil,
   PenTool,
   Plus,
@@ -51,6 +50,7 @@ import {
   Search,
   Shapes,
   Sigma,
+  SlidersHorizontal,
   Sparkles,
   Sticker,
   StickyNote,
@@ -60,6 +60,7 @@ import {
   Undo2,
   Ungroup,
   Upload,
+  Workflow,
   X,
 } from "lucide-react";
 import React, {
@@ -75,6 +76,8 @@ import { AIBoardPreview } from "./components/AIBoardPreview";
 import { BackgroundSettings } from "./components/BackgroundSettings";
 import { BoardDialogs } from "./components/BoardDialogs";
 import { BoardInspector } from "./components/BoardInspector";
+import { InstantTooltips } from "./components/InstantTooltips";
+import { PresentationControls } from "./components/PresentationControls";
 import { BoardLibraryPanel } from "./components/BoardLibraryPanel";
 import { NodeContent } from "./components/BoardNodeContent";
 import { BoardSearch } from "./components/BoardSearch";
@@ -158,6 +161,7 @@ import {
   selectionBounds,
 } from "./lib/selection-geometry";
 import { installTextDateShortcuts } from "./lib/text-date-shortcuts";
+import { installInputModality } from "./lib/input-modality";
 import { measureTextFit } from "./lib/text-fit";
 import type { PathAnchor } from "./lib/vector-path";
 import { normalizeAnchors } from "./lib/vector-path";
@@ -177,6 +181,7 @@ import type {
 } from "./lib/board-types";
 function App() {
   useEffect(installTextDateShortcuts, []);
+  useEffect(() => installInputModality(), []);
   const { modifier: linkModifier, ...textLinkHandlers } =
     useModifiedTextLinks();
   const [aiEnabled, setAiEnabled] = useState(
@@ -242,6 +247,14 @@ function App() {
       ?.querySelector<HTMLButtonElement>(".bookmarks-trigger")
       ?.focus({ preventScroll: true });
   };
+  const toggleBookmarks = () => {
+    if (bookmarksOpen) closeBookmarks();
+    else {
+      setBookmarksOpen(true);
+      setBoardSearchOpen(false);
+      setLayersOpen(false);
+    }
+  };
   const [boardQuery, setBoardQuery] = useState("");
   const [boardSearchTypes, setBoardSearchTypes] = useState<SearchType[]>([]);
   const closeBoardSearch = () => {
@@ -264,6 +277,23 @@ function App() {
     );
   };
   const [inspectorVisible, setInspectorVisible] = useState(true);
+  const [inspectorAutoOpen, setInspectorAutoOpen] = useState(() => {
+    try {
+      return (
+        localStorage.getItem("whole-board-inspector-auto-open") !== "false"
+      );
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "whole-board-inspector-auto-open",
+        String(inspectorAutoOpen),
+      );
+    } catch {}
+  }, [inspectorAutoOpen]);
   const [fullscreen, setFullscreen] = useState(
     () => !!document.fullscreenElement,
   );
@@ -416,13 +446,27 @@ function App() {
   );
   useOutsideDismiss(
     selected.length === 1 && inspectorVisible,
-    ".inspector,.board-node,.rotation-overlay,.ai-panel,.ai-launcher,.ai-board-review,.tree-memo-touch-toolbar,.item-content-backdrop,.edit-code-modal,.math-create-dialog",
+    ".inspector,.inspector-controls,.board-node,.rotation-overlay,.ai-panel,.ai-launcher,.ai-board-review,.tree-memo-touch-toolbar,.item-content-backdrop,.edit-code-modal,.math-create-dialog",
     () => setInspectorVisible(false),
   );
-  useEffect(() => setInspectorVisible(true), [selected]);
+  useEffect(() => {
+    setInspectorVisible(inspectorAutoOpen);
+  }, [rawSelected, edgeSelection?.id, inspectorAutoOpen]);
   const notify = useCallback((s: string) => {
     setToast(s);
   }, []);
+  const { openPresenter } = usePresenterWindow({
+    doc,
+    sceneIndex,
+    presentation,
+    presentationJourney,
+    showScene,
+    notify,
+  });
+  const startJourneyPresentation = (withPresenter: boolean) => {
+    startPresentation(true);
+    if (withPresenter) openPresenter(0);
+  };
   const closeContentEditor = () => {
     setContentEditorId(null);
     setInspectorVisible(true);
@@ -521,9 +565,12 @@ function App() {
     copyShareUrl,
     exportJson,
     exportSvg,
+    exportJourneyHtml,
+    journeyExportBusy,
     importJson,
   } = useBoardTransfer({
     docRef,
+    canvasRef,
     boardsRef,
     commit,
     activateBoard,
@@ -660,7 +707,7 @@ function App() {
       if (
         event.target instanceof Element &&
         !event.target.closest(
-          ".edge-inspector,.edge-hit,.edge-label,.edge-label-editor",
+          ".edge-inspector,.edge-hit,.edge-label,.edge-label-editor,.inspector-controls",
         )
       )
         setEdgeSelection(null);
@@ -1150,6 +1197,14 @@ function App() {
     duplicate,
     removeSelected,
     fitViewport,
+    toggleBookmarks,
+    toggleInspector: () => {
+      if (!(activeNode || activeEdge) || ["connect", "path"].includes(tool))
+        return;
+      setInspectorVisible(!selectionInspectorOpen);
+      setPanel(null);
+      setJourneyOpen(false);
+    },
   });
   useBoardClipboard({
     contentEditorId,
@@ -1261,6 +1316,7 @@ function App() {
     record,
     updateDocument,
     drawingStyle,
+    inspectorAutoOpen,
     setInspectorVisible,
     selected,
     addNode,
@@ -1359,6 +1415,14 @@ function App() {
     selectedItems.length > 1 ? selectionBounds(selectedItems) : null;
   const activeNode =
     selected.length === 1 ? docIndex.nodesById.get(selected[0]) : null;
+  const selectionInspectorOpen =
+    !!(activeNode || activeEdge) &&
+    inspectorVisible &&
+    !panel &&
+    !editing &&
+    !contentEditorId &&
+    !marquee &&
+    !["connect", "path"].includes(tool);
   const bookmarkTarget: BookmarkTarget | null =
     isSingleGroup && onlyGroupId
       ? { type: "group", id: onlyGroupId }
@@ -1419,7 +1483,7 @@ function App() {
     setEdgeSelection(null);
     setConnectFrom(null);
     setSelected(
-      items
+      (presentation ? [] : items)
         .filter((item) => isItemEditable(docRef.current, item))
         .map((item) => item.id),
     );
@@ -1538,7 +1602,7 @@ function App() {
       { id: "shapes", icon: Shapes, label: "도형" },
       { id: "icons", icon: Sticker, label: "아이콘·이모지" },
       { id: "math", icon: Sigma, label: "수식과 그래프" },
-      { id: "mermaid", icon: GitBranch, label: "Mermaid 다이어그램" },
+      { id: "mermaid", icon: Workflow, label: "Mermaid 다이어그램" },
     ].find((item) => item.id === panel) ??
     toolItems.find((item) => item.id === tool) ??
     toolItems[0];
@@ -1796,7 +1860,7 @@ function App() {
                 </div>
                 <div className="export-wrap">
                   <button
-                    className="primary-button export-trigger"
+                    className="secondary-button export-trigger"
                     aria-label="내보내기"
                     title="내보내기"
                     aria-expanded={exportOpen}
@@ -1827,6 +1891,31 @@ function App() {
                         <Image size={16} />
                         <div>
                           SVG 이미지<span>벡터 이미지로 저장</span>
+                        </div>
+                        <Download size={14} />
+                      </button>
+                      <button
+                        onClick={() => exportJourneyHtml("presenter")}
+                        disabled={
+                          !journeyScenes(doc).length || journeyExportBusy
+                        }
+                      >
+                        <Presentation size={16} />
+                        <div>
+                          발표자용 여정 HTML
+                          <span>스크립트 포함</span>
+                        </div>
+                        <Download size={14} />
+                      </button>
+                      <button
+                        onClick={() => exportJourneyHtml("distribution")}
+                        disabled={
+                          !journeyScenes(doc).length || journeyExportBusy
+                        }
+                      >
+                        <Presentation size={16} />
+                        <div>
+                          배포용 여정 HTML<span>스크립트 제외</span>
                         </div>
                         <Download size={14} />
                       </button>
@@ -1948,12 +2037,34 @@ function App() {
                 onClose={() => setLayersOpen(false)}
               />
             )}
-            {!presentation && bookmarksOpen && (
+            {presentation && !presentationJourney && (
+              <div
+                className="canvas-top-right canvas-overlay"
+                onPointerDown={(event) => event.stopPropagation()}
+              >
+                <button
+                  className="bookmarks-trigger"
+                  aria-label="북마크"
+                  data-tooltip="북마크 (1)"
+                  aria-keyshortcuts="1"
+                  aria-expanded={bookmarksOpen}
+                  aria-controls="board-bookmarks-panel"
+                  onClick={toggleBookmarks}
+                >
+                  <Bookmark
+                    size={15}
+                    fill={bookmarksOpen ? "currentColor" : "none"}
+                  />
+                </button>
+              </div>
+            )}
+            {bookmarksOpen && (
               <BookmarksPanel
                 key={activeBoardId}
                 doc={doc}
                 target={bookmarkTarget}
                 selectedBookmarked={!!selectedBookmark}
+                readOnly={presentation}
                 onToggle={toggleBookmark}
                 onJump={jumpToBookmark}
                 onRename={(id, title) =>
@@ -1990,6 +2101,55 @@ function App() {
                   className="canvas-top-right canvas-overlay"
                   onPointerDown={(e) => e.stopPropagation()}
                 >
+                  <div
+                    className="inspector-controls"
+                    role="group"
+                    aria-label="속성창 설정"
+                    onKeyDown={(event) => {
+                      if ([" ", "Enter"].includes(event.key))
+                        event.stopPropagation();
+                    }}
+                  >
+                    <button
+                      className="inspector-trigger"
+                      title={
+                        selectionInspectorOpen
+                          ? "선택 항목 속성 닫기 (I)"
+                          : "선택 항목 속성 열기 (I)"
+                      }
+                      aria-label="선택 항목 속성"
+                      aria-keyshortcuts="i"
+                      aria-expanded={selectionInspectorOpen}
+                      disabled={
+                        !(activeNode || activeEdge) ||
+                        !!editing ||
+                        !!contentEditorId ||
+                        ["connect", "path"].includes(tool)
+                      }
+                      onClick={() => {
+                        setInspectorVisible(!selectionInspectorOpen);
+                        setPanel(null);
+                        setJourneyOpen(false);
+                      }}
+                    >
+                      <SlidersHorizontal size={15} />
+                    </button>
+                    <button
+                      className="inspector-auto-toggle"
+                      role="switch"
+                      aria-label="선택 시 속성창 자동 열기"
+                      aria-checked={inspectorAutoOpen}
+                      title={`선택 시 속성창 자동 열기 ${inspectorAutoOpen ? "켜짐" : "꺼짐"}`}
+                      onClick={() =>
+                        setInspectorAutoOpen((enabled) => !enabled)
+                      }
+                    >
+                      <span
+                        className="inspector-auto-track"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
                   <button
                     title="보드 검색 (⌘/Ctrl+F)"
                     aria-label="보드 검색"
@@ -2004,15 +2164,12 @@ function App() {
                   </button>
                   <button
                     className="bookmarks-trigger"
-                    title="북마크"
+                    title="북마크 (1)"
                     aria-label="북마크"
+                    aria-keyshortcuts="1"
                     aria-expanded={bookmarksOpen}
                     aria-controls="board-bookmarks-panel"
-                    onClick={() => {
-                      setBookmarksOpen(!bookmarksOpen);
-                      setBoardSearchOpen(false);
-                      setLayersOpen(false);
-                    }}
+                    onClick={toggleBookmarks}
                   >
                     <Bookmark
                       size={15}
@@ -2116,7 +2273,7 @@ function App() {
                               ? "selected"
                               : "")
                           }
-                          title={`${t.label} (${t.key})`}
+                          data-tooltip={`${t.label} (${t.key})`}
                           aria-label={t.label}
                           aria-pressed={
                             t.id === "shape"
@@ -2138,10 +2295,6 @@ function App() {
                           }}
                         >
                           <t.icon size={20} strokeWidth={1.7} />
-                          <span className="tooltip">
-                            {t.label}
-                            <kbd>{t.key}</kbd>
-                          </span>
                           {(t.id === "shape"
                             ? panel === "shapes"
                             : tool === t.id && panel !== "shapes") && (
@@ -2150,23 +2303,76 @@ function App() {
                         </button>
                       </React.Fragment>
                     ))}
-                    <span className="toolbar-divider insert-divider" />
+                    <span
+                      className="toolbar-divider insert-divider"
+                      aria-hidden="true"
+                    />
+                    <button
+                      className="tool-button"
+                      aria-label="할 일 목록 추가"
+                      onClick={() =>
+                        addNode("todo", {
+                          text: DEFAULT_TODO,
+                          color: "#ffffff",
+                        })
+                      }
+                    >
+                      <ListTodo size={19} />
+                    </button>
+                    <button
+                      className="tool-button"
+                      aria-label="캘린더 추가"
+                      onClick={() =>
+                        addNode("calendar", {
+                          text: writeCalendar(createCalendar()),
+                          color: "#ffffff",
+                        })
+                      }
+                    >
+                      <CalendarDays size={19} />
+                    </button>
+                    <button
+                      className="tool-button"
+                      data-tooltip="마인드맵"
+                      aria-label="마인드맵 추가"
+                      onClick={() => {
+                        const node = addNode("mindmap", {
+                          color: "#e1ebdd",
+                        });
+                        requestAnimationFrame(() => fit([node]));
+                      }}
+                    >
+                      <Network size={19} />
+                    </button>
+                    <button
+                      className="tool-button"
+                      aria-label="암기카드 추가"
+                      onClick={() =>
+                        addNode("flashcard", {
+                          text: DEFAULT_FLASHCARD,
+                          color: "#ffffff",
+                        })
+                      }
+                    >
+                      <BookOpen size={19} />
+                    </button>
+                    <span
+                      className="toolbar-divider toolbar-group-divider"
+                      aria-hidden="true"
+                    />
                     <button
                       className={
                         "tool-button " + (panel === "icons" ? "selected" : "")
                       }
-                      title="아이콘·이모지"
                       aria-label="아이콘·이모지"
                       aria-pressed={panel === "icons"}
                       data-panel-trigger
                       onClick={() => openPanel("icons")}
                     >
                       <Sticker size={19} strokeWidth={1.7} />
-                      <span className="tooltip">아이콘·이모지</span>
                     </button>
                     <button
                       className="tool-button"
-                      title="데이터 시트 추가"
                       aria-label="데이터 시트 추가"
                       onClick={() => {
                         setPanel(null);
@@ -2175,37 +2381,45 @@ function App() {
                       }}
                     >
                       <Table2 size={20} strokeWidth={1.7} />
-                      <span className="tooltip">데이터 시트</span>
                     </button>
+                    <button
+                      className="tool-button"
+                      data-tooltip="유튜브·웹페이지"
+                      aria-label="외부 콘텐츠 추가"
+                      onClick={() =>
+                        addNode("embed", { text: "", color: "#ffffff" })
+                      }
+                    >
+                      <MonitorPlay size={19} strokeWidth={1.7} />
+                    </button>
+                    <span
+                      className="toolbar-divider toolbar-group-divider"
+                      aria-hidden="true"
+                    />
                     <button
                       className={
                         "tool-button " + (panel === "math" ? "selected" : "")
                       }
-                      title="수식과 그래프"
                       aria-label="수식과 그래프"
                       aria-pressed={panel === "math"}
                       data-panel-trigger
                       onClick={() => openPanel("math")}
                     >
                       <Sigma size={21} strokeWidth={1.7} />
-                      <span className="tooltip">수식 & 그래프</span>
                     </button>
                     <button
                       className={
                         "tool-button " + (panel === "mermaid" ? "selected" : "")
                       }
-                      title="Mermaid 다이어그램"
                       aria-label="Mermaid 다이어그램"
                       aria-pressed={panel === "mermaid"}
                       data-panel-trigger
                       onClick={() => openPanel("mermaid")}
                     >
-                      <GitBranch size={20} strokeWidth={1.7} />
-                      <span className="tooltip">Mermaid</span>
+                      <Workflow size={20} strokeWidth={1.7} />
                     </button>
                     <button
                       className="tool-button"
-                      title="JavaScript Canvas 추가"
                       aria-label="JavaScript Canvas 추가"
                       onClick={() =>
                         addNode("canvas", {
@@ -2217,74 +2431,6 @@ function App() {
                       }
                     >
                       <Code2 size={18} />
-                      <span className="tooltip">JS Canvas</span>
-                    </button>
-                    <button
-                      className="tool-button"
-                      title="외부 콘텐츠 추가"
-                      aria-label="외부 콘텐츠 추가"
-                      onClick={() =>
-                        addNode("embed", { text: "", color: "#ffffff" })
-                      }
-                    >
-                      <PanelsTopLeft size={18} />
-                      <span className="tooltip">유튜브·웹페이지</span>
-                    </button>
-                    <button
-                      className="tool-button"
-                      title="캘린더 추가"
-                      aria-label="캘린더 추가"
-                      onClick={() =>
-                        addNode("calendar", {
-                          text: writeCalendar(createCalendar()),
-                          color: "#ffffff",
-                        })
-                      }
-                    >
-                      <CalendarDays size={19} />
-                      <span className="tooltip">캘린더 · 하루 기록</span>
-                    </button>
-                    <button
-                      className="tool-button"
-                      title="할 일 목록 추가"
-                      aria-label="할 일 목록 추가"
-                      onClick={() =>
-                        addNode("todo", {
-                          text: DEFAULT_TODO,
-                          color: "#ffffff",
-                        })
-                      }
-                    >
-                      <ListTodo size={19} />
-                      <span className="tooltip">할 일</span>
-                    </button>
-                    <button
-                      className="tool-button"
-                      title="암기카드 추가"
-                      aria-label="암기카드 추가"
-                      onClick={() =>
-                        addNode("flashcard", {
-                          text: DEFAULT_FLASHCARD,
-                          color: "#ffffff",
-                        })
-                      }
-                    >
-                      <BookOpen size={19} />
-                      <span className="tooltip">암기카드</span>
-                    </button>
-                    <button
-                      className="tool-button"
-                      title="마인드맵 추가"
-                      aria-label="마인드맵 추가"
-                      onClick={() => {
-                        const node = addNode("mindmap", {
-                          color: "#e1ebdd",
-                        });
-                        requestAnimationFrame(() => fit([node]));
-                      }}
-                    >
-                      <Network size={19} />
-                      <span className="tooltip">트리 메모 → 마인드맵</span>
                     </button>
                   </div>
                   <button
@@ -2406,7 +2552,9 @@ function App() {
               showScene={showScene}
               record={record}
               updateDocument={updateDocument}
-              startPresentation={startPresentation}
+              startJourneyPresentation={startJourneyPresentation}
+              exportJourneyHtml={exportJourneyHtml}
+              journeyExportBusy={journeyExportBusy}
               boards={boards}
               driveRegistrations={drive.registrations}
               activeBoardId={activeBoardId}
@@ -2430,135 +2578,137 @@ function App() {
               addNode={addNode}
               notify={notify}
             />{" "}
-            {!presentation && !panel && (activeEdge || tool === "connect") && (
-              <div
-                className="edge-inspector canvas-overlay"
-                role="group"
-                aria-label="연결선 속성"
-                style={
-                  activeEdge && edgeSelection
-                    ? { left: edgeSelection.x, top: edgeSelection.y }
-                    : { left: 12, top: 76 }
-                }
-                onPointerDown={(e) => e.stopPropagation()}
-              >
-                <div className="edge-inspector-heading">
-                  <strong>{activeEdge ? "연결선" : "새 연결선"}</strong>
+            {!presentation &&
+              !panel &&
+              ((activeEdge && inspectorVisible) || tool === "connect") && (
+                <div
+                  className="edge-inspector canvas-overlay"
+                  role="group"
+                  aria-label="연결선 속성"
+                  style={
+                    activeEdge && edgeSelection
+                      ? { left: edgeSelection.x, top: edgeSelection.y }
+                      : { left: 12, top: 76 }
+                  }
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <div className="edge-inspector-heading">
+                    <strong>{activeEdge ? "연결선" : "새 연결선"}</strong>
+                    {activeEdge && (
+                      <button aria-label="연결선 삭제" onClick={removeSelected}>
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                    {activeEdge && (
+                      <button
+                        aria-label="연결선 속성 닫기"
+                        onClick={() => setEdgeSelection(null)}
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
                   {activeEdge && (
-                    <button aria-label="연결선 삭제" onClick={removeSelected}>
-                      <Trash2 size={13} />
-                    </button>
+                    <label className="edge-text-field">
+                      텍스트
+                      <input
+                        aria-label="연결선 텍스트"
+                        placeholder="선 가운데에 표시할 텍스트"
+                        maxLength={500}
+                        value={activeEdge.text ?? ""}
+                        onFocus={record}
+                        onChange={(event) => {
+                          const text = event.target.value;
+                          updateDocument((current) => ({
+                            ...current,
+                            edges: current.edges.map((edge) =>
+                              edge.id === activeEdge.id
+                                ? { ...edge, text }
+                                : edge,
+                            ),
+                          }));
+                        }}
+                      />
+                    </label>
                   )}
-                  {activeEdge && (
-                    <button
-                      aria-label="연결선 속성 닫기"
-                      onClick={() => setEdgeSelection(null)}
-                    >
-                      <X size={13} />
-                    </button>
-                  )}
-                </div>
-                {activeEdge && (
-                  <label className="edge-text-field">
-                    텍스트
-                    <input
-                      aria-label="연결선 텍스트"
-                      placeholder="선 가운데에 표시할 텍스트"
-                      maxLength={500}
-                      value={activeEdge.text ?? ""}
-                      onFocus={record}
-                      onChange={(event) => {
-                        const text = event.target.value;
-                        updateDocument((current) => ({
-                          ...current,
-                          edges: current.edges.map((edge) =>
-                            edge.id === activeEdge.id
-                              ? { ...edge, text }
-                              : edge,
-                          ),
-                        }));
-                      }}
-                    />
-                  </label>
-                )}
-                <div className="edge-style-controls">
-                  <label>
-                    색상
-                    <input
-                      type="color"
-                      aria-label="연결선 색상"
-                      value={(activeEdge || edgeStyle).color}
-                      onChange={(ev) =>
-                        updateEdgeStyle({ color: ev.target.value })
-                      }
-                    />
-                  </label>
-                  <label>
-                    스타일
-                    <select
-                      aria-label="연결선 스타일"
-                      value={(activeEdge || edgeStyle).strokeStyle ?? "solid"}
-                      onChange={(ev) =>
-                        updateEdgeStyle({
-                          strokeStyle: ev.target.value as Edge["strokeStyle"],
-                        })
-                      }
-                    >
-                      <option value="solid">실선</option>
-                      <option value="dashed">파선</option>
-                      <option value="dotted">점선</option>
-                    </select>
-                  </label>
-                  <label>
-                    두께
-                    <NumberInput
-                      type="number"
-                      min="0.5"
-                      max="32"
-                      step="0.5"
-                      aria-label="연결선 두께"
-                      value={(activeEdge || edgeStyle).strokeWidth ?? 1.5}
-                      onChange={(ev) => {
-                        const width = Number(ev.target.value);
-                        if (
-                          Number.isFinite(width) &&
-                          width >= 0.5 &&
-                          width <= 32
-                        )
-                          updateEdgeStyle({ strokeWidth: width });
-                      }}
-                    />
-                  </label>
-                </div>
-                <div className="edge-arrow-controls">
-                  {(
-                    [
-                      ["startArrow", "시작 화살촉", "none"],
-                      ["endArrow", "끝 화살촉", "open"],
-                    ] as const
-                  ).map(([field, label, fallback]) => (
-                    <label key={field}>
-                      {label}
+                  <div className="edge-style-controls">
+                    <label>
+                      색상
+                      <input
+                        type="color"
+                        aria-label="연결선 색상"
+                        value={(activeEdge || edgeStyle).color}
+                        onChange={(ev) =>
+                          updateEdgeStyle({ color: ev.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      스타일
                       <select
-                        aria-label={label}
-                        value={(activeEdge || edgeStyle)[field] ?? fallback}
+                        aria-label="연결선 스타일"
+                        value={(activeEdge || edgeStyle).strokeStyle ?? "solid"}
                         onChange={(ev) =>
                           updateEdgeStyle({
-                            [field]: ev.target.value as ArrowHead,
+                            strokeStyle: ev.target.value as Edge["strokeStyle"],
                           })
                         }
                       >
-                        {arrowHeads.map(([value, name]) => (
-                          <option key={value} value={value}>
-                            {name}
-                          </option>
-                        ))}
+                        <option value="solid">실선</option>
+                        <option value="dashed">파선</option>
+                        <option value="dotted">점선</option>
                       </select>
                     </label>
-                  ))}
+                    <label>
+                      두께
+                      <NumberInput
+                        type="number"
+                        min="0.5"
+                        max="32"
+                        step="0.5"
+                        aria-label="연결선 두께"
+                        value={(activeEdge || edgeStyle).strokeWidth ?? 1.5}
+                        onChange={(ev) => {
+                          const width = Number(ev.target.value);
+                          if (
+                            Number.isFinite(width) &&
+                            width >= 0.5 &&
+                            width <= 32
+                          )
+                            updateEdgeStyle({ strokeWidth: width });
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <div className="edge-arrow-controls">
+                    {(
+                      [
+                        ["startArrow", "시작 화살촉", "none"],
+                        ["endArrow", "끝 화살촉", "open"],
+                      ] as const
+                    ).map(([field, label, fallback]) => (
+                      <label key={field}>
+                        {label}
+                        <select
+                          aria-label={label}
+                          value={(activeEdge || edgeStyle)[field] ?? fallback}
+                          onChange={(ev) =>
+                            updateEdgeStyle({
+                              [field]: ev.target.value as ArrowHead,
+                            })
+                          }
+                        >
+                          {arrowHeads.map(([value, name]) => (
+                            <option key={value} value={value}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
             {activeNode &&
               inspectorVisible &&
               !marquee &&
@@ -2724,82 +2874,72 @@ function App() {
             {presentation &&
               presentationJourney &&
               !!journeyScenes(doc).length && (
-                <div
-                  className="presentation-navigation canvas-overlay"
-                  onPointerDown={(e) => e.stopPropagation()}
-                >
-                  <button
-                    aria-label="이전 장면"
-                    title="이전 장면 (←)"
-                    disabled={sceneIndex === 0}
-                    onClick={() => showScene(sceneIndex - 1)}
-                  >
-                    <ChevronRight className="previous-scene-icon" size={18} />
-                  </button>
-                  <div>
-                    <span className="scene-counter">
-                      {sceneIndex + 1} / {journeyScenes(doc).length}
-                    </span>
-                    <strong>{journeyScenes(doc)[sceneIndex]?.title}</strong>
-                  </div>
-                  <button
-                    aria-label="다음 장면"
-                    title="다음 장면 (→ · Space)"
-                    disabled={sceneIndex === journeyScenes(doc).length - 1}
-                    onClick={() => showScene(sceneIndex + 1)}
-                  >
-                    <ChevronRight size={18} />
-                  </button>
-                </div>
+                <PresentationControls
+                  scenes={journeyScenes(doc)}
+                  index={sceneIndex}
+                  onSceneChange={showScene}
+                />
               )}
-            <div
-              className="bottom-right canvas-overlay"
-              onPointerDown={(e) => e.stopPropagation()}
-            >
-              <div className="zoom-controls">
-                <button title="축소" onClick={() => zoomTo(view.zoom / 1.2)}>
-                  <Minus size={16} />
-                </button>
-                <button
-                  className="zoom-value"
-                  title="100%로 보기"
-                  onClick={() => zoomTo(1)}
-                >
-                  {Math.round(view.zoom * 100)}
-                  <span>%</span>
-                </button>
-                <button title="확대" onClick={() => zoomTo(view.zoom * 1.2)}>
-                  <Plus size={16} />
-                </button>
-                <span />
-                <button
-                  title={
-                    presentation &&
-                    presentationJourney &&
-                    journeyScenes(doc).length
-                      ? "현재 장면에 맞추기 (0)"
-                      : !presentation &&
-                          selectedItems.some((node) =>
-                            isItemVisible(doc, node, docIndex),
-                          )
-                        ? "선택 항목 화면에 맞추기 (0) · Shift+클릭: 전체 보드"
-                        : "화면에 맞추기 (0)"
-                  }
-                  onClick={(event) => {
-                    if (
+            {!(presentation && presentationJourney) && (
+              <div
+                className="bottom-right canvas-overlay"
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <div className="zoom-controls">
+                  <button
+                    title="축소"
+                    data-tooltip="축소 (-)"
+                    aria-keyshortcuts="-"
+                    onClick={() => zoomTo(view.zoom / 1.2)}
+                  >
+                    <Minus size={16} />
+                  </button>
+                  <button
+                    className="zoom-value"
+                    title="100%로 보기"
+                    onClick={() => zoomTo(1)}
+                  >
+                    {Math.round(view.zoom * 100)}
+                    <span>%</span>
+                  </button>
+                  <button
+                    title="확대"
+                    data-tooltip="확대 (+ / =)"
+                    aria-keyshortcuts="+ ="
+                    onClick={() => zoomTo(view.zoom * 1.2)}
+                  >
+                    <Plus size={16} />
+                  </button>
+                  <span />
+                  <button
+                    title={
                       presentation &&
                       presentationJourney &&
                       journeyScenes(doc).length
-                    )
-                      showScene(sceneIndex);
-                    else if (presentation) fit();
-                    else fitViewport(event.shiftKey);
-                  }}
-                >
-                  <Maximize size={16} />
-                </button>
+                        ? "현재 장면에 맞추기 (0)"
+                        : !presentation &&
+                            selectedItems.some((node) =>
+                              isItemVisible(doc, node, docIndex),
+                            )
+                          ? "선택 항목 화면에 맞추기 (0) · Shift+클릭: 전체 보드"
+                          : "화면에 맞추기 (0)"
+                    }
+                    onClick={(event) => {
+                      if (
+                        presentation &&
+                        presentationJourney &&
+                        journeyScenes(doc).length
+                      )
+                        showScene(sceneIndex);
+                      else if (presentation) fit();
+                      else fitViewport(event.shiftKey);
+                    }}
+                  >
+                    <Maximize size={16} />
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
             {aiEnabled && aiPreview && aiPreviewResult && (
               <AIBoardPreview
                 before={doc}
@@ -2875,6 +3015,7 @@ function App() {
           )}
         </div>
       </main>
+      <InstantTooltips />
       {toast && (
         <div className="toast">
           <Check size={16} />

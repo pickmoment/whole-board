@@ -66,6 +66,8 @@ type Props = {
   duplicate: () => void;
   removeSelected: () => void;
   fitViewport: (all?: boolean) => void;
+  toggleInspector: () => void;
+  toggleBookmarks: () => void;
 };
 
 export function useBoardKeyboard({
@@ -121,6 +123,8 @@ export function useBoardKeyboard({
   duplicate,
   removeSelected,
   fitViewport,
+  toggleInspector,
+  toggleBookmarks,
 }: Props) {
   const key = useEffectEvent((e: KeyboardEvent) => {
     if (contentEditorId || newChart) return;
@@ -131,6 +135,19 @@ export function useBoardKeyboard({
       );
     if ((e.isComposing || e.keyCode === 229) && editingTarget) return;
     const pressedKey = shortcutKey(e);
+    const bookmarkShortcut = () => {
+      if (
+        pressedKey !== "1" ||
+        e.shiftKey ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey
+      )
+        return false;
+      e.preventDefault();
+      if (!e.repeat) toggleBookmarks();
+      return true;
+    };
     if (aiPreview) {
       if (pressedKey === "Escape") {
         e.preventDefault();
@@ -144,12 +161,22 @@ export function useBoardKeyboard({
       return;
     }
     if (presentation) {
+      if (editingTarget) return;
+      if (!presentationJourney && bookmarkShortcut()) return;
+      // Keep list scrolling and native button activation local; board shortcuts
+      // still work when focus is on a toolbar button or inside an overlay.
+      if (
+        e.target instanceof Element &&
+        e.target.closest(".bookmarks-panel") &&
+        ["ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(
+          pressedKey,
+        )
+      )
+        return;
       if (
         [" ", "Enter"].includes(pressedKey) &&
         e.target instanceof Element &&
-        e.target.closest(
-          ".canvas-runtime-controls button,.embed-heading button,.embed-heading a",
-        )
+        e.target.closest('button,a[href],[role="button"],[role="switch"]')
       )
         return;
       if (["+", "=", "-", "0"].includes(pressedKey)) {
@@ -238,6 +265,7 @@ export function useBoardKeyboard({
     )
       return;
     if (sceneRegionMode) return;
+    if (bookmarkShortcut()) return;
     if ((e.metaKey || e.ctrlKey) && pressedKey.toLowerCase() === "f") {
       e.preventDefault();
       setBoardSearchOpen(true);
@@ -299,6 +327,11 @@ export function useBoardKeyboard({
       removeSelected();
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (pressedKey.toLowerCase() === "i") {
+      e.preventDefault();
+      toggleInspector();
+      return;
+    }
     const keys: Record<string, Tool | "shape"> = {
       v: "select",
       h: "hand",
@@ -325,8 +358,10 @@ export function useBoardKeyboard({
       e.preventDefault();
       fitViewport(e.shiftKey);
     }
-    if (pressedKey === "+") zoomTo(viewRef.current.zoom * 1.15);
-    if (pressedKey === "-") zoomTo(viewRef.current.zoom / 1.15);
+    if (["+", "=", "-"].includes(pressedKey)) {
+      e.preventDefault();
+      zoomTo(viewRef.current.zoom * (pressedKey === "-" ? 1 / 1.15 : 1.15));
+    }
     if (pressedKey === "?") setHelp(true);
   });
   const up = useEffectEvent((e: KeyboardEvent) => {

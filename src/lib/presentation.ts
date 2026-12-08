@@ -63,6 +63,8 @@ export function validScenes(value: unknown): value is BoardScene[] {
         scene &&
         typeof scene.id === "string" &&
         typeof scene.title === "string" &&
+        (scene.script === undefined ||
+          (typeof scene.script === "string" && scene.script.length <= 20_000)) &&
         [scene.x, scene.y, scene.w, scene.h].every(Number.isFinite) &&
         scene.w > 0 &&
         scene.h > 0,

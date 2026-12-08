@@ -17,6 +17,7 @@ import {
   LayoutGrid,
   Link,
   Plus,
+  Trash2,
   X,
 } from "lucide-react";
 import React from "react";
@@ -173,9 +174,13 @@ export function BoardDialogs({
                 ["전체 선택", "⌘ / Ctrl + A"],
                 ["선택 추가", "Shift + 클릭"],
                 ["요소 삭제", "Delete"],
+                ["선택 항목 속성 열기 / 닫기", "I"],
+                ["북마크 목록 열기 / 닫기", "1"],
                 ["화면 맞춤 (선택 우선)", "0"],
                 ["전체 보드 맞춤", "Shift + 0"],
-                ["확대 / 축소", "⌘ / Ctrl + 스크롤"],
+                ["확대", "+ 또는 ="],
+                ["축소", "-"],
+                ["마우스로 확대 / 축소", "⌘ / Ctrl + 스크롤"],
                 ["선택 해제 / 닫기", "Esc"],
                 ["현재 날짜 입력", "!날짜 + 공백 / Enter / Tab"],
                 ["현재 시간 입력", "!시간 + 공백 / Enter / Tab"],
@@ -251,10 +256,11 @@ export function BoardDialogs({
               onClick={() => setDeleteBoardId(null)}
             >
               <div
-                className="new-board-modal delete-board-modal"
+                className="delete-board-modal"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="delete-board-title"
+                aria-describedby="delete-board-description delete-board-warning"
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
@@ -264,26 +270,41 @@ export function BoardDialogs({
                 >
                   <X size={19} />
                 </button>
-                <h2 id="delete-board-title">보드를 삭제할까요?</h2>
-                <p>
-                  <strong>{target.title || "제목 없는 보드"}</strong>
-                  <br />
-                  {target.nodes.length}개의 항목과 {target.edges.length}개의
-                  연결선이 삭제됩니다.
-                </p>
-                <p>
-                  삭제 후에는 복구할 수 없습니다. 보관하려면 먼저 JSON으로
-                  내보내 주세요.
+                <div className="delete-board-heading">
+                  <span className="delete-board-mark" aria-hidden="true">
+                    <Trash2 size={21} strokeWidth={1.7} />
+                  </span>
+                  <div>
+                    <h2 id="delete-board-title">보드를 삭제할까요?</h2>
+                    <p id="delete-board-description">
+                      보드 안의 콘텐츠도 함께 삭제됩니다.
+                    </p>
+                  </div>
+                </div>
+                <div className="delete-board-summary">
+                  <LayoutGrid size={20} strokeWidth={1.6} aria-hidden="true" />
+                  <div>
+                    <strong>{target.title || "제목 없는 보드"}</strong>
+                    <span>
+                      {target.nodes.length}개의 항목 · {target.edges.length}개의
+                      연결선
+                    </span>
+                  </div>
+                </div>
+                <p id="delete-board-warning" className="delete-board-warning">
+                  삭제한 보드는 복구할 수 없어요.
+                  <span>보관이 필요하면 먼저 JSON으로 내보내 주세요.</span>
                 </p>
                 <div className="delete-board-actions">
                   <button
                     className="secondary-button"
+                    autoFocus
                     onClick={() => setDeleteBoardId(null)}
                   >
                     취소
                   </button>
                   <button
-                    className="primary-button danger-button"
+                    className="delete-board-confirm"
                     onClick={deleteBoard}
                   >
                     보드 삭제

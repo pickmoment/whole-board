@@ -4,13 +4,22 @@ export const DEFAULT_LAYER_ID = "default";
 const DEFAULT_LAYERS: BoardLayer[] = [
   {
     id: DEFAULT_LAYER_ID,
-    name: "기본 레이어",
+    name: "기본",
     visibility: "visible",
     locked: false,
   },
 ];
-export const boardLayers = (doc: Doc): BoardLayer[] =>
-  doc.layers ?? DEFAULT_LAYERS;
+export const boardLayers = (doc: Doc): BoardLayer[] => {
+  const layers = doc.layers ?? DEFAULT_LAYERS;
+  const legacyDefault = layers.find(
+    (layer) => layer.id === DEFAULT_LAYER_ID && layer.name === "기본 레이어",
+  );
+  return legacyDefault
+    ? layers.map((layer) =>
+        layer === legacyDefault ? { ...layer, name: "기본" } : layer,
+      )
+    : layers;
+};
 /** Build once per document revision, then share across selection and rendering. */
 export function createBoardIndex(doc: Doc) {
   const layers = boardLayers(doc);
