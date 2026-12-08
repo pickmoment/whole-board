@@ -208,6 +208,7 @@ function App() {
     viewRef,
     persistWorkspace,
     replaceBoards,
+    reorderBoards,
     activate: activateWorkspaceBoard,
   } = useWorkspace(initialDoc, setToast);
   const docIndex = useMemo(() => createBoardIndex(doc), [doc]);
@@ -1635,6 +1636,7 @@ function App() {
             panel={panel}
             openPanel={openPanel}
             boards={boards}
+            reorderBoards={reorderBoards}
             driveRegistrations={drive.registrations}
             setBoardModal={setBoardModal}
             setDraftTitle={setDraftTitle}
@@ -2556,6 +2558,7 @@ function App() {
               exportJourneyHtml={exportJourneyHtml}
               journeyExportBusy={journeyExportBusy}
               boards={boards}
+              reorderBoards={reorderBoards}
               driveRegistrations={drive.registrations}
               activeBoardId={activeBoardId}
               activateBoard={activateBoard}

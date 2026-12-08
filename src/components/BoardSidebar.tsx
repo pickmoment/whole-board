@@ -1,3 +1,4 @@
+import { ReorderableBoardList } from "./ReorderableBoardList";
 import {
   Box,
   CircleHelp,
@@ -40,6 +41,7 @@ type Props = {
     | null;
   openPanel: (p: Panel) => void;
   boards: StoredBoard[];
+  reorderBoards: (fromId: string, toId: string) => boolean;
   driveRegistrations: DriveRegistrations;
   setBoardModal: React.Dispatch<React.SetStateAction<boolean>>;
   setDraftTitle: React.Dispatch<React.SetStateAction<string>>;
@@ -67,6 +69,7 @@ export function BoardSidebar({
   panel,
   openPanel,
   boards,
+  reorderBoards,
   driveRegistrations,
   setBoardModal,
   setDraftTitle,
@@ -144,10 +147,20 @@ export function BoardSidebar({
             <LayoutGrid size={13} aria-hidden="true" />
           </button>
         </div>
-        <div className="board-list" aria-label="저장된 보드">
-          {boards.map((board) => (
-            <div className="saved-board-row" key={board.id}>
+        <ReorderableBoardList
+          className="board-list"
+          boards={boards}
+          onReorder={reorderBoards}
+          titleFor={(board) =>
+            board.id === activeBoardId ? doc.title : board.doc.title
+          }
+        >
+          {(board) => (
+            <>
               <button
+                data-board-order-target
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                draggable={false}
                 className={
                   "board-nav " + (board.id === activeBoardId ? "active" : "")
                 }
@@ -188,9 +201,9 @@ export function BoardSidebar({
               >
                 <Trash2 size={13} />
               </button>
-            </div>
-          ))}
-        </div>
+            </>
+          )}
+        </ReorderableBoardList>
         <nav className="side-nav sidebar-library-nav" aria-label="라이브러리">
           <button
             className={"nav-button " + (panel === "templates" ? "active" : "")}

@@ -1,3 +1,4 @@
+import { ReorderableBoardList } from "./ReorderableBoardList";
 import {
   activeJourney,
   boardJourneys,
@@ -84,6 +85,7 @@ type Props = {
   exportJourneyHtml: (mode: JourneyHtmlMode) => void;
   journeyExportBusy: boolean;
   boards: StoredBoard[];
+  reorderBoards: (fromId: string, toId: string) => boolean;
   driveRegistrations: DriveRegistrations;
   activeBoardId: string;
   activateBoard: (id: string, entries?: StoredBoard[]) => boolean;
@@ -139,6 +141,7 @@ export function BoardLibraryPanel({
   exportJourneyHtml,
   journeyExportBusy,
   boards,
+  reorderBoards,
   driveRegistrations,
   activeBoardId,
   activateBoard,
@@ -402,52 +405,65 @@ export function BoardLibraryPanel({
               <p className="panel-description">
                 {boards.length}개의 보드 · 이 브라우저에 저장됨
               </p>
-              {boards.map((board) => (
-                <div className="saved-board-row" key={board.id}>
-                  <button
-                    className={board.id === activeBoardId ? "active" : ""}
-                    aria-label={
-                      board.id === activeBoardId ? doc.title : board.doc.title
-                    }
-                    onClick={() => {
-                      if (board.id === activeBoardId) setPanel(null);
-                      else activateBoard(board.id);
-                    }}
-                  >
-                    {driveRegistrations[board.id] ? (
-                      <Cloud
-                        size={16}
-                        role="img"
-                        aria-label="Google Drive 연결됨"
-                      >
-                        <title>Google Drive 연결됨</title>
-                      </Cloud>
-                    ) : (
-                      <FileText size={16} aria-hidden="true" />
-                    )}
-                    <span>
-                      {board.id === activeBoardId ? doc.title : board.doc.title}
-                      <small>
-                        {
-                          (board.id === activeBoardId ? doc : board.doc).nodes
-                            .length
-                        }
-                        개의 요소
-                      </small>
-                    </span>
+              <ReorderableBoardList
+                boards={boards}
+                onReorder={reorderBoards}
+                titleFor={(board) =>
+                  board.id === activeBoardId ? doc.title : board.doc.title
+                }
+              >
+                {(board) => (
+                  <>
+                    <button
+                      data-board-order-target
+                      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                      draggable={false}
+                      className={board.id === activeBoardId ? "active" : ""}
+                      aria-label={
+                        board.id === activeBoardId ? doc.title : board.doc.title
+                      }
+                      onClick={() => {
+                        if (board.id === activeBoardId) setPanel(null);
+                        else activateBoard(board.id);
+                      }}
+                    >
+                      {driveRegistrations[board.id] ? (
+                        <Cloud
+                          size={16}
+                          role="img"
+                          aria-label="Google Drive 연결됨"
+                        >
+                          <title>Google Drive 연결됨</title>
+                        </Cloud>
+                      ) : (
+                        <FileText size={16} aria-hidden="true" />
+                      )}
+                      <span>
+                        {board.id === activeBoardId
+                          ? doc.title
+                          : board.doc.title}
+                        <small>
+                          {
+                            (board.id === activeBoardId ? doc : board.doc).nodes
+                              .length
+                          }
+                          개의 요소
+                        </small>
+                      </span>
 
-                    {board.id === activeBoardId && <Check size={14} />}
-                  </button>
-                  <button
-                    className="delete-board-button"
-                    title="보드 삭제"
-                    aria-label={`${board.id === activeBoardId ? doc.title : board.doc.title} 보드 삭제`}
-                    onClick={() => setDeleteBoardId(board.id)}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              ))}
+                      {board.id === activeBoardId && <Check size={14} />}
+                    </button>
+                    <button
+                      className="delete-board-button"
+                      title="보드 삭제"
+                      aria-label={`${board.id === activeBoardId ? doc.title : board.doc.title} 보드 삭제`}
+                      onClick={() => setDeleteBoardId(board.id)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </>
+                )}
+              </ReorderableBoardList>
               <button
                 className="create-board-action"
                 onClick={() => {

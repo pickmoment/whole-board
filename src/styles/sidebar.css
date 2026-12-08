@@ -193,3 +193,48 @@
     opacity: 1;
   }
 }
+
+/* Drag the navigation target; delete remains a separate action. */
+.reorderable-board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.has-board-ordering [data-board-order-target] {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.saved-board-row.is-board-dragging {
+  opacity: 0.5;
+}
+.is-board-dragging [data-board-order-target] {
+  cursor: grabbing;
+}
+.saved-board-row:is(.board-drop-before, .board-drop-after)::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ui-accent);
+  pointer-events: none;
+}
+.saved-board-row.board-drop-before::after {
+  top: -2px;
+}
+.saved-board-row.board-drop-after::after {
+  bottom: -2px;
+}
+.board-order-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

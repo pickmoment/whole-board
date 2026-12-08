@@ -59,6 +59,23 @@ export function useWorkspace(fallback: Doc, notify: (message: string) => void) {
     setView(next.view || { x: 0, y: 0, zoom: 1 });
     return true;
   };
+  const reorderBoards = (fromId: string, toId: string) => {
+    const current = boardsRef.current;
+    const from = current.findIndex((board) => board.id === fromId);
+    const to = current.findIndex((board) => board.id === toId);
+    if (from < 0 || to < 0 || from === to) return false;
+    // Flush pending edits without switching boards or resetting board history.
+    const entries = current.map((board) =>
+      board.id === activeBoardRef.current
+        ? { ...board, doc: docRef.current, view: viewRef.current }
+        : board,
+    );
+    const [moved] = entries.splice(from, 1);
+    entries.splice(to, 0, moved);
+    if (!persistWorkspace(entries, activeBoardRef.current)) return false;
+    replaceBoards(entries);
+    return true;
+  };
   return {
     boards,
     boardsRef,
@@ -73,6 +90,7 @@ export function useWorkspace(fallback: Doc, notify: (message: string) => void) {
     viewRef,
     persistWorkspace,
     replaceBoards,
+    reorderBoards,
     activate,
   };
 }
