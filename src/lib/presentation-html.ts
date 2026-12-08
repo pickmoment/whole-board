@@ -2,6 +2,7 @@ import type { Doc } from "./board-types";
 import { boardInk, DEFAULT_BACKGROUND } from "./board-background";
 import { isItemVisible } from "./board-layers";
 import { activeJourney, sceneView } from "./presentation";
+import { embedUrl, SHARED_YOUTUBE_PLAYER_URL } from "./embed-url";
 import { itemBounds } from "./selection-geometry";
 import { presenterDocument, openPresenterPopup } from "./presenter-window";
 import { installInputModality } from "./input-modality";
@@ -65,11 +66,15 @@ export async function createJourneyHtml(
   const world = source.cloneNode(true) as HTMLElement;
   world.className = "world";
   world.removeAttribute("style");
-  world.setAttribute("inert", "");
+  world.removeAttribute("inert");
   for (const child of [...world.children]) {
     if (child.classList.contains("board-node")) {
       if (!included.has(child.id)) child.remove();
-      else child.classList.remove("node-selected", "connect-source");
+      else {
+        child.classList.remove("node-selected", "connect-source");
+        if (child.querySelector("iframe")) child.removeAttribute("inert");
+        else child.setAttribute("inert", "");
+      }
     } else if (child.hasAttribute("data-edge-id")) {
       const edge = doc.edges.find(
         (edge) => edge.id === child.getAttribute("data-edge-id"),
@@ -129,8 +134,45 @@ export async function createJourneyHtml(
     ) {
       element.disabled = true;
     } else if (element instanceof HTMLIFrameElement) {
-      element.tabIndex = -1;
+      element.tabIndex = 0;
       element.loading = "eager";
+      element.style.pointerEvents = "auto";
+      // Restore saved URLs instead of retaining a development-only bridge.
+      const node = doc.nodes.find(
+        (node) => `node-${node.id}` === element.closest(".board-node")?.id,
+      );
+      const src = node?.type === "embed" ? embedUrl(node.text) : null;
+      if (src) {
+        element.src = src;
+        const link = document.createElement("a");
+        link.className = "viewer-content-link";
+        link.href = src;
+        const url = new URL(src);
+        const youtube =
+          ["youtube.com", "m.youtube.com", "youtube-nocookie.com"].includes(
+            url.hostname.replace(/^www\./, ""),
+          ) && /^\/embed\/[\w-]{11}\/?$/.test(url.pathname);
+        if (youtube) {
+          // A file:// parent has no HTTP referrer (YouTube error 153). Load
+          // the published player so the inner YouTube frame has a real one.
+          element.src = `${SHARED_YOUTUBE_PLAYER_URL}#${encodeURIComponent(src)}`;
+          const watch = new URL("https://www.youtube.com/watch");
+          watch.searchParams.set("v", url.pathname.split("/")[2]);
+          if (url.searchParams.has("start"))
+            watch.searchParams.set("t", url.searchParams.get("start")!);
+          link.href = watch.href;
+        }
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        const label = youtube
+          ? "YouTube에서 열기"
+          : "외부 콘텐츠 새 탭에서 열기";
+        link.setAttribute("aria-label", label);
+        link.dataset.tooltip = label;
+        link.innerHTML =
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M15 3h6v6m0-6L10 14M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>';
+        element.parentElement?.appendChild(link);
+      }
       // Canvas code retains its existing opaque-origin script sandbox.
       if (element.hasAttribute("srcdoc"))
         element.setAttribute("sandbox", "allow-scripts");
@@ -207,6 +249,10 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden}
 #viewer-frame .world{position:absolute;inset:0;transform-origin:0 0}
 #viewer-frame .board-node{cursor:default;pointer-events:none;outline:none}
 #viewer-frame button:disabled{opacity:1}
+#viewer-frame iframe,#viewer-frame .viewer-content-link{pointer-events:auto}
+#viewer-frame .viewer-content-link{position:absolute;right:5px;top:5px;z-index:2;display:grid;place-items:center;width:28px;height:28px;border:1px solid #dce4d5;border-radius:6px;background:#ffffffed;color:#355344}
+#viewer-frame .viewer-content-link:focus-visible{outline:2px solid #6e926e;outline-offset:3px}
+#viewer-frame .viewer-content-link:is(:hover,:focus-visible)::after{content:attr(data-tooltip);position:absolute;right:0;top:calc(100% + 6px);padding:6px 9px;border-radius:6px;background:#354632;color:#fff;font:11px/1.5 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
 #viewer-footer{position:absolute;right:12px;bottom:18px;z-index:10;display:flex;align-items:center;gap:6px;max-width:calc(100% - 24px);padding:4px 6px;border:1px solid #dce4d5bb;border-radius:7px;background:#ffffffd1;box-shadow:0 3px 12px #36563010;color:#355344}
 #viewer-footer button{position:relative;width:30px;height:30px;flex-shrink:0;padding:0;border-radius:5px;color:#587249}
 #viewer-footer button:disabled{opacity:.28;cursor:default}
@@ -257,7 +303,7 @@ prev.addEventListener('click',()=>show(index-1));next.addEventListener('click',(
 document.addEventListener('fullscreenchange',()=>{const label=document.fullscreenElement?'전체화면 종료':'전체화면';full.setAttribute('aria-label',label);full.dataset.tooltip=label+' (F)';});
 if(!document.fullscreenEnabled)full.hidden=true;
 document.addEventListener('keydown',event=>{
- if(event.altKey||event.ctrlKey||event.metaKey||event.target.closest('button')&&[' ','Enter'].includes(event.key))return;
+ if(event.altKey||event.ctrlKey||event.metaKey||event.target.closest('input,textarea,select,[contenteditable]')||event.target.closest('button,a')&&[' ','Enter'].includes(event.key))return;
  if(['ArrowRight','ArrowDown','PageDown','ArrowLeft','ArrowUp','PageUp',' ','Home','End','f','F'].includes(event.key))event.preventDefault();
  if(['ArrowRight','ArrowDown','PageDown'].includes(event.key)||event.key===' '&&!event.shiftKey)show(index+1);
  else if(['ArrowLeft','ArrowUp','PageUp'].includes(event.key)||event.key===' '&&event.shiftKey)show(index-1);

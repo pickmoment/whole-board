@@ -1,3 +1,8 @@
+// Local HTML has no HTTP Referer. The published player supplies its own
+// HTTPS origin to YouTube without depending on the exporter's dev server.
+export const SHARED_YOUTUBE_PLAYER_URL =
+  "https://pickmoment.github.io/whole-board/embed-player.html";
+
 /** Extract a web URL from a URL or iframe snippet; normalize YouTube players. */
 export function embedUrl(input: string): string | null {
   try {

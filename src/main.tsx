@@ -2878,6 +2878,8 @@ function App() {
                   scenes={journeyScenes(doc)}
                   index={sceneIndex}
                   onSceneChange={showScene}
+                  fullscreen={fullscreen}
+                  onToggleFullscreen={toggleFullscreen}
                 />
               )}
             {!(presentation && presentationJourney) && (

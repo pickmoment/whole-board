@@ -116,3 +116,45 @@ for (const width of [1440, 768, 390]) {
     await expect(page.locator(".ai-panel")).toBeVisible();
   });
 }
+
+test("journey playback retains fullscreen control and the current scene", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "thoughtspace-board",
+      JSON.stringify({
+        title: "전체 화면 여정",
+        nodes: [],
+        edges: [],
+        scenes: [
+          { id: "one", title: "첫 장면", x: 0, y: 0, w: 800, h: 600 },
+          { id: "two", title: "둘째 장면", x: 1000, y: 0, w: 800, h: 600 },
+        ],
+      }),
+    ),
+  );
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "발표 여정 설계", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "2개 장면으로 발표 시작", exact: true })
+    .click();
+  await page.getByRole("button", { name: "다음 장면", exact: true }).click();
+  await page
+    .getByRole("button", { name: "전체 화면 보기", exact: true })
+    .click();
+  await expect
+    .poll(() => page.evaluate(() => !!document.fullscreenElement))
+    .toBe(true);
+  await expect(page.locator(".scene-counter")).toHaveText("2 / 2");
+  await page
+    .getByRole("button", { name: "전체 화면 나가기", exact: true })
+    .click();
+  await expect
+    .poll(() => page.evaluate(() => !!document.fullscreenElement))
+    .toBe(false);
+  await expect(page.locator(".scene-counter")).toHaveText("2 / 2");
+  await expect(page.locator(".zoom-controls")).toHaveCount(0);
+});

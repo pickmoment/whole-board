@@ -455,3 +455,155 @@ test("presenter HTML without scripts does not open a script window", async ({
   expect(context.pages()).toHaveLength(1);
   await context.close();
 });
+
+for (const mode of ["distribution", "presenter"] as const) {
+  test(`${mode} HTML enables saved YouTube and Canvas controls without the editor server`, async ({
+    page,
+    browser,
+  }, testInfo) => {
+    await page.route("https://www.youtube.com/**", (route) =>
+      route.fulfill({
+        contentType: "text/html; charset=utf-8",
+        body: "<button onclick=\"this.textContent='재생 중'\">재생</button>",
+      }),
+    );
+    await page.addInitScript(() => {
+      if (window !== window.top) return;
+      localStorage.setItem(
+        "thoughtspace-board",
+        JSON.stringify({
+          title: "배포 콘텐츠",
+          edges: [],
+          scenes: [{ id: "all", title: "콘텐츠", x: 0, y: 0, w: 1000, h: 650 }],
+          layers: [
+            {
+              id: "default",
+              name: "기본",
+              locked: true,
+              visibility: "visible",
+            },
+          ],
+          nodes: [
+            {
+              id: "video",
+              type: "embed",
+              x: 80,
+              y: 160,
+              w: 360,
+              h: 220,
+              color: "#fff",
+              text: "https://www.youtube.com/embed/dQw4w9WgXcQ?start=30",
+            },
+            {
+              id: "js",
+              type: "canvas",
+              x: 550,
+              y: 160,
+              w: 360,
+              h: 220,
+              color: "#fff",
+              text: "document.body.dataset.clicks='0';canvas.addEventListener('click',()=>document.body.dataset.clicks=String(Number(document.body.dataset.clicks)+1));addEventListener('keydown',event=>document.body.dataset.key=event.key);draw((ctx,w,h)=>ctx.fillRect(0,0,w,h));",
+            },
+          ],
+        }),
+      );
+    });
+    await page.goto("/");
+    await page
+      .getByRole("button", { name: "발표 여정 설계", exact: true })
+      .click();
+    const pending = page.waitForEvent("download");
+    await page
+      .getByRole("button", {
+        name: "발표 여정을 공유용 HTML로 저장",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("menuitem", {
+        name: mode === "distribution" ? "배포용 HTML" : "발표자용 HTML",
+        exact: true,
+      })
+      .click();
+    const filename = testInfo.outputPath(`${mode}-content.html`);
+    await (await pending).saveAs(filename);
+    // A fresh file context has no live editor or localhost bridge available.
+    const context = await browser.newContext();
+    const editorRequests: string[] = [];
+    context.on("request", (request) => {
+      if (/https?:\/\/(localhost|127\.0\.0\.1)/.test(request.url()))
+        editorRequests.push(request.url());
+    });
+    await context.route(/https?:\/\/(localhost|127\.0\.0\.1)/, (route) =>
+      route.abort(),
+    );
+    await context.route(
+      /fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net/,
+      (route) => route.abort(),
+    );
+    const hostedPlayer =
+      "https://pickmoment.github.io/whole-board/embed-player.html";
+    const bridgeDocument = await readFile("public/embed-player.html", "utf8");
+    await context.route(hostedPlayer, (route) =>
+      route.fulfill({
+        contentType: "text/html; charset=utf-8",
+        body: bridgeDocument,
+      }),
+    );
+    const youtubeReferrers: string[] = [];
+    await context.route("https://www.youtube.com/**", (route) => {
+      const referrer = route.request().headers().referer || "";
+      youtubeReferrers.push(referrer);
+      // Match YouTube's error 153 condition: a direct file:// iframe has no
+      // HTTP referrer and cannot pass this playback test.
+      return route.fulfill({
+        contentType: "text/html; charset=utf-8",
+        body:
+          referrer === "https://pickmoment.github.io/"
+            ? "<button onclick=\"this.textContent='재생 중'\">재생</button>"
+            : "<p>오류 153</p>",
+      });
+    });
+    const viewer = await context.newPage();
+    await viewer.goto(pathToFileURL(filename).href);
+    await expect(viewer.locator("#node-video iframe")).toHaveAttribute(
+      "src",
+      hostedPlayer +
+        "#" +
+        encodeURIComponent(
+          "https://www.youtube.com/embed/dQw4w9WgXcQ?start=30",
+        ),
+    );
+    await expect(
+      viewer.locator(".world[inert],#node-video[inert],#node-js[inert]"),
+    ).toHaveCount(0);
+    const video = viewer
+      .frameLocator("#node-video iframe")
+      .frameLocator("iframe");
+    await video.getByRole("button", { name: "재생", exact: true }).click();
+    await expect(
+      video.getByRole("button", { name: "재생 중", exact: true }),
+    ).toBeVisible();
+    await expect(
+      viewer.getByRole("link", { name: "YouTube에서 열기" }),
+    ).toHaveAttribute(
+      "href",
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30",
+    );
+    const canvas = viewer.frameLocator("#node-js iframe");
+    await canvas.locator("canvas").click();
+    await expect(canvas.locator("body")).toHaveAttribute("data-clicks", "1");
+    await viewer.keyboard.press("ArrowRight");
+    await expect(canvas.locator("body")).toHaveAttribute(
+      "data-key",
+      "ArrowRight",
+    );
+    await expect(viewer.locator("#viewer-count")).toHaveText("1 / 1");
+    await viewer.locator("body").click({ position: { x: 2, y: 2 } });
+    await viewer.keyboard.press("Delete");
+    await expect(viewer.locator(".board-node")).toHaveCount(2);
+    expect(editorRequests).toEqual([]);
+    expect(youtubeReferrers).toEqual(["https://pickmoment.github.io/"]);
+    await context.close();
+  });
+}
